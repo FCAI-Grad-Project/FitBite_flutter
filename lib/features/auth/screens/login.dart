@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../validator/auth.dart';
+import '../services/auth.dart';
 import 'signup.dart';
-
+import 'forget_pass.dart';
 import '../../nutration/screens/nutrationHome.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -11,12 +13,22 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey               = GlobalKey<FormState>();
-  final _emailController       = TextEditingController();
-  final _passwordController    = TextEditingController();
-  bool _rememberMe             = false;
-  bool _obscurePassword        = true;
-  bool _isLoading              = false;
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _rememberMe = false;
+  bool _obscurePassword = true;
+  bool _isLoading = false;
+
+  final AuthService _authService = AuthService();
+
+  @override
+  void initState() {
+    super.initState();
+    // // For testing - pre-fill admin credentials
+    // _emailController.text = "admin@app.com";
+    // _passwordController.text = "Admin@123456";
+  }
 
   @override
   void dispose() {
@@ -25,32 +37,74 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  // ── Sign In ───────────────────────────────────────────────
+  // ── Sign In with API Integration ───────────────────────────────
   void _onSignIn() async {
     if (!_formKey.currentState!.validate()) return;
+
     setState(() => _isLoading = true);
 
-    // TODO: Replace with real API call
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      final response = await _authService.login(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
 
-    setState(() => _isLoading = false);
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) =>  const HomeScreen()),
-    );
-    // TODO: Navigator to Home Screen after API ready
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Sign In Successful! (API pending)'),
-        backgroundColor: Color(0xFF2DC5A2),
-      ),
-    );
+      if (!mounted) return;
+
+      // Extract tokens and user data
+      final accessToken = response['access_token'];
+      final refreshToken = response['refresh_token'];
+      final user = response['user'];
+
+      print("Access Token: $accessToken");
+      print("User: $user");
+
+      // TODO: Store tokens securely (use shared_preferences or flutter_secure_storage)
+      // await storage.saveAccessToken(accessToken);
+      // await storage.saveRefreshToken(refreshToken);
+      // await storage.saveUser(user);
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Welcome back, ${user['email']}!'),
+          backgroundColor: const Color(0xFF2DC5A2),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+
+      // Navigate to Home Screen
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      );
+
+    } catch (e) {
+      if (!mounted) return;
+
+      // Show error message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   // ── Forgot Password ───────────────────────────────────────
   void _onForgotPassword() {
-    // TODO: Navigate to Forgot Password Screen
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ForgotPasswordScreen(),
+      ),
+    );
   }
 
   // ── Go to Sign Up ─────────────────────────────────────────
@@ -75,8 +129,7 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const SizedBox(height: 60),
 
-                // ── Logo ──────────────────────────────────
-                // ── NEW ───────────────────────────────────────────────────
+                // Logo
                 Center(
                   child: Image.asset(
                     'assets/images/logo.png',
@@ -84,9 +137,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     fit: BoxFit.contain,
                   ),
                 ),
-                // const SizedBox(height: 32),
 
-                // ── Welcome ───────────────────────────────
+                const SizedBox(height: 32),
+
+                // Welcome
                 const Center(
                   child: Text(
                     'Welcome back',
@@ -100,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 36),
 
-                // ── Email Label ───────────────────────────
+                // Email Label
                 const Text(
                   'Email',
                   style: TextStyle(
@@ -111,18 +165,18 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
 
-                // ── Email Field ───────────────────────────
+                // Email Field
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  validator: AuthValidators.validateEmail, // ← FROM VALIDATOR FILE
+                  validator: AuthValidators.validateEmail,
                   decoration: _inputDecoration(hint: 'you@example.com'),
                 ),
 
                 const SizedBox(height: 20),
 
-                // ── Password Label ────────────────────────
+                // Password Label
                 const Text(
                   'Password',
                   style: TextStyle(
@@ -133,12 +187,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
 
-                // ── Password Field ────────────────────────
+                // Password Field
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   textInputAction: TextInputAction.done,
-                  validator: AuthValidators.validatePassword, // ← FROM VALIDATOR FILE
+                  validator: AuthValidators.validatePassword,
+                  onFieldSubmitted: (_) => _onSignIn(),
                   decoration: _inputDecoration(
                     hint: 'Enter your password',
                     suffix: IconButton(
@@ -157,7 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 16),
 
-                // ── Remember Me & Forgot Password ─────────
+                // Remember Me & Forgot Password
                 Row(
                   children: [
                     SizedBox(
@@ -195,7 +250,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 28),
 
-                // ── Sign In Button ────────────────────────
+                // Sign In Button
                 SizedBox(
                   width: double.infinity,
                   height: 52,
@@ -230,7 +285,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 24),
 
-                // ── Sign Up Link ──────────────────────────
+                // Sign Up Link
                 Center(
                   child: Column(
                     children: [
