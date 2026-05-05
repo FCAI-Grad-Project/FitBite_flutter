@@ -306,7 +306,7 @@ class _ShareRow extends StatelessWidget {
         Switch(
           value: isPublic,
           onChanged: onToggle,
-          activeColor: kTeal,
+          activeThumbColor: kTeal,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ],

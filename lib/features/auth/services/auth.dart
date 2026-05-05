@@ -41,8 +41,8 @@ class AuthService {
         _refreshToken = data['refresh_token'];
 
         print("Login successful!");
-        print("Access token: ${_accessToken}");
-        print("Refresh token: ${_refreshToken}");
+        print("Access token: $_accessToken");
+        print("Refresh token: $_refreshToken");
         print("User: ${data['user']}");
 
         return data;
