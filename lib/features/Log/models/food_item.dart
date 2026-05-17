@@ -1,0 +1,46 @@
+class FoodItem {
+  final String id;
+  final String name;
+  final double kcalPer100;
+  final double carbsPer100;
+  final double proteinPer100;
+  final double fatPer100;
+  final String unit;
+  bool isAdded;
+  bool isStarred;
+  double quantity;
+
+  FoodItem({
+    required this.id,
+    required this.name,
+    required this.kcalPer100,
+    required this.carbsPer100,
+    required this.proteinPer100,
+    required this.fatPer100,
+    required this.unit,
+    this.isAdded = false,
+    this.isStarred = false,
+    this.quantity = 100.0, // Default to 100
+  });
+
+  factory FoodItem.fromJson(Map<String, dynamic> json) {
+    return FoodItem(
+      id: json['id'] ?? '',
+      name: json['name'] ?? '',
+      kcalPer100: (json['kcal_per_100'] ?? 0).toDouble(),
+      carbsPer100: (json['carbs_per_100'] ?? 0).toDouble(),
+      proteinPer100: (json['protein_per_100'] ?? 0).toDouble(),
+      fatPer100: (json['fat_per_100'] ?? 0).toDouble(),
+      unit: json['unit'] ?? '100g',
+      isAdded: json['is_added'] ?? false,
+      isStarred: json['is_starred'] ?? false,
+      quantity: (json['quantity'] ?? 100.0).toDouble(),
+    );
+  }
+
+  // Calculation helpers
+  double scaledKcal(double qty) => kcalPer100 * qty / 100;
+  double scaledCarbs(double qty) => carbsPer100 * qty / 100;
+  double scaledProtein(double qty) => proteinPer100 * qty / 100;
+  double scaledFat(double qty) => fatPer100 * qty / 100;
+}

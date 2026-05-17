@@ -4,46 +4,51 @@ class AuthValidators {
   // ── Email ─────────────────────────────────────────────────
   static String? validateEmail(String? value) {
     if (value == null || value.isEmpty) {
-      return ' Wrong email or password';
+      return 'Email is required';
     }
-    if (!RegExp(r'^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
-      return ' Wrong email or password';
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(value)) {
+      return 'Please enter a valid email address';
     }
     return null;
   }
 
-  // ── Password ───────────────────────────────────────────────
-  static String? validatePassword(String? value) {
+  // ── Login Password ────────────────────────────────────────
+  // Only check if it's empty to prevent invalid API calls.
+  static String? validateLoginPassword(String? value) {
     if (value == null || value.isEmpty) {
-      return ' Wrong email or password';
-    }
-    if (value.length < 8) {
-      return ' Wrong email or password';
+      return 'Password is required';
     }
     return null;
   }
+
+  // ── Signup Password ───────────────────────────────────────
+  // Strict rules removed as requested.
+  static String? validateSignupPassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Password is required';
+    }
+    return null;
+  }
+
+  // Alias for backward compatibility (used in login.dart)
+  static String? validatePassword(String? value) => validateLoginPassword(value);
 
   // ── Confirm Password ───────────────────────────────────────
   static String? validateConfirmPassword(String? value, String password) {
     if (value == null || value.isEmpty) {
-      return ' Wrong email or password';
-    }
-    if (value.length < 8) {
-      return ' Wrong email or password';
+      return 'Please confirm your password';
     }
     if (value != password) {
-      return ' Wrong email or password';
+      return 'Passwords do not match';
     }
     return null;
   }
 
   // ── Name ───────────────────────────────────────────────────
   static String? validateName(String? value) {
-    if (value == null || value.isEmpty) {
-      return ' Wrong email or password';
-    }
-    if (value.trim().length < 2) {
-      return ' Wrong email or password';
+    if (value == null || value.trim().isEmpty) {
+      return 'Name is required';
     }
     return null;
   }

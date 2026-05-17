@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import '../models/food_item.dart';
 import 'food_details_sheet.dart' as detail;
 import 'CreateCustomMeal.dart'; 
-
-typedef FoodItem = detail.FoodItem;
 
 class FoodLogScreen extends StatefulWidget {
   final String mealTitle;         
@@ -55,7 +54,11 @@ class _FoodLogScreenState extends State<FoodLogScreen>
   }
 
   int get _addedCount => _displayedItems.where((f) => f.isAdded).length;
-  double get _totalKcal => _displayedItems.where((f) => f.isAdded).fold(0.0, (sum, f) => sum + f.kcalPer100);
+  
+  // FIXED: Calculation was only counting kcal per 100g, ignoring user quantity
+  double get _totalKcal => _displayedItems
+      .where((f) => f.isAdded)
+      .fold(0.0, (sum, f) => sum + f.scaledKcal(f.quantity));
 
   void _openFoodDetails(FoodItem item) {
     detail.FoodDetailSheet.show(
@@ -63,7 +66,15 @@ class _FoodLogScreenState extends State<FoodLogScreen>
       item: item,
       mealName: widget.mealTitle,
       accentColor: widget.addButtonColor,
-      onSaveToMeal: (updatedItem, quantity) => setState(() {}),
+      onSaveToMeal: (updatedItem, quantity) {
+        setState(() {
+          // Ensure the local list reflects the updated quantity and addition state
+          final index = _displayedItems.indexWhere((f) => f.id == updatedItem.id);
+          if (index != -1) {
+            _displayedItems[index] = updatedItem;
+          }
+        });
+      },
       onStarToggled: () => setState(() {}),
     );
   }
@@ -157,12 +168,12 @@ class _ActionCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 140, // Reduced height to match look
+        height: 140,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFFE8EDE8)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 4))],
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 4))],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -203,7 +214,7 @@ class _FoodList extends StatelessWidget {
           subtitle: Text('${items[index].kcalPer100.toInt()} kcal, ${items[index].unit}', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
           trailing: Container(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: addButtonColor.withOpacity(0.1), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: addButtonColor.withValues(alpha: 0.1), shape: BoxShape.circle),
             child: Icon(items[index].isAdded ? Icons.check : Icons.add, color: addButtonColor, size: 20),
           ),
         ),
@@ -237,7 +248,7 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFFF5F7F5),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: kTeal.withOpacity(0.5)),
+                border: Border.all(color: kTeal.withValues(alpha: 0.5)),
               ),
               child: TextField(
                 controller: searchController,
@@ -293,7 +304,7 @@ class _BottomBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         border: const Border(top: BorderSide(color: Color(0xFFE8EDE8))),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -4))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -4))],
       ),
       child: Row(
         children: [
