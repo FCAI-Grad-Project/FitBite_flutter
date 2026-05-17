@@ -32,7 +32,8 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryTeal,
           foregroundColor: Colors.white,
-          minimumSize: const Size(double.infinity, 52),
+          // Fixed: Changed from double.infinity to 0 so buttons don't crash inside Rows
+          minimumSize: const Size(0, 52),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

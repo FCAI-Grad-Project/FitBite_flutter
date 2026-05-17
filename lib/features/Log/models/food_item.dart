@@ -25,12 +25,12 @@ class FoodItem {
 
   factory FoodItem.fromJson(Map<String, dynamic> json) {
     return FoodItem(
-      id: json['id'] ?? '',
+      id: (json['id'] ?? '').toString(),
       name: json['name'] ?? '',
-      kcalPer100: (json['kcal_per_100'] ?? 0).toDouble(),
-      carbsPer100: (json['carbs_per_100'] ?? 0).toDouble(),
-      proteinPer100: (json['protein_per_100'] ?? 0).toDouble(),
-      fatPer100: (json['fat_per_100'] ?? 0).toDouble(),
+      kcalPer100: (json['calories_per_100g'] ?? 0).toDouble(),
+      carbsPer100: (json['carbs_per_100g'] ?? 0).toDouble(),
+      proteinPer100: (json['protein_per_100g'] ?? 0).toDouble(),
+      fatPer100: (json['fat_per_100g'] ?? 0).toDouble(),
       unit: json['unit'] ?? '100g',
       isAdded: json['is_added'] ?? false,
       isStarred: json['is_starred'] ?? false,

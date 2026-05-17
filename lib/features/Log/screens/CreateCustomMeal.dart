@@ -105,7 +105,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
           mealTitle: 'Add Ingredient',
           mealEmoji: '🥗',
           items: const [], // TODO: Pass searchable items
-          onDone: () => Navigator.pop(context),
+          onDone: (_) => Navigator.pop(context),
         ),
       ),
     );

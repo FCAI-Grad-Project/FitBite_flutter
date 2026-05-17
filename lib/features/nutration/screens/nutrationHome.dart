@@ -23,25 +23,25 @@ class _HomeScreenState extends State<HomeScreen> {
     MealType.snacks: false,
   };
 
+  final Map<MealType, List<FoodItem>> _mealItems = {
+    MealType.breakfast: [],
+    MealType.lunch: [],
+    MealType.dinner: [],
+    MealType.snacks: [],
+  };
+
   static const int _calGoal = 2900;
   static const double _proteinGoal = 125;
   static const double _fatGoal = 80;
   static const double _carbGoal = 300;
 
-  // Updated to use the professional FoodItem model methods
-  int get _totalCal => kItems.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt());
-  double get _totalProtein => kItems.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity));
-  double get _totalFat => kItems.fold(0.0, (s, f) => s + f.scaledFat(f.quantity));
-  double get _totalCarb => kItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity));
+  List<FoodItem> get _allItems => _mealItems.values.expand((l) => l).toList();
+  int get _totalCal => _allItems.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt());
+  double get _totalProtein => _allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity));
+  double get _totalFat => _allItems.fold(0.0, (s, f) => s + f.scaledFat(f.quantity));
+  double get _totalCarb => _allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity));
 
-  List<FoodItem> _itemsFor(MealType m) {
-    // In a real app, you would have a mealType field in the model or a wrapper
-    // For this dummy logic, we filter based on index for demonstration
-    if (m == MealType.breakfast) return kItems.sublist(0, 2);
-    if (m == MealType.lunch) return kItems.sublist(2, 4);
-    if (m == MealType.dinner) return [kItems[4]];
-    return [kItems[5]];
-  }
+  List<FoodItem> _itemsFor(MealType m) => _mealItems[m]!;
 
   void _changeDate(int d) =>
       setState(() => _date = _date.add(Duration(days: d)));
@@ -52,15 +52,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}  •  ${days[d.weekday - 1]}';
   }
 
-  void _navigateToAddFood(String label, String emoji) {
+  void _navigateToAddFood(MealType type, String label, String emoji) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => log_screen.FoodLogScreen(
           mealTitle: label,
           mealEmoji: emoji,
-          items: kItems,
-          onDone: () => Navigator.pop(context),
+          items: List.from(_mealItems[type]!),
+          onDone: (addedItems) {
+            setState(() => _mealItems[type] = addedItems);
+          },
         ),
       ),
     );
@@ -234,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 GestureDetector(
-                  onTap: () => _navigateToAddFood(label, emoji),
+                  onTap: () => _navigateToAddFood(type, label, emoji),
                   child: Container(
                     padding: const EdgeInsets.all(4),
                     decoration: const BoxDecoration(color: Color(0xFF66BB6A), shape: BoxShape.circle),
@@ -255,14 +257,14 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Center(child: Text('No items added yet', style: TextStyle(color: Colors.grey, fontSize: 13))),
             )
           else
-            ...items.map((item) => _foodTile(item)),
+            ...items.map((item) => _foodTile(item, type)),
         ],
         const SizedBox(height: 10),
       ],
     );
   }
 
-  Widget _foodTile(FoodItem item) {
+  Widget _foodTile(FoodItem item, MealType type) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
       child: Container(
@@ -281,7 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             GestureDetector(
-              onTap: () {},
+              onTap: () => setState(() => _mealItems[type]!.remove(item)),
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), shape: BoxShape.circle),
@@ -332,11 +334,3 @@ class _GaugePainter extends CustomPainter {
   bool shouldRepaint(CustomPainter oldDelegate) => true;
 }
 
-final List<FoodItem> kItems = [
-  FoodItem(id: '1', name: 'Ful Medames', kcalPer100: 320, proteinPer100: 15, fatPer100: 8, carbsPer100: 42, unit: 'g'),
-  FoodItem(id: '2', name: 'Scrambled Eggs', kcalPer100: 210, proteinPer100: 18, fatPer100: 14, carbsPer100: 2, unit: 'g'),
-  FoodItem(id: '3', name: 'Grilled Chicken', kcalPer100: 390, proteinPer100: 45, fatPer100: 12, carbsPer100: 0, unit: 'g'),
-  FoodItem(id: '4', name: 'Brown Rice', kcalPer100: 215, proteinPer100: 5, fatPer100: 2, carbsPer100: 45, unit: 'g'),
-  FoodItem(id: '5', name: 'Salmon Fillet', kcalPer100: 420, proteinPer100: 46, fatPer100: 22, carbsPer100: 0, unit: 'g'),
-  FoodItem(id: '6', name: 'Almonds', kcalPer100: 165, proteinPer100: 6, fatPer100: 14, carbsPer100: 6, unit: 'g'),
-];

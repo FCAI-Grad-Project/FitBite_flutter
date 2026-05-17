@@ -14,7 +14,7 @@ class AuthValidators {
   }
 
   // ── Login Password ────────────────────────────────────────
-  // Only check if it's empty to prevent invalid API calls.
+  // Simple validation as requested: only check if empty.
   static String? validateLoginPassword(String? value) {
     if (value == null || value.isEmpty) {
       return 'Password is required';
@@ -23,7 +23,7 @@ class AuthValidators {
   }
 
   // ── Signup Password ───────────────────────────────────────
-  // Strict rules removed as requested.
+  // Simple validation as requested: only check if empty.
   static String? validateSignupPassword(String? value) {
     if (value == null || value.isEmpty) {
       return 'Password is required';
