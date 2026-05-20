@@ -9,6 +9,7 @@ class FoodItem {
   bool isAdded;
   bool isStarred;
   double quantity;
+  String? logId; // server-assigned log entry ID after logging
 
   FoodItem({
     required this.id,
@@ -20,7 +21,8 @@ class FoodItem {
     required this.unit,
     this.isAdded = false,
     this.isStarred = false,
-    this.quantity = 100.0, // Default to 100
+    this.quantity = 100.0,
+    this.logId,
   });
 
   factory FoodItem.fromJson(Map<String, dynamic> json) {

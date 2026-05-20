@@ -163,11 +163,25 @@ class _SignupScreenState extends State<SignupScreen> {
                 const SizedBox(height: 32),
 
                 // Sign Up Button
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _onSignUp,
-                  child: _isLoading
-                      ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Text('Create Account', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _onSignUp,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2DC5A2),
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFF2DC5A2).withValues(alpha: 0.6),
+                      elevation: 2,
+                      shadowColor: const Color(0xFF2DC5A2).withValues(alpha: 0.4),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                        : const Text('Create Account', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                  ),
                 ),
 
                 const SizedBox(height: 24),

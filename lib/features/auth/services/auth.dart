@@ -12,7 +12,7 @@ class AuthService {
 
   // ── Authentication ──────────────────────────────────────────
 
-  Future<AuthResponse> login(String email, String password) async {
+  Future<AuthResponse> login(String email, String password, {bool rememberMe = false}) async {
     final url = Uri.parse("$baseUrl/api/auth/login");
 
     final response = await http.post(
@@ -28,10 +28,13 @@ class AuthService {
       if (authResponse.success && authResponse.accessToken != null) {
         _accessToken = authResponse.accessToken;
         _currentUser = authResponse.user;
-        
+
         final prefs = await SharedPreferences.getInstance();
-        if (responseData['data']['refresh_token'] != null) {
-          await prefs.setString('refresh_token', responseData['data']['refresh_token']);
+        await prefs.setString('access_token', authResponse.accessToken!);
+
+        final refreshToken = responseData['data']?['refresh_token'];
+        if (rememberMe && refreshToken != null) {
+          await prefs.setString('refresh_token', refreshToken);
         }
       }
       return authResponse;
@@ -158,6 +161,7 @@ class AuthService {
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body)['data'];
       _accessToken = data['access_token'];
+      await prefs.setString('access_token', data['access_token']);
       await prefs.setString('refresh_token', data['refresh_token']);
       return true;
     }
@@ -188,6 +192,7 @@ class AuthService {
 
     _accessToken = null;
     _currentUser = null;
+    await prefs.remove('access_token');
     await prefs.remove('refresh_token');
   }
 }

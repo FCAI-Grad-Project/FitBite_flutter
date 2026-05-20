@@ -18,3 +18,86 @@ class MealReminder {
   bool enabled;
   MealReminder(this.title, this.subtitle, {required this.enabled});
 }
+
+// ── API models ────────────────────────────────────────────────────
+
+class UserProfileData {
+  final String id;
+  final String email;
+  final String name;
+  final String gender;
+  final int age;
+  final double height;
+  final double weight;
+  final String activityLevel;
+  final String progressPace;
+  final String cookingSkill;
+  final String timeZone;
+
+  const UserProfileData({
+    required this.id,
+    required this.email,
+    required this.name,
+    required this.gender,
+    required this.age,
+    required this.height,
+    required this.weight,
+    required this.activityLevel,
+    required this.progressPace,
+    required this.cookingSkill,
+    required this.timeZone,
+  });
+
+  factory UserProfileData.fromJson(Map<String, dynamic> json) {
+    final profile = json['profile'] as Map<String, dynamic>? ?? {};
+    return UserProfileData(
+      id:            json['id']?.toString() ?? '',
+      email:         json['email']?.toString() ?? '',
+      name:          profile['name']?.toString() ?? '',
+      gender:        profile['gender']?.toString() ?? '',
+      age:           (profile['age'] ?? 0).toInt(),
+      height:        (profile['height'] ?? 0).toDouble(),
+      weight:        (profile['weight'] ?? 0).toDouble(),
+      activityLevel: profile['activity_level']?.toString() ?? '',
+      progressPace:  profile['progress_pace']?.toString() ?? '',
+      cookingSkill:  profile['cooking_skill']?.toString() ?? '',
+      timeZone:      profile['time_zone']?.toString() ?? 'UTC',
+    );
+  }
+
+  Map<String, dynamic> toUpdateJson() => {
+    'name':           name,
+    'gender':         gender,
+    'age':            age,
+    'height':         height,
+    'weight':         weight,
+    'activity_level': activityLevel,
+    'progress_pace':  progressPace,
+    'cooking_skill':  cookingSkill,
+    'time_zone':      timeZone,
+  };
+
+  UserProfileData copyWith({
+    String? name,
+    String? gender,
+    int? age,
+    double? height,
+    double? weight,
+    String? activityLevel,
+    String? progressPace,
+    String? cookingSkill,
+    String? timeZone,
+  }) => UserProfileData(
+    id:            id,
+    email:         email,
+    name:          name          ?? this.name,
+    gender:        gender        ?? this.gender,
+    age:           age           ?? this.age,
+    height:        height        ?? this.height,
+    weight:        weight        ?? this.weight,
+    activityLevel: activityLevel ?? this.activityLevel,
+    progressPace:  progressPace  ?? this.progressPace,
+    cookingSkill:  cookingSkill  ?? this.cookingSkill,
+    timeZone:      timeZone      ?? this.timeZone,
+  );
+}

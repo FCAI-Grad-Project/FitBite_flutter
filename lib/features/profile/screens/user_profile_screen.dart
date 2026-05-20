@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/profile_model.dart';
+import '../services/profile_service.dart';
 import '../themes/profile_theme.dart';
 import '../widgets/profile_widgets.dart';
 
@@ -24,14 +25,18 @@ class _UserProfilePageState extends State<UserProfilePage> {
   String? _locationError;
   String? _dobError;
 
-  final _nameCtrl = TextEditingController(text: 'Alex Kim');
-  final _emailCtrl = TextEditingController(text: 'alex.kim@email.com');
+  final _profileService = ProfileService();
+  bool _profileLoading = false;
+  UserProfileData? _profileData;
+
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
   final _locationCtrl = TextEditingController(text: 'Egypt');
   String _gender = 'Male';
   DateTime _dob = DateTime(1994, 7, 15);
 
-  final _weightCtrl = TextEditingController(text: '82');
-  final _heightCtrl = TextEditingController(text: '175');
+  final _weightCtrl = TextEditingController();
+  final _heightCtrl = TextEditingController();
   final _targetWeightCtrl = TextEditingController(text: '72');
   String _activityLevel = 'Moderate (3–5×/wk)';
 
@@ -90,6 +95,107 @@ class _UserProfilePageState extends State<UserProfilePage> {
   bool _conditionsOpen = true;
   bool _foodPrefsOpen = true;
   bool _remindersOpen = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() => _profileLoading = true);
+    try {
+      final data = await _profileService.getMe();
+      if (!mounted) return;
+      setState(() {
+        _profileData     = data;
+        _nameCtrl.text   = data.name;
+        _emailCtrl.text  = data.email;
+        _weightCtrl.text = data.weight.toInt().toString();
+        _heightCtrl.text = data.height.toInt().toString();
+        _gender          = _mapGender(data.gender);
+        _activityLevel   = _mapActivity(data.activityLevel);
+        _cookingSkill    = _mapCooking(data.cookingSkill);
+        _intensity       = _mapPace(data.progressPace);
+      });
+    } catch (e) {
+      debugPrint('Failed to load profile: $e');
+    } finally {
+      if (mounted) setState(() => _profileLoading = false);
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    if (!_validateFields()) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Please fill all required fields correctly'),
+        backgroundColor: c.redBg,
+      ));
+      return;
+    }
+    setState(() => _profileLoading = true);
+    try {
+      final updated = (_profileData ?? UserProfileData(
+        id: '', email: _emailCtrl.text.trim(),
+        name: '', gender: '', age: 0, height: 0, weight: 0,
+        activityLevel: '', progressPace: '', cookingSkill: '', timeZone: 'UTC',
+      )).copyWith(
+        name:          _nameCtrl.text.trim(),
+        gender:        _gender.toUpperCase(),
+        height:        double.tryParse(_heightCtrl.text) ?? 0,
+        weight:        double.tryParse(_weightCtrl.text) ?? 0,
+        activityLevel: _unmapActivity(_activityLevel),
+        progressPace:  _unmapPace(_intensity),
+        cookingSkill:  _unmapCooking(_cookingSkill),
+      );
+      final saved = await _profileService.updateMe(updated);
+      if (!mounted) return;
+      setState(() { _profileData = saved; _isEditing = false; });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: const Text('Profile saved!'), backgroundColor: c.accent),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _profileLoading = false);
+    }
+  }
+
+  // ── Field mappers ────────────────────────────────────────────────
+  String _mapGender(String g) => switch (g.toUpperCase()) {
+    'FEMALE' => 'Female', 'OTHER' => 'Other', _ => 'Male',
+  };
+  String _mapActivity(String a) => switch (a.toUpperCase()) {
+    'LIGHTLY_ACTIVE'     => 'Light (1–2×/wk)',
+    'MODERATELY_ACTIVE'  => 'Moderate (3–5×/wk)',
+    'VERY_ACTIVE'        => 'Active (6–7×/wk)',
+    'EXTRA_ACTIVE'       => 'Very active',
+    _                    => 'Sedentary',
+  };
+  String _unmapActivity(String a) => switch (a) {
+    'Light (1–2×/wk)'    => 'LIGHTLY_ACTIVE',
+    'Moderate (3–5×/wk)' => 'MODERATELY_ACTIVE',
+    'Active (6–7×/wk)'   => 'VERY_ACTIVE',
+    'Very active'        => 'EXTRA_ACTIVE',
+    _                    => 'SEDENTARY',
+  };
+  String _mapCooking(String s) => switch (s.toUpperCase()) {
+    'INTERMEDIATE' => 'Intermediate', 'ADVANCED' => 'Advanced', _ => 'Beginner',
+  };
+  String _unmapCooking(String s) => switch (s) {
+    'Intermediate' => 'INTERMEDIATE', 'Advanced' => 'ADVANCED', _ => 'BEGINNER',
+  };
+  String _mapPace(String p) => switch (p.toUpperCase()) {
+    'RELAXED'    => 'Relaxed', 'AGGRESSIVE' => 'Aggressive', _ => 'Balanced',
+  };
+  String _unmapPace(String p) => switch (p) {
+    'Relaxed' => 'RELAXED', 'Aggressive' => 'AGGRESSIVE', _ => 'BALANCED',
+  };
 
   ({String label, Color bg, Color fg}) _bmiInfo() {
     final b = _bmi;
@@ -790,25 +896,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: _isEditing
-            ? () {
-          if (_validateFields()) {
-            setState(() {
-              _isEditing = false;
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: const Text('Profile saved!'), backgroundColor: c.accent),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text('Please fill all required fields correctly'),
-                backgroundColor: c.redBg,
-              ),
-            );
-          }
-        }
-            : null,
+        onPressed: (_isEditing && !_profileLoading) ? _saveProfile : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: c.accent,
           foregroundColor: Colors.white,
@@ -817,8 +905,15 @@ class _UserProfilePageState extends State<UserProfilePage> {
           elevation: 0,
           disabledBackgroundColor: c.bgTinted,
         ),
-        child: Text(_isEditing ? 'Save profile' : 'Profile saved',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+        child: _profileLoading && _isEditing
+            ? const SizedBox(
+                width: 20, height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              )
+            : Text(
+                _isEditing ? 'Save profile' : 'Profile saved',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+              ),
       ),
     );
   }

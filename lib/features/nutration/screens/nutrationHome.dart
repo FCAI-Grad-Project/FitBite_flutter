@@ -1,9 +1,34 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
 import '../../Log/models/food_item.dart';
+import '../../Log/services/log_service.dart';
+import '../../Log/services/ingredient_service.dart';
+import '../../Log/screens/food_details_sheet.dart' as detail;
 import '../models/nutrition_model.dart';
+
+class _LoggedMeal {
+  final String logId;
+  final String mealId;
+  final String name;
+  final double totalCalories;
+  final String mealType;
+  double portionMultiplier;
+
+  _LoggedMeal({
+    required this.logId,
+    required this.mealId,
+    required this.name,
+    required this.totalCalories,
+    required this.mealType,
+    required this.portionMultiplier,
+  });
+
+  double get kcal => totalCalories * portionMultiplier;
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -15,6 +40,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   DateTime _date = DateTime.now();
   int _navIndex = 0;
+  bool _logLoading = false;
+
+  final _logService = LogService();
 
   final Map<MealType, bool> _expanded = {
     MealType.breakfast: false,
@@ -30,21 +58,229 @@ class _HomeScreenState extends State<HomeScreen> {
     MealType.snacks: [],
   };
 
+  final Map<MealType, List<_LoggedMeal>> _mealLogs = {
+    MealType.breakfast: [],
+    MealType.lunch: [],
+    MealType.dinner: [],
+    MealType.snacks: [],
+  };
+
   static const int _calGoal = 2900;
   static const double _proteinGoal = 125;
   static const double _fatGoal = 80;
   static const double _carbGoal = 300;
 
   List<FoodItem> get _allItems => _mealItems.values.expand((l) => l).toList();
-  int get _totalCal => _allItems.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt());
+  int get _totalCal {
+    final ingredientCal = _allItems.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt());
+    final mealCal = _mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.kcal);
+    return ingredientCal + mealCal.toInt();
+  }
   double get _totalProtein => _allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity));
   double get _totalFat => _allItems.fold(0.0, (s, f) => s + f.scaledFat(f.quantity));
   double get _totalCarb => _allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity));
 
   List<FoodItem> _itemsFor(MealType m) => _mealItems[m]!;
 
-  void _changeDate(int d) =>
-      setState(() => _date = _date.add(Duration(days: d)));
+  @override
+  void initState() {
+    super.initState();
+    _loadLog();
+  }
+
+  void _changeDate(int d) {
+    setState(() => _date = _date.add(Duration(days: d)));
+    _loadLog();
+  }
+
+  String _mealTypeStr(MealType type) {
+    switch (type) {
+      case MealType.breakfast: return 'BREAKFAST';
+      case MealType.lunch:     return 'LUNCH';
+      case MealType.dinner:    return 'DINNER';
+      case MealType.snacks:    return 'SNACK';
+    }
+  }
+
+  MealType _parseMealType(String s) {
+    switch (s.toUpperCase()) {
+      case 'LUNCH':   return MealType.lunch;
+      case 'DINNER':  return MealType.dinner;
+      case 'SNACK':
+      case 'SNACKS':  return MealType.snacks;
+      default:        return MealType.breakfast;
+    }
+  }
+
+  static const _kMealTypeMapKey = 'ingredient_log_meal_types';
+
+  Future<Map<String, String>> _loadMealTypeMap() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kMealTypeMapKey);
+    if (raw == null) return {};
+    return Map<String, String>.from(jsonDecode(raw) as Map);
+  }
+
+  Future<void> _saveMealTypeEntry(String logId, MealType type) async {
+    final prefs = await SharedPreferences.getInstance();
+    final map = await _loadMealTypeMap();
+    map[logId] = _mealTypeStr(type);
+    await prefs.setString(_kMealTypeMapKey, jsonEncode(map));
+  }
+
+  Future<void> _removeMealTypeEntry(String logId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final map = await _loadMealTypeMap();
+    map.remove(logId);
+    await prefs.setString(_kMealTypeMapKey, jsonEncode(map));
+  }
+
+  Future<void> _loadLog() async {
+    setState(() => _logLoading = true);
+    try {
+      final log = await _logService.getLogByDate(_date);
+      final mealTypeMap = await _loadMealTypeMap();
+      debugPrint("Log response: $log");
+
+      final newMealItems = {
+        MealType.breakfast: <FoodItem>[],
+        MealType.lunch:     <FoodItem>[],
+        MealType.dinner:    <FoodItem>[],
+        MealType.snacks:    <FoodItem>[],
+      };
+
+      // Parse ingredient logs
+      final rawIngredients = log['ingredient_logs'] ?? log['ingredientLogs'] ?? log['ingredients'] ?? [];
+      debugPrint("RAW ingredient entry[0]: ${(rawIngredients as List).isNotEmpty ? rawIngredients[0] : 'empty'}");
+
+      for (final entry in rawIngredients) {
+        final e = entry as Map<String, dynamic>;
+        debugPrint("ingredient entry keys: ${e.keys.toList()}");
+
+        final ing          = e['ingredient'] as Map<String, dynamic>? ?? {};
+        final logId        = e['id']?.toString();
+        final ingredientId = ing['id']?.toString() ?? e['ingredient_id']?.toString() ?? '';
+        var   name         = (ing['name'] ?? e['name'] ?? '') as String;
+        var   kcal100      = (ing['calories_per_100g'] ?? ing['caloriesPer100g'] ?? e['calories_per_100g'] ?? 0).toDouble();
+        var   carb100      = (ing['carbs_per_100g']    ?? ing['carbsPer100g']    ?? e['carbs_per_100g']    ?? 0).toDouble();
+        var   protein100   = (ing['protein_per_100g']  ?? ing['proteinPer100g']  ?? e['protein_per_100g']  ?? 0).toDouble();
+        var   fat100       = (ing['fat_per_100g']      ?? ing['fatPer100g']      ?? e['fat_per_100g']      ?? 0).toDouble();
+        final unit         = (e['unit'] ?? 'g') as String;
+        final quantity     = (e['quantity'] ?? 100).toDouble();
+        // Use locally-saved meal type first (API doesn't store meal_type for ingredients)
+        final mealType = logId != null && mealTypeMap.containsKey(logId)
+            ? _parseMealType(mealTypeMap[logId]!)
+            : _parseMealType((e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+
+        // If the API doesn't return ingredient details, fetch them separately
+        if (name.isEmpty && ingredientId.isNotEmpty) {
+          debugPrint("Fetching ingredient details for $ingredientId");
+          try {
+            final fetched = await IngredientService().getIngredientById(ingredientId);
+            name      = fetched.name;
+            kcal100   = fetched.kcalPer100;
+            carb100   = fetched.carbsPer100;
+            protein100= fetched.proteinPer100;
+            fat100    = fetched.fatPer100;
+          } catch (_) {}
+        }
+
+        newMealItems[mealType]!.add(FoodItem(
+          id:            ingredientId,
+          name:          name,
+          kcalPer100:    kcal100,
+          carbsPer100:   carb100,
+          proteinPer100: protein100,
+          fatPer100:     fat100,
+          unit:          unit,
+          quantity:      quantity,
+          isAdded:       true,
+          logId:         logId,
+        ));
+      }
+
+      // Parse meal logs
+      final newMealLogs = {
+        MealType.breakfast: <_LoggedMeal>[],
+        MealType.lunch:     <_LoggedMeal>[],
+        MealType.dinner:    <_LoggedMeal>[],
+        MealType.snacks:    <_LoggedMeal>[],
+      };
+      final rawMeals = log['meal_logs'] ?? log['mealLogs'] ?? log['meals'] ?? [];
+      for (final entry in rawMeals as List) {
+        final e = entry as Map<String, dynamic>;
+        final meal = e['meal'] as Map<String, dynamic>? ?? {};
+        final mealType = _parseMealType((e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        newMealLogs[mealType]!.add(_LoggedMeal(
+          logId:             e['id']?.toString() ?? '',
+          mealId:            meal['id']?.toString() ?? '',
+          name:              meal['name'] ?? '',
+          totalCalories:     (meal['total_calories'] ?? meal['totalCalories'] ?? 0).toDouble(),
+          mealType:          (e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String,
+          portionMultiplier: (e['portion_multiplier'] ?? e['portionMultiplier'] ?? 1.0).toDouble(),
+        ));
+      }
+
+      setState(() {
+        for (final type in MealType.values) {
+          _mealItems[type] = newMealItems[type]!;
+          _mealLogs[type]  = newMealLogs[type]!;
+        }
+      });
+    } catch (e) {
+      debugPrint("Error loading log: $e");
+    } finally {
+      setState(() => _logLoading = false);
+    }
+  }
+
+  // Sync added/removed items with the API (fire-and-forget)
+  void _syncLog(MealType type, List<FoodItem> oldItems, List<FoodItem> newItems) async {
+    // Only log items that are truly new (no logId AND not already in old list by ingredient id)
+    final oldIngredientIds = oldItems.where((i) => i.logId != null).map((i) => i.id).toSet();
+    final toLog = newItems.where((i) => i.logId == null && !oldIngredientIds.contains(i.id)).toList();
+    debugPrint("_syncLog: ${toLog.length} new items to log for $type");
+
+    for (final item in toLog) {
+      debugPrint("Logging: ${item.name} | id=${item.id} | qty=${item.quantity} | unit=${item.unit}");
+      try {
+        final result = await _logService.logIngredient(
+          date:         _date,
+          ingredientId: item.id,
+          quantity:     item.quantity,
+          unit:         item.unit,
+        );
+        item.logId = result['id']?.toString();
+        debugPrint("Logged OK → logId=${item.logId}");
+        if (item.logId != null) await _saveMealTypeEntry(item.logId!, type);
+      } catch (e) {
+        debugPrint("FAILED to log ${item.name}: $e");
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Failed to save ${item.name}: ${e.toString().replaceAll('Exception: ', '')}'),
+            backgroundColor: Colors.red,
+          ));
+        }
+      }
+    }
+
+    // Delete items removed by the user
+    final newIds = newItems.map((i) => i.id).toSet();
+    for (final old in oldItems) {
+      if (!newIds.contains(old.id) && old.logId != null) {
+        debugPrint("Deleting: ${old.name} | logId=${old.logId}");
+        try {
+          await _logService.deleteLoggedIngredient(
+            date:            _date,
+            logIngredientId: old.logId!,
+          );
+          debugPrint("Deleted OK");
+        } catch (e) {
+          debugPrint("FAILED to delete ${old.name}: $e");
+        }
+      }
+    }
+  }
 
   String get _dateLabel {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -53,6 +289,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _navigateToAddFood(MealType type, String label, String emoji) {
+    final oldItems = List<FoodItem>.from(_mealItems[type]!);
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -62,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
           items: List.from(_mealItems[type]!),
           onDone: (addedItems) {
             setState(() => _mealItems[type] = addedItems);
+            _syncLog(type, oldItems, addedItems);
           },
         ),
       ),
@@ -86,6 +324,8 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 12),
               _dateNav(),
               const SizedBox(height: 16),
+              if (_logLoading)
+                const LinearProgressIndicator(color: Color(0xFF2DC5A2), backgroundColor: Color(0xFFE0F7F3)),
               _calorieCard(),
               const SizedBox(height: 20),
               _dailyLog(),
@@ -211,7 +451,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _mealSection(MealType type, String label, String emoji) {
     final items = _itemsFor(type);
     final isOpen = _expanded[type]!;
-    final totalKcal = items.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt());
+    final totalKcal = items.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
+        _mealLogs[type]!.fold(0, (s, m) => s + m.kcal.toInt());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,39 +492,176 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         if (isOpen) ...[
           const SizedBox(height: 8),
-          if (items.isEmpty)
+          if (items.isEmpty && _mealLogs[type]!.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 14, horizontal: 28),
               child: Center(child: Text('No items added yet', style: TextStyle(color: Colors.grey, fontSize: 13))),
             )
-          else
-            ...items.map((item) => _foodTile(item, type)),
+          else ...[
+            ...items.map((item) => _foodTile(item, type, label)),
+            ..._mealLogs[type]!.map((m) => _mealTile(m, type)),
+          ],
         ],
         const SizedBox(height: 10),
       ],
     );
   }
 
-  Widget _foodTile(FoodItem item, MealType type) {
+  void _deleteMeal(_LoggedMeal entry, MealType type) async {
+    setState(() => _mealLogs[type]!.remove(entry));
+    try {
+      await _logService.deleteLoggedMeal(date: _date, logMealId: entry.logId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Delete failed: ${e.toString().replaceAll('Exception: ', '')}'),
+          backgroundColor: Colors.red,
+        ));
+        setState(() => _mealLogs[type]!.add(entry));
+      }
+    }
+  }
+
+  void _editMeal(_LoggedMeal entry, MealType type) async {
+    final ctrl = TextEditingController(text: entry.portionMultiplier.toString());
+    final newMultiplier = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(entry.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Portion multiplier (e.g. 1.0 = 1 serving)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () {
+              final v = double.tryParse(ctrl.text);
+              if (v != null && v > 0) Navigator.pop(ctx, v);
+            },
+            child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF2DC5A2))),
+          ),
+        ],
+      ),
+    );
+    if (newMultiplier == null) return;
+
+    final old = entry.portionMultiplier;
+    setState(() => entry.portionMultiplier = newMultiplier);
+    try {
+      await _logService.updateLoggedMeal(
+        date: _date,
+        logMealId: entry.logId,
+        mealType: entry.mealType,
+        portionMultiplier: newMultiplier,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Update failed: ${e.toString().replaceAll('Exception: ', '')}'),
+          backgroundColor: Colors.red,
+        ));
+        setState(() => entry.portionMultiplier = old);
+      }
+    }
+  }
+
+  void _deleteItem(FoodItem item, MealType type) async {
+    setState(() => _mealItems[type]!.remove(item));
+    if (item.logId != null) {
+      try {
+        await _logService.deleteLoggedIngredient(date: _date, logIngredientId: item.logId!);
+        await _removeMealTypeEntry(item.logId!);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Delete failed: ${e.toString().replaceAll('Exception: ', '')}'),
+            backgroundColor: Colors.red,
+          ));
+          // Restore item on failure
+          setState(() => _mealItems[type]!.add(item));
+        }
+      }
+    }
+  }
+
+  void _openIngredientDetail(FoodItem item, MealType type, String mealLabel) {
+    detail.FoodDetailSheet.show(
+      context: context,
+      item: item,
+      mealName: mealLabel,
+      accentColor: const Color(0xFF2DC5A2),
+      onSaveToMeal: (updatedItem, newQty) async {
+        updatedItem.logId = item.logId;
+        final oldQty = item.quantity;
+        setState(() {
+          item.quantity = newQty;
+          updatedItem.quantity = newQty;
+          final idx = _mealItems[type]!.indexWhere((f) => f.id == item.id);
+          if (idx != -1) _mealItems[type]![idx] = updatedItem;
+        });
+        if (item.logId != null) {
+          try {
+            await _logService.updateLoggedIngredient(
+              date: _date,
+              logIngredientId: item.logId!,
+              quantity: newQty,
+              unit: updatedItem.unit,
+            );
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text('Update failed: ${e.toString().replaceAll('Exception: ', '')}'),
+                backgroundColor: Colors.red,
+              ));
+              setState(() => item.quantity = oldQty);
+            }
+          }
+        }
+      },
+    );
+  }
+
+  Widget _mealTile(_LoggedMeal entry, MealType type) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECF2EC))),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFECF2EC)),
+        ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            const Icon(Icons.restaurant_menu_outlined, size: 16, color: Color(0xFF8E24AA)),
+            const SizedBox(width: 8),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-                  Text('${item.scaledKcal(item.quantity).toInt()} kcal', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey)),
-                ],
+              child: GestureDetector(
+                onTap: () => _editMeal(entry, type),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(entry.name, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+                    Text('×${entry.portionMultiplier}  •  ${entry.kcal.toInt()} kcal',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey)),
+                  ],
+                ),
               ),
             ),
             GestureDetector(
-              onTap: () => setState(() => _mealItems[type]!.remove(item)),
+              onTap: () => _editMeal(entry, type),
+              child: const Icon(Icons.edit_outlined, color: Color(0xFF2DC5A2), size: 18),
+            ),
+            const SizedBox(width: 10),
+            GestureDetector(
+              onTap: () => _deleteMeal(entry, type),
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), shape: BoxShape.circle),
@@ -291,6 +669,42 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _foodTile(FoodItem item, MealType type, String mealLabel) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: GestureDetector(
+        onTap: () => _openIngredientDetail(item, type, mealLabel),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECF2EC))),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.name, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+                    Text('${item.quantity.toInt()} ${item.unit}  •  ${item.scaledKcal(item.quantity).toInt()} kcal',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey)),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () => _deleteItem(item, type),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), shape: BoxShape.circle),
+                  child: const Icon(Icons.delete_outline, color: Colors.red, size: 16),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
