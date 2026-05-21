@@ -29,6 +29,7 @@ class UserProfileData {
   final int age;
   final double height;
   final double weight;
+  final double waistCm;
   final String activityLevel;
   final String progressPace;
   final String cookingSkill;
@@ -42,6 +43,7 @@ class UserProfileData {
     required this.age,
     required this.height,
     required this.weight,
+    this.waistCm = 0,
     required this.activityLevel,
     required this.progressPace,
     required this.cookingSkill,
@@ -58,6 +60,7 @@ class UserProfileData {
       age:           (profile['age'] ?? 0).toInt(),
       height:        (profile['height'] ?? 0).toDouble(),
       weight:        (profile['weight'] ?? 0).toDouble(),
+      waistCm:       (profile['waist_cm'] ?? 0).toDouble(),
       activityLevel: profile['activity_level']?.toString() ?? '',
       progressPace:  profile['progress_pace']?.toString() ?? '',
       cookingSkill:  profile['cooking_skill']?.toString() ?? '',
@@ -71,6 +74,7 @@ class UserProfileData {
     'age':            age,
     'height':         height,
     'weight':         weight,
+    'waist_cm':       waistCm,
     'activity_level': activityLevel,
     'progress_pace':  progressPace,
     'cooking_skill':  cookingSkill,
@@ -83,6 +87,7 @@ class UserProfileData {
     int? age,
     double? height,
     double? weight,
+    double? waistCm,
     String? activityLevel,
     String? progressPace,
     String? cookingSkill,
@@ -95,6 +100,7 @@ class UserProfileData {
     age:           age           ?? this.age,
     height:        height        ?? this.height,
     weight:        weight        ?? this.weight,
+    waistCm:       waistCm       ?? this.waistCm,
     activityLevel: activityLevel ?? this.activityLevel,
     progressPace:  progressPace  ?? this.progressPace,
     cookingSkill:  cookingSkill  ?? this.cookingSkill,

@@ -11,6 +11,8 @@ import '../../Log/services/ingredient_service.dart';
 import '../../Log/screens/food_details_sheet.dart' as detail;
 import '../models/nutrition_model.dart';
 import 'water_screen.dart';
+import 'body_measurements_screen.dart';
+import '../../profile/models/profile_model.dart' hide FoodItem, MealReminder;
 import '../../profile/services/profile_service.dart';
 import '../services/water_service.dart';
 
@@ -49,6 +51,11 @@ class _HomeScreenState extends State<HomeScreen> {
   int _waterMl = 0;
   int _cupSizeMl = 250;
   int _waterGoalMl = 3000;
+
+  double _weightKg = 0;
+  double _heightCm = 0;
+  double _waistCm  = 0;
+  UserProfileData? _profile;
 
   final _logService = LogService();
   final _waterService = WaterService();
@@ -96,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadLog();
     _loadWaterData();
+    _loadBodyMeasurements();
   }
 
   void _changeDate(int d) {
@@ -141,6 +149,39 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _waterMl += _cupSizeMl); // optimistic
     final newTotal = await _waterService.addWater(_date, _cupSizeMl);
     if (mounted) setState(() => _waterMl = newTotal ?? _waterMl);
+  }
+
+  Future<void> _loadBodyMeasurements() async {
+    try {
+      final profile = await ProfileService().getMe();
+      if (!mounted) return;
+      setState(() {
+        _profile  = profile;
+        _weightKg = profile.weight;
+        _heightCm = profile.height;
+        _waistCm  = profile.waistCm;
+      });
+    } catch (_) {}
+  }
+
+  void _openBodyScreen() {
+    if (_profile == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BodyMeasurementsScreen(
+          initial: _profile!,
+          onSaved: (updated) {
+            setState(() {
+              _profile  = updated;
+              _weightKg = updated.weight;
+              _heightCm = updated.height;
+              _waistCm  = updated.waistCm;
+            });
+          },
+        ),
+      ),
+    );
   }
 
   void _openWaterScreen() {
@@ -415,6 +456,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 cupSizeMl: _cupSizeMl,
                 onTap: _openWaterScreen,
                 onAddCup: () => _addCupFromCard(),
+              ),
+              const SizedBox(height: 20),
+              _BodyCard(
+                weightKg: _weightKg,
+                heightCm: _heightCm,
+                waistCm:  _waistCm,
+                onTap:    _openBodyScreen,
               ),
               const SizedBox(height: 100),
             ],
@@ -1016,6 +1064,136 @@ class _AnimatedWaterCardState extends State<_AnimatedWaterCard>
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ── Body measurements card ────────────────────────────────────────
+
+class _BodyCard extends StatelessWidget {
+  final double weightKg;
+  final double heightCm;
+  final double waistCm;
+  final VoidCallback onTap;
+
+  const _BodyCard({
+    required this.weightKg,
+    required this.heightCm,
+    required this.waistCm,
+    required this.onTap,
+  });
+
+  static const _purple      = Color(0xFF7E57C2);
+  static const _lightPurple = Color(0xFFEDE7F6);
+
+  String _fmt(double v, String unit) =>
+      v > 0 ? '${v.toStringAsFixed(1)} $unit' : '—';
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFE8EDE8)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Body',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1A1A1A))),
+                const Text('More >',
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: _purple,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      RichText(
+                        text: TextSpan(children: [
+                          TextSpan(
+                            text: weightKg > 0
+                                ? weightKg.toStringAsFixed(1)
+                                : '—',
+                            style: const TextStyle(
+                                fontSize: 38,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF1A1A1A)),
+                          ),
+                          if (weightKg > 0)
+                            const TextSpan(
+                              text: 'kg',
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1A1A1A)),
+                            ),
+                        ]),
+                      ),
+                      const Text('Weight',
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey,
+                              fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                ),
+                Row(
+                  children: [
+                    _statChip(Icons.height, _fmt(heightCm, 'cm'), 'Height'),
+                    const SizedBox(width: 8),
+                    _statChip(
+                        Icons.straighten, _fmt(waistCm, 'cm'), 'Waist'),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statChip(IconData icon, String value, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: _lightPurple,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 16, color: _purple),
+          const SizedBox(height: 3),
+          Text(value,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1A1A1A))),
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 10,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.w500)),
+        ],
       ),
     );
   }
