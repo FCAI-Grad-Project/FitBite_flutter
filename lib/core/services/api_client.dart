@@ -1,12 +1,79 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/api_constants.dart';
 
-/// Central HTTP client — adds auth headers automatically and retries once
-/// after refreshing the token on a 401 response.
+typedef _ReqFn = Future<http.Response> Function(Map<String, String> headers);
+
+class _Pending {
+  final _ReqFn fn;
+  final Completer<http.Response> completer;
+  _Pending(this.fn, this.completer);
+}
+
+/// Central HTTP client.
+/// All requests are serialized through a queue with a 200 ms gap between
+/// each dispatch, keeping the app well under the server's rate limit.
+/// A single 401 triggers a token refresh; a single 429 waits for the
+/// Retry-After duration (default 3 s) then retries once.
 class ApiClient {
+  // ── Queue ────────────────────────────────────────────────────────────────
+  static const _gapMs = 200;
+  static final _queue = Queue<_Pending>();
+  static bool _draining = false;
+
+  static Future<http.Response> _enqueue(_ReqFn fn) {
+    final c = Completer<http.Response>();
+    _queue.add(_Pending(fn, c));
+    _drain();
+    return c.future;
+  }
+
+  static Future<void> _drain() async {
+    if (_draining) return;
+    _draining = true;
+    while (_queue.isNotEmpty) {
+      final req = _queue.removeFirst();
+      try {
+        req.completer.complete(await _dispatch(req.fn));
+      } catch (e, s) {
+        req.completer.completeError(e, s);
+      }
+      if (_queue.isNotEmpty) {
+        await Future.delayed(const Duration(milliseconds: _gapMs));
+      }
+    }
+    _draining = false;
+  }
+
+  // ── Dispatch (401 refresh + 429 backoff) ─────────────────────────────────
+  static Future<http.Response> _dispatch(_ReqFn fn) async {
+    var r = await fn(await _headers());
+
+    if (r.statusCode == 401 && await _tryRefresh()) {
+      r = await fn(await _headers());
+    }
+
+    if (r.statusCode == 429) {
+      final wait = _retryAfter(r);
+      debugPrint('ApiClient: 429 — waiting ${wait.inSeconds}s then retrying');
+      await Future.delayed(wait);
+      r = await fn(await _headers());
+    }
+
+    return r;
+  }
+
+  static Duration _retryAfter(http.Response r) {
+    final v = r.headers['retry-after'];
+    final secs = v != null ? int.tryParse(v) : null;
+    return Duration(seconds: secs ?? 3);
+  }
+
+  // ── Auth helpers ─────────────────────────────────────────────────────────
   static Future<Map<String, String>> _headers() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('access_token') ?? '';
@@ -41,50 +108,23 @@ class ApiClient {
     return false;
   }
 
-  static Future<http.Response> get(Uri uri) async {
-    var r = await http.get(uri, headers: await _headers());
-    if (r.statusCode == 401 && await _tryRefresh()) {
-      r = await http.get(uri, headers: await _headers());
-    }
-    return r;
-  }
+  // ── Public API ────────────────────────────────────────────────────────────
+  static Future<http.Response> get(Uri uri) =>
+      _enqueue((h) => http.get(uri, headers: h));
 
-  static Future<http.Response> post(Uri uri, {Object? body}) async {
-    var r = await http.post(uri, headers: await _headers(), body: body);
-    if (r.statusCode == 401 && await _tryRefresh()) {
-      r = await http.post(uri, headers: await _headers(), body: body);
-    }
-    return r;
-  }
+  static Future<http.Response> post(Uri uri, {Object? body}) =>
+      _enqueue((h) => http.post(uri, headers: h, body: body));
 
-  static Future<http.Response> put(Uri uri, {Object? body}) async {
-    var r = await http.put(uri, headers: await _headers(), body: body);
-    if (r.statusCode == 401 && await _tryRefresh()) {
-      r = await http.put(uri, headers: await _headers(), body: body);
-    }
-    return r;
-  }
+  static Future<http.Response> put(Uri uri, {Object? body}) =>
+      _enqueue((h) => http.put(uri, headers: h, body: body));
 
-  static Future<http.Response> delete(Uri uri) async {
-    var r = await http.delete(uri, headers: await _headers());
-    if (r.statusCode == 401 && await _tryRefresh()) {
-      r = await http.delete(uri, headers: await _headers());
-    }
-    return r;
-  }
+  static Future<http.Response> delete(Uri uri) =>
+      _enqueue((h) => http.delete(uri, headers: h));
 
-  static Future<http.Response> deleteWithBody(Uri uri, {String? body}) async {
-    Future<http.Response> send() async {
-      final req = http.Request('DELETE', uri)
-        ..headers.addAll(await _headers());
-      if (body != null) req.body = body;
-      return http.Response.fromStream(await req.send());
-    }
-
-    var r = await send();
-    if (r.statusCode == 401 && await _tryRefresh()) {
-      r = await send();
-    }
-    return r;
-  }
+  static Future<http.Response> deleteWithBody(Uri uri, {String? body}) =>
+      _enqueue((h) async {
+        final req = http.Request('DELETE', uri)..headers.addAll(h);
+        if (body != null) req.body = body;
+        return http.Response.fromStream(await req.send());
+      });
 }
