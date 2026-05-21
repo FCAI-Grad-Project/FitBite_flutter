@@ -72,4 +72,19 @@ class ApiClient {
     }
     return r;
   }
+
+  static Future<http.Response> deleteWithBody(Uri uri, {String? body}) async {
+    Future<http.Response> send() async {
+      final req = http.Request('DELETE', uri)
+        ..headers.addAll(await _headers());
+      if (body != null) req.body = body;
+      return http.Response.fromStream(await req.send());
+    }
+
+    var r = await send();
+    if (r.statusCode == 401 && await _tryRefresh()) {
+      r = await send();
+    }
+    return r;
+  }
 }

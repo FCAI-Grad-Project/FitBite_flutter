@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +9,9 @@ import '../../Log/services/log_service.dart';
 import '../../Log/services/ingredient_service.dart';
 import '../../Log/screens/food_details_sheet.dart' as detail;
 import '../models/nutrition_model.dart';
+import 'water_screen.dart';
+import '../../profile/services/profile_service.dart';
+import '../services/water_service.dart';
 
 class _LoggedMeal {
   final String logId;
@@ -42,7 +45,12 @@ class _HomeScreenState extends State<HomeScreen> {
   int _navIndex = 0;
   bool _logLoading = false;
 
+  int _waterMl = 0;
+  int _cupSizeMl = 250;
+  int _waterGoalMl = 3000;
+
   final _logService = LogService();
+  final _waterService = WaterService();
 
   final Map<MealType, bool> _expanded = {
     MealType.breakfast: false,
@@ -86,11 +94,75 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadLog();
+    _loadWaterData();
   }
 
   void _changeDate(int d) {
     setState(() => _date = _date.add(Duration(days: d)));
     _loadLog();
+    _loadWaterData();
+  }
+
+  Future<void> _loadWaterData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    // Resolve goal: saved pref → profile calculation → default
+    int goalMl = prefs.getInt('water_goal_ml') ?? 0;
+    if (goalMl == 0) {
+      try {
+        final profile = await ProfileService().getMe();
+        goalMl = (profile.weight * 35).round().clamp(1500, 4000);
+        await prefs.setInt('water_goal_ml', goalMl);
+      } catch (_) {
+        goalMl = 2500;
+      }
+    }
+
+    // water_ml comes from the database
+    final waterMl = await _waterService.getWaterForDate(_date) ?? 0;
+
+    if (!mounted) return;
+    setState(() {
+      _waterMl = waterMl;
+      _cupSizeMl = prefs.getInt('water_cup_size') ?? 250;
+      _waterGoalMl = goalMl;
+    });
+  }
+
+  // Saves only user preferences (cup size, goal) — water_ml lives in the DB
+  Future<void> _saveWaterPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('water_cup_size', _cupSizeMl);
+    await prefs.setInt('water_goal_ml', _waterGoalMl);
+  }
+
+  Future<void> _addCupFromCard() async {
+    setState(() => _waterMl += _cupSizeMl); // optimistic
+    final newTotal = await _waterService.addWater(_date, _cupSizeMl);
+    if (mounted) setState(() => _waterMl = newTotal ?? _waterMl);
+  }
+
+  void _openWaterScreen() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WaterScreen(
+          initialWaterMl: _waterMl,
+          cupSizeMl: _cupSizeMl,
+          goalMl: _waterGoalMl,
+          onChanged: (waterMl, cupSizeMl, goalMl) {
+            setState(() {
+              _waterMl = waterMl;
+              _cupSizeMl = cupSizeMl;
+              _waterGoalMl = goalMl;
+            });
+            _saveWaterPrefs();
+          },
+          onAddToBackend: (amount) => _waterService.addWater(_date, amount),
+          onRemoveFromBackend: (amount) => _waterService.removeWater(_date, amount),
+        ),
+      ),
+    );
   }
 
   String _mealTypeStr(MealType type) {
@@ -329,6 +401,14 @@ class _HomeScreenState extends State<HomeScreen> {
               _calorieCard(),
               const SizedBox(height: 20),
               _dailyLog(),
+              const SizedBox(height: 20),
+              _AnimatedWaterCard(
+                waterMl: _waterMl,
+                goalMl: _waterGoalMl,
+                cupSizeMl: _cupSizeMl,
+                onTap: _openWaterScreen,
+                onAddCup: () => _addCupFromCard(),
+              ),
               const SizedBox(height: 100),
             ],
           ),
@@ -746,5 +826,211 @@ class _GaugePainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(CustomPainter oldDelegate) => true;
+}
+
+// ── Animated water card ───────────────────────────────────────────
+
+class _AnimatedWaterCard extends StatefulWidget {
+  final int waterMl;
+  final int goalMl;
+  final int cupSizeMl;
+  final VoidCallback onTap;
+  final VoidCallback onAddCup;
+
+  const _AnimatedWaterCard({
+    required this.waterMl,
+    required this.goalMl,
+    required this.cupSizeMl,
+    required this.onTap,
+    required this.onAddCup,
+  });
+
+  @override
+  State<_AnimatedWaterCard> createState() => _AnimatedWaterCardState();
+}
+
+class _AnimatedWaterCardState extends State<_AnimatedWaterCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 3),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress =
+        (widget.goalMl > 0 ? widget.waterMl / widget.goalMl : 0.0)
+            .clamp(0.0, 1.0);
+
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFE8EDE8)),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            children: [
+              // Animated wave background — fills from bottom based on progress
+              Positioned.fill(
+                child: AnimatedBuilder(
+                  animation: _ctrl,
+                  builder: (context, child) => CustomPaint(
+                    painter: _WaveFillPainter(
+                      progress: progress,
+                      phase: _ctrl.value,
+                    ),
+                  ),
+                ),
+              ),
+              // Content sits on top of the wave
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Water',
+                            style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1A1A1A))),
+                        const Text('More >',
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF1A7AC4),
+                                fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              RichText(
+                                text: TextSpan(children: [
+                                  TextSpan(
+                                    text: '${widget.waterMl}',
+                                    style: const TextStyle(
+                                        fontSize: 38,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF1A1A1A)),
+                                  ),
+                                  const TextSpan(
+                                    text: 'ml',
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF1A1A1A)),
+                                  ),
+                                ]),
+                              ),
+                              Text('Goal ${widget.goalMl}ml',
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey,
+                                      fontWeight: FontWeight.w500)),
+                              const SizedBox(height: 6),
+                              Text('1 cup = ${widget.cupSizeMl}ml',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.grey)),
+                            ],
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: widget.onAddCup,
+                          child: Stack(
+                            alignment: Alignment.bottomRight,
+                            children: [
+                              Image.asset(
+                                'assets/images/water.png',
+                                width: 56,
+                                height: 68,
+                              ),
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF1A7AC4),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.add,
+                                    color: Colors.white, size: 14),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WaveFillPainter extends CustomPainter {
+  final double progress; // 0.0–1.0: how full the "glass" is
+  final double phase;    // 0.0–1.0: animation tick drives horizontal shift
+
+  const _WaveFillPainter({required this.progress, required this.phase});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0) return;
+
+    final waterTop = size.height * (1.0 - progress);
+    const amp = 5.0; // wave amplitude in px
+
+    void drawLayer(Color color, double phaseOffset) {
+      final paint = Paint()..color = color..style = PaintingStyle.fill;
+      final path = Path();
+      // Start left of the visible area so the wave edge is never visible
+      path.moveTo(0, waterTop);
+      for (double x = 0; x <= size.width; x += 2) {
+        final y = waterTop +
+            amp *
+                math.sin((x / size.width + phase + phaseOffset) *
+                    2 *
+                    math.pi);
+        path.lineTo(x, y);
+      }
+      path.lineTo(size.width, size.height);
+      path.lineTo(0, size.height);
+      path.close();
+      canvas.drawPath(path, paint);
+    }
+
+    drawLayer(const Color(0xFFBBDEFB).withValues(alpha: 0.55), 0.0);
+    drawLayer(const Color(0xFF90CAF9).withValues(alpha: 0.42), 0.5);
+  }
+
+  @override
+  bool shouldRepaint(_WaveFillPainter old) =>
+      old.progress != progress || old.phase != phase;
 }
 

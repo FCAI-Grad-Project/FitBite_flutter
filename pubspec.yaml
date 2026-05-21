@@ -25,3 +25,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/logo.png
+    - assets/images/drink.png
+    - assets/images/water.png

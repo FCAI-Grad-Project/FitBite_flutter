@@ -1,3 +1,4 @@
 {
-    "java.configuration.updateBuildConfiguration": "interactive"
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "dart.androidSdkPaths": ["C:\\Users\\dell\\AppData\\Local\\Android\\Sdk"]
 }
