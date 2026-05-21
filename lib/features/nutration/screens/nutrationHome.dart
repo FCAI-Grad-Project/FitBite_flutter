@@ -138,9 +138,20 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadLog() async {
     setState(() => _logLoading = true);
     try {
-      final log = await _logService.getLogByDate(_date);
-      final mealTypeMap = await _loadMealTypeMap();
-      debugPrint("Log response: $log");
+      // Fetch ingredient log and meal log in parallel
+      // Meal logs come from local cache (POST stores them there); API GET is used as fallback
+      final results = await Future.wait([
+        _logService.getLogByDate(_date),
+        _logService.getMealLogsLocally(_date),
+      ]);
+      final log          = results[0] as Map<String, dynamic>;
+      var   mealLogsData = results[1] as List<Map<String, dynamic>>;
+
+      // Fallback: try the GET /meals endpoint if local cache is empty
+      if (mealLogsData.isEmpty) {
+        mealLogsData = await _logService.getMealLogs(_date);
+      }
+      final mealTypeMap  = await _loadMealTypeMap();
 
       final newMealItems = {
         MealType.breakfast: <FoodItem>[],
@@ -150,12 +161,11 @@ class _HomeScreenState extends State<HomeScreen> {
       };
 
       // Parse ingredient logs
-      final rawIngredients = log['ingredient_logs'] ?? log['ingredientLogs'] ?? log['ingredients'] ?? [];
-      debugPrint("RAW ingredient entry[0]: ${(rawIngredients as List).isNotEmpty ? rawIngredients[0] : 'empty'}");
+      final rawIng = log['ingredient_logs'] ?? log['ingredientLogs'] ?? log['ingredients'];
+      final rawIngredients = rawIng is List ? rawIng : <dynamic>[];
 
       for (final entry in rawIngredients) {
         final e = entry as Map<String, dynamic>;
-        debugPrint("ingredient entry keys: ${e.keys.toList()}");
 
         final ing          = e['ingredient'] as Map<String, dynamic>? ?? {};
         final logId        = e['id']?.toString();
@@ -167,14 +177,11 @@ class _HomeScreenState extends State<HomeScreen> {
         var   fat100       = (ing['fat_per_100g']      ?? ing['fatPer100g']      ?? e['fat_per_100g']      ?? 0).toDouble();
         final unit         = (e['unit'] ?? 'g') as String;
         final quantity     = (e['quantity'] ?? 100).toDouble();
-        // Use locally-saved meal type first (API doesn't store meal_type for ingredients)
         final mealType = logId != null && mealTypeMap.containsKey(logId)
             ? _parseMealType(mealTypeMap[logId]!)
             : _parseMealType((e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
 
-        // If the API doesn't return ingredient details, fetch them separately
         if (name.isEmpty && ingredientId.isNotEmpty) {
-          debugPrint("Fetching ingredient details for $ingredientId");
           try {
             final fetched = await IngredientService().getIngredientById(ingredientId);
             name      = fetched.name;
@@ -199,16 +206,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ));
       }
 
-      // Parse meal logs
+      // Parse meal logs from dedicated endpoint
       final newMealLogs = {
         MealType.breakfast: <_LoggedMeal>[],
         MealType.lunch:     <_LoggedMeal>[],
         MealType.dinner:    <_LoggedMeal>[],
         MealType.snacks:    <_LoggedMeal>[],
       };
-      final rawMeals = log['meal_logs'] ?? log['mealLogs'] ?? log['meals'] ?? [];
-      for (final entry in rawMeals as List) {
-        final e = entry as Map<String, dynamic>;
+      for (final e in mealLogsData) {
         final meal = e['meal'] as Map<String, dynamic>? ?? {};
         final mealType = _parseMealType((e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
         newMealLogs[mealType]!.add(_LoggedMeal(
@@ -296,6 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context) => log_screen.FoodLogScreen(
           mealTitle: label,
           mealEmoji: emoji,
+          logDate: _date,
           items: List.from(_mealItems[type]!),
           onDone: (addedItems) {
             setState(() => _mealItems[type] = addedItems);
@@ -303,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
       ),
-    );
+    ).then((_) => _loadLog());
   }
 
   @override

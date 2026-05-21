@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 
@@ -159,7 +160,78 @@ class LogService {
     }
   }
 
+  // ── Local Meal Log Cache (SharedPreferences) ─────────────────
+  static const _kMealLogsPrefix = 'meal_logs_';
+
+  Future<void> storeMealLogLocally({
+    required DateTime date,
+    required String logId,
+    required String mealId,
+    required String name,
+    required double totalCalories,
+    required String mealType,
+    required double portionMultiplier,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key   = '$_kMealLogsPrefix${_fmt(date)}';
+    final raw   = prefs.getString(key);
+    final list  = raw != null
+        ? (jsonDecode(raw) as List).cast<Map<String, dynamic>>()
+        : <Map<String, dynamic>>[];
+    list.removeWhere((e) => e['id'] == logId);
+    list.add({
+      'id': logId,
+      'meal_type': mealType,
+      'portion_multiplier': portionMultiplier,
+      'meal': {'id': mealId, 'name': name, 'total_calories': totalCalories},
+    });
+    await prefs.setString(key, jsonEncode(list));
+  }
+
+  Future<List<Map<String, dynamic>>> getMealLogsLocally(DateTime date) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw   = prefs.getString('$_kMealLogsPrefix${_fmt(date)}');
+    if (raw == null) return [];
+    return (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> removeMealLogLocally({
+    required DateTime date,
+    required String logId,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key   = '$_kMealLogsPrefix${_fmt(date)}';
+    final raw   = prefs.getString(key);
+    if (raw == null) return;
+    final list  = (jsonDecode(raw) as List)
+        .cast<Map<String, dynamic>>()
+        .where((e) => e['id'] != logId)
+        .toList();
+    await prefs.setString(key, jsonEncode(list));
+  }
+
   // ── Log Retrieval ─────────────────────────────────────────────
+
+  Future<List<Map<String, dynamic>>> getMealLogs(DateTime date) async {
+    final uri = Uri.parse("$baseUrl/api/logs/${_fmt(date)}/meals");
+    try {
+      final response = await ApiClient.get(uri);
+      final res = jsonDecode(response.body) as Map<String, dynamic>;
+      if (_isSuccess(response.statusCode)) {
+        final data = res['data'];
+        if (data is List) return data.cast<Map<String, dynamic>>();
+        if (data is Map) {
+          final list = data['meals'] ?? data['meal_logs'] ?? data['mealLogs'] ?? data['data'];
+          if (list is List) return list.cast<Map<String, dynamic>>();
+        }
+        return [];
+      }
+      return [];
+    } catch (e) {
+      debugPrint("getMealLogs error: $e");
+      return [];
+    }
+  }
 
   Future<Map<String, dynamic>> getLogByDate(DateTime date) async {
     final uri = Uri.parse("$baseUrl/api/logs/${_fmt(date)}");

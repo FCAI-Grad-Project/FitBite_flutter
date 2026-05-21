@@ -7,6 +7,7 @@ import '../models/food_item.dart';
 import '../services/meal_service.dart';
 import '../services/ingredient_service.dart';
 import '../services/favourite_service.dart';
+import 'food_details_sheet.dart' as detail;
 
 // Internal model for form ingredients
 class _IngredientEntry {
@@ -213,6 +214,32 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
 
   void _removeIngredient(int index) {
     setState(() => _ingredients.removeAt(index));
+  }
+
+  void _openIngredientDetail(int index) {
+    final ing = _ingredients[index];
+    final item = FoodItem(
+      id:            ing.id,
+      name:          ing.name,
+      kcalPer100:    ing.kcalPer100,
+      carbsPer100:   ing.carbsPer100,
+      proteinPer100: ing.proteinPer100,
+      fatPer100:     ing.fatPer100,
+      unit:          ing.unit,
+      quantity:      ing.quantity,
+      isAdded:       true,
+    );
+    detail.FoodDetailSheet.show(
+      context: context,
+      item: item,
+      mealName: _nameCtrl.text.isNotEmpty ? _nameCtrl.text : 'Custom Meal',
+      accentColor: kTeal,
+      onSaveToMeal: (updatedItem, newQty) {
+        setState(() {
+          _ingredients[index].quantity = newQty;
+        });
+      },
+    );
   }
 
   Future<void> _save() async {
@@ -426,11 +453,16 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
                   child: Row(children: [
                     const Icon(Icons.circle, size: 7, color: kTeal),
                     const SizedBox(width: 10),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(ing.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                      Text('${ing.quantity.toStringAsFixed(0)}${ing.unit} · ${ing.calories.toInt()} kcal',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    ])),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => _openIngredientDetail(i),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(ing.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kTeal)),
+                          Text('${ing.quantity.toStringAsFixed(0)}${ing.unit} · ${ing.calories.toInt()} kcal',
+                              style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        ]),
+                      ),
+                    ),
                     GestureDetector(
                       onTap: () => _removeIngredient(i),
                       child: const Icon(Icons.close, size: 18, color: Colors.grey),
@@ -542,49 +574,27 @@ class _IngredientPickerSheetState extends State<_IngredientPickerSheet> {
   }
 
   Future<void> _onTap(FoodItem item) async {
-    final qtyCtrl = TextEditingController(text: '100');
-    String unit = item.unit.contains('ml') ? 'ml' : 'g';
-
-    final confirmed = await showDialog<bool>(
+    _IngredientEntry? result;
+    await detail.FoodDetailSheet.show(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(item.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('${item.kcalPer100.toInt()} kcal per 100$unit', style: const TextStyle(color: Colors.grey, fontSize: 13)),
-          const SizedBox(height: 14),
-          TextField(
-            controller: qtyCtrl,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: 'Quantity ($unit)',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: kTeal, width: 2)),
-            ),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Add', style: TextStyle(color: kTeal, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
+      item: item,
+      mealName: 'Custom Meal',
+      accentColor: kTeal,
+      onSaveToMeal: (updatedItem, qty) {
+        result = _IngredientEntry(
+          id: updatedItem.id,
+          name: updatedItem.name,
+          quantity: qty,
+          unit: updatedItem.unit,
+          kcalPer100: updatedItem.kcalPer100,
+          proteinPer100: updatedItem.proteinPer100,
+          carbsPer100: updatedItem.carbsPer100,
+          fatPer100: updatedItem.fatPer100,
+        );
+      },
     );
-
-    if (confirmed == true && mounted) {
-      final qty = double.tryParse(qtyCtrl.text) ?? 100;
-      Navigator.pop(context, _IngredientEntry(
-        id: item.id,
-        name: item.name,
-        quantity: qty,
-        unit: unit,
-        kcalPer100: item.kcalPer100,
-        proteinPer100: item.proteinPer100,
-        carbsPer100: item.carbsPer100,
-        fatPer100: item.fatPer100,
-      ));
+    if (result != null && mounted) {
+      Navigator.pop(context, result);
     }
   }
 

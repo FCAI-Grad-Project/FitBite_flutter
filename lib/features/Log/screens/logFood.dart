@@ -1,27 +1,32 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_item.dart';
 import '../models/meal_model.dart';
 import '../services/ingredient_service.dart';
 import '../services/meal_service.dart';
 import '../services/favourite_service.dart';
+import '../services/log_service.dart';
 import 'food_details_sheet.dart' as detail;
 import 'CreateCustomMeal.dart';
 
 class FoodLogScreen extends StatefulWidget {
-  final String mealTitle;         
-  final String mealEmoji;         
+  final String mealTitle;
+  final String mealEmoji;
   final List<FoodItem> items; // Initial items from previous session/home
   final List<String> tabs;
   final void Function(List<FoodItem>)? onDone;
   final VoidCallback? onScanCamera;
   final Color addButtonColor;
+  final DateTime? logDate;
 
   const FoodLogScreen({
     super.key,
     required this.mealTitle,
     required this.mealEmoji,
     required this.items,
+    this.logDate,
     this.tabs = const ['All', 'Ingredients', 'Meals', 'Favourites'],
     this.onDone,
     this.onScanCamera,
@@ -38,6 +43,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
   final TextEditingController _searchController = TextEditingController();
   final IngredientService _ingredientService = IngredientService();
   final MealService _mealService = MealService();
+  final LogService _logService = LogService();
 
   List<FoodItem> _apiItems = [];
   late List<FoodItem> _displayedItems;
@@ -193,7 +199,6 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         setState(() {
           final index = _displayedItems.indexWhere((f) => f.id == updatedItem.id);
           if (index != -1) {
-            // preserve logId from the original item when replacing
             updatedItem.logId = _displayedItems[index].logId;
             _displayedItems[index] = updatedItem;
           } else {
@@ -202,7 +207,89 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         });
       },
       onStarToggled: () => setState(() {}),
+      onRemoveFromLog: () {
+        setState(() {
+          final index = _displayedItems.indexWhere((f) => f.id == fullItem.id);
+          if (index != -1) {
+            _displayedItems[index].isAdded = false;
+            // Keep logId — item stays saved in log
+          }
+        });
+      },
     );
+  }
+
+  String _toApiMealType(String title) {
+    switch (title.toLowerCase()) {
+      case 'breakfast': return 'BREAKFAST';
+      case 'lunch':     return 'LUNCH';
+      case 'dinner':    return 'DINNER';
+      case 'snack':
+      case 'snacks':    return 'SNACK';
+      default:          return 'BREAKFAST';
+    }
+  }
+
+  Future<void> _saveMealTypeToPrefs(String logId, String mealType) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('ingredient_log_meal_types');
+    final map = raw != null
+        ? Map<String, String>.from(jsonDecode(raw) as Map)
+        : <String, String>{};
+    map[logId] = mealType;
+    await prefs.setString('ingredient_log_meal_types', jsonEncode(map));
+  }
+
+  Future<void> _toggleAddIngredient(FoodItem item) async {
+    final existing = _displayedItems.indexWhere((f) => f.id == item.id);
+    final isAdded = existing != -1 ? _displayedItems[existing].isAdded : item.isAdded;
+
+    if (isAdded) {
+      // Uncheck — keep saved in log (don't call delete API)
+      setState(() {
+        if (existing != -1) _displayedItems[existing].isAdded = false;
+      });
+      return;
+    }
+
+    // Not added — log to API immediately
+    setState(() {
+      if (existing != -1) {
+        _displayedItems[existing].isAdded = true;
+      } else {
+        item.isAdded = true;
+        _displayedItems.add(item);
+      }
+    });
+
+    try {
+      final targetItem = existing != -1 ? _displayedItems[existing] : item;
+      final result = await _logService.logIngredient(
+        date: widget.logDate ?? DateTime.now(),
+        ingredientId: targetItem.id,
+        quantity: targetItem.quantity,
+        unit: targetItem.unit,
+      );
+      final logId = result['id']?.toString();
+      if (logId != null && mounted) {
+        await _saveMealTypeToPrefs(logId, _toApiMealType(widget.mealTitle));
+        setState(() {
+          final idx = _displayedItems.indexWhere((f) => f.id == targetItem.id);
+          if (idx != -1) _displayedItems[idx].logId = logId;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          final idx = _displayedItems.indexWhere((f) => f.id == item.id);
+          if (idx != -1) _displayedItems[idx].isAdded = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Failed to save: ${e.toString().replaceAll('Exception: ', '')}'),
+          backgroundColor: Colors.red,
+        ));
+      }
+    }
   }
 
   @override
@@ -227,14 +314,14 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)))
                   : _errorMessage != null
                     ? _ErrorState(message: _errorMessage!, onRetry: _loadIngredients)
-                    : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onAddPressed: _openFoodDetails, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
+                    : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onItemTap: _openFoodDetails, onAddPressed: _toggleAddIngredient, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
 
                 // 'Ingredients' Tab
                 _isLoading
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)))
                   : _errorMessage != null
                     ? _ErrorState(message: _errorMessage!, onRetry: _loadIngredients)
-                    : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onAddPressed: _openFoodDetails, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
+                    : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onItemTap: _openFoodDetails, onAddPressed: _toggleAddIngredient, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
 
                 // 'Meals' Tab
                 _MealsTabContent(
@@ -244,12 +331,24 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                   onRetry: _loadMeals,
                   onRefresh: _loadMeals,
                   showSearchHint: _query.isEmpty,
+                  logDate: widget.logDate,
                 ),
 
                 // 'Favourites' Tab
                 _FavouritesTabContent(
-                  allMeals: _meals,
-                  onRefresh: _loadMeals,
+                  mealTitle: widget.mealTitle,
+                  logDate: widget.logDate,
+                  onIngredientLogged: (item, qty) {
+                    setState(() {
+                      final index = _displayedItems.indexWhere((f) => f.id == item.id);
+                      if (index != -1) {
+                        item.logId = _displayedItems[index].logId;
+                        _displayedItems[index] = item;
+                      } else {
+                        _displayedItems.add(item);
+                      }
+                    });
+                  },
                 ),
               ],
             ),
@@ -260,8 +359,9 @@ class _FoodLogScreenState extends State<FoodLogScreen>
             addedCount: _addedCount,
             totalKcal: _totalKcal,
             onDone: () {
-              final added = _displayedItems.where((f) => f.isAdded).toList();
-              widget.onDone?.call(added);
+              // Include all items that are logged (have logId) so they are never deleted by _syncLog
+              final done = _displayedItems.where((f) => f.logId != null || f.isAdded).toList();
+              widget.onDone?.call(done);
               Navigator.pop(context);
             },
           ),
@@ -278,6 +378,7 @@ class _MealsTabContent extends StatefulWidget {
   final VoidCallback onRetry;
   final VoidCallback onRefresh;
   final bool showSearchHint;
+  final DateTime? logDate;
 
   const _MealsTabContent({
     required this.meals,
@@ -286,6 +387,7 @@ class _MealsTabContent extends StatefulWidget {
     required this.onRetry,
     required this.onRefresh,
     this.showSearchHint = false,
+    this.logDate,
   });
 
   @override
@@ -378,6 +480,7 @@ class _MealsTabContentState extends State<_MealsTabContent> {
                               final meal = widget.meals[index];
                               return _MealCard(
                                 meal: meal,
+                                logDate: widget.logDate,
                                 isFavourited: _favIds.contains(meal.id),
                                 onFavChanged: (newState) => _onFavChanged(meal.id, newState),
                                 onEdit: () async {
@@ -429,6 +532,7 @@ class _MealCard extends StatefulWidget {
   final VoidCallback? onDelete;
   final bool isFavourited;
   final void Function(bool newState)? onFavChanged;
+  final DateTime? logDate;
 
   const _MealCard({
     required this.meal,
@@ -436,6 +540,7 @@ class _MealCard extends StatefulWidget {
     this.onDelete,
     this.isFavourited = false,
     this.onFavChanged,
+    this.logDate,
   });
 
   @override
@@ -461,6 +566,10 @@ class _MealCardState extends State<_MealCard> {
   bool _favLoading = false;
   final _favService = FavouriteService();
 
+  String? _logMealId;
+  bool _isLogging = false;
+  final _logService = LogService();
+
   @override
   void initState() {
     super.initState();
@@ -474,6 +583,73 @@ class _MealCardState extends State<_MealCard> {
       _isFav = widget.isFavourited;
     }
   }
+
+  // ── Meal Logging ───────────────────────────────────────────────
+
+  void _tapAdd() {
+    if (_isLogging) return;
+    if (_logMealId != null) {
+      _removeMealLog();
+    } else {
+      _logMeal(1.0);
+    }
+  }
+
+  Future<void> _logMeal(double portion) async {
+    setState(() => _isLogging = true);
+    try {
+      final date   = widget.logDate ?? DateTime.now();
+      final result = await _logService.logMeal(
+        date: date,
+        mealId: widget.meal.id,
+        mealType: widget.meal.type,
+        portionMultiplier: portion,
+      );
+      final id = (result['id'] ?? result['log_meal_id'])?.toString();
+      if (id != null) {
+        await _logService.storeMealLogLocally(
+          date:             date,
+          logId:            id,
+          mealId:           widget.meal.id,
+          name:             widget.meal.name,
+          totalCalories:    widget.meal.totalCalories,
+          mealType:         widget.meal.type,
+          portionMultiplier: portion,
+        );
+        if (mounted) setState(() => _logMealId = id);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _isLogging = false);
+    }
+  }
+
+  Future<void> _removeMealLog() async {
+    setState(() => _isLogging = true);
+    try {
+      final date = widget.logDate ?? DateTime.now();
+      await _logService.deleteLoggedMeal(date: date, logMealId: _logMealId!);
+      await _logService.removeMealLogLocally(date: date, logId: _logMealId!);
+      if (mounted) setState(() => _logMealId = null);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _isLogging = false);
+    }
+  }
+
+
 
   Future<void> _toggleFav() async {
     if (_favLoading) return;
@@ -570,36 +746,53 @@ class _MealCardState extends State<_MealCard> {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Add button
-              GestureDetector(
-                onTap: () {},
-                child: Container(
-                  width: 32, height: 32,
-                  decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-                  child: const Icon(Icons.add, color: Colors.white, size: 18),
+              _isLogging
+                  ? const SizedBox(width: 30, height: 30,
+                      child: Padding(padding: EdgeInsets.all(6),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2DC5A2))))
+                  : GestureDetector(
+                      onTap: _tapAdd,
+                      child: Container(
+                        width: 30, height: 30,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFF2DC5A2), width: 1.5),
+                          color: _logMealId != null ? const Color(0xFF2DC5A2) : Colors.transparent,
+                        ),
+                        child: Icon(
+                          _logMealId != null ? Icons.check : Icons.add,
+                          color: _logMealId != null ? Colors.white : const Color(0xFF2DC5A2),
+                          size: 17,
+                        ),
+                      ),
+                    ),
+              const SizedBox(width: 4),
+              // Popup: Edit + Delete — constrained to avoid oversized touch target overlapping + button
+              SizedBox(
+                width: 32, height: 32,
+                child: PopupMenuButton<String>(
+                  icon: Icon(Icons.more_vert, size: 20, color: Colors.grey[400]),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onSelected: (val) {
+                    if (val == 'edit') widget.onEdit?.call();
+                    if (val == 'delete') widget.onDelete?.call();
+                  },
+                  itemBuilder: (_) => [
+                    if (widget.onEdit != null)
+                      const PopupMenuItem(value: 'edit', child: Row(children: [
+                        Icon(Icons.edit_outlined, size: 18, color: Colors.black54),
+                        SizedBox(width: 10),
+                        Text('Edit', style: TextStyle(fontWeight: FontWeight.w600)),
+                      ])),
+                    if (widget.onDelete != null)
+                      const PopupMenuItem(value: 'delete', child: Row(children: [
+                        Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                        SizedBox(width: 10),
+                        Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+                      ])),
+                  ],
                 ),
-              ),
-              // Popup: Edit + Delete
-              PopupMenuButton<String>(
-                icon: Icon(Icons.more_vert, size: 20, color: Colors.grey[400]),
-                padding: EdgeInsets.zero,
-                onSelected: (val) {
-                  if (val == 'edit') widget.onEdit?.call();
-                  if (val == 'delete') widget.onDelete?.call();
-                },
-                itemBuilder: (_) => [
-                  if (widget.onEdit != null)
-                    const PopupMenuItem(value: 'edit', child: Row(children: [
-                      Icon(Icons.edit_outlined, size: 18, color: Colors.black54),
-                      SizedBox(width: 10),
-                      Text('Edit', style: TextStyle(fontWeight: FontWeight.w600)),
-                    ])),
-                  if (widget.onDelete != null)
-                    const PopupMenuItem(value: 'delete', child: Row(children: [
-                      Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                      SizedBox(width: 10),
-                      Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
-                    ])),
-                ],
               ),
             ],
           ),
@@ -612,48 +805,100 @@ class _MealCardState extends State<_MealCard> {
 // ── Favourites Tab ────────────────────────────────────────────────────────────
 
 class _FavouritesTabContent extends StatefulWidget {
-  final List<Meal> allMeals;
-  final VoidCallback onRefresh;
+  final void Function(FoodItem item, double qty)? onIngredientLogged;
+  final String mealTitle;
+  final DateTime? logDate;
 
-  const _FavouritesTabContent({
-    required this.allMeals,
-    required this.onRefresh,
-  });
+  const _FavouritesTabContent({this.onIngredientLogged, this.mealTitle = 'Meal', this.logDate});
 
   @override
   State<_FavouritesTabContent> createState() => _FavouritesTabContentState();
 }
 
 class _FavouritesTabContentState extends State<_FavouritesTabContent> {
-  Set<String> _favIds = {};
+  List<Meal> _favMeals = [];
+  List<FoodItem> _favIngredients = [];
   bool _loading = true;
   final _favService = FavouriteService();
+  final _mealService = MealService();
+  final _ingredientService = IngredientService();
+  final _logService = LogService();
+
+  static const _kMealTypeMapKey = 'ingredient_log_meal_types';
+
+  String _toApiMealType(String title) {
+    switch (title.toLowerCase()) {
+      case 'breakfast': return 'BREAKFAST';
+      case 'lunch':     return 'LUNCH';
+      case 'dinner':    return 'DINNER';
+      case 'snack':
+      case 'snacks':    return 'SNACK';
+      default:          return 'BREAKFAST';
+    }
+  }
+
+  Future<void> _saveMealTypeToPrefs(String logId, String mealType) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kMealTypeMapKey);
+    final map = raw != null
+        ? Map<String, String>.from(jsonDecode(raw) as Map)
+        : <String, String>{};
+    map[logId] = mealType;
+    await prefs.setString(_kMealTypeMapKey, jsonEncode(map));
+  }
+
+  Future<void> _saveIngredientToMeal(FoodItem item, double qty) async {
+    final mealType = _toApiMealType(widget.mealTitle);
+    final result = await _logService.logIngredient(
+      date: widget.logDate ?? DateTime.now(),
+      ingredientId: item.id,
+      quantity: qty,
+      unit: item.unit,
+    );
+    final logId = result['id']?.toString();
+    if (logId != null) {
+      item.logId = logId;
+      await _saveMealTypeToPrefs(logId, mealType);
+    }
+    item.isAdded = true;
+    widget.onIngredientLogged?.call(item, qty);
+  }
 
   @override
   void initState() {
     super.initState();
-    _loadFavIds();
+    _loadFavs();
   }
 
-  Future<void> _loadFavIds() async {
+  Future<void> _loadFavs() async {
     setState(() => _loading = true);
     try {
-      final ids = await _favService.getFavouriteMealIds();
-      if (mounted) setState(() => _favIds = ids);
+      // Get IDs from both favourites APIs in parallel
+      final mealIds = await _favService.getFavouriteMealIds();
+      final ingIds  = await _favService.getIngredientFavouriteIds();
+
+      // Fetch sequentially to avoid rate-limit bursts
+      final mealResults = <Meal?>[];
+      for (final id in mealIds) {
+        try { mealResults.add(await _mealService.getMealById(id)); }
+        catch (_) { mealResults.add(null); }
+      }
+      final ingResults = <FoodItem?>[];
+      for (final id in ingIds) {
+        try { ingResults.add(await _ingredientService.getIngredientById(id)); }
+        catch (_) { ingResults.add(null); }
+      }
+
+      if (mounted) {
+        setState(() {
+          _favMeals       = mealResults.whereType<Meal>().toList();
+          _favIngredients = ingResults.whereType<FoodItem>().toList();
+        });
+      }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  void _onFavChanged(String mealId, bool isFav) {
-    setState(() {
-      if (isFav) {
-        _favIds.add(mealId);
-      } else {
-        _favIds.remove(mealId);
-      }
-    });
   }
 
   @override
@@ -662,9 +907,10 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
       return const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)));
     }
 
-    final favMeals = widget.allMeals.where((m) => _favIds.contains(m.id)).toList();
+    final hasIngredients = _favIngredients.isNotEmpty;
+    final hasMeals = _favMeals.isNotEmpty;
 
-    if (favMeals.isEmpty) {
+    if (!hasIngredients && !hasMeals) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -674,7 +920,7 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
             const Text('No favourites yet',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.grey)),
             const SizedBox(height: 6),
-            const Text('Tap ⋯ on any meal and choose\n"Add to Favourites"',
+            const Text('Star any ingredient or tap ⋯ on a meal\nto add it here',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: Colors.grey)),
           ],
@@ -682,61 +928,115 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
       );
     }
 
-    return ListView.separated(
+    // Group favourite ingredients alphabetically
+    final ingGrouped = <String, List<FoodItem>>{};
+    for (final item in _favIngredients) {
+      final letter = item.name.isNotEmpty ? item.name[0].toUpperCase() : '#';
+      ingGrouped.putIfAbsent(letter, () => []).add(item);
+    }
+    final ingLetters = ingGrouped.keys.toList()..sort();
+
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      itemCount: favMeals.length,
-      separatorBuilder: (_, i) => const Divider(height: 1, indent: 58),
-      itemBuilder: (ctx, index) {
-        final meal = favMeals[index];
-        return _MealCard(
-          meal: meal,
-          isFavourited: true,
-          onFavChanged: (newState) {
-            _onFavChanged(meal.id, newState);
-            widget.onRefresh();
-          },
-          onEdit: () async {
-            final result = await Navigator.push(
-              ctx,
-              MaterialPageRoute(builder: (_) => CreateMealScreen(meal: meal)),
-            );
-            if (result != null) {
-              widget.onRefresh();
-              _loadFavIds();
-            }
-          },
-          onDelete: () async {
-            final confirmed = await showDialog<bool>(
-              context: ctx,
-              builder: (d) => AlertDialog(
-                title: const Text('Delete Meal', style: TextStyle(fontWeight: FontWeight.w700)),
-                content: Text('Delete "${meal.name}"? This cannot be undone.'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-                  TextButton(
-                    onPressed: () => Navigator.pop(d, true),
-                    child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
-                  ),
-                ],
+      children: [
+        // ── Ingredient favourites (alphabetical) ─────────────────────────
+        if (hasIngredients) ...[
+          const Padding(
+            padding: EdgeInsets.only(top: 8, bottom: 4),
+            child: Text('Ingredients', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey, letterSpacing: 0.5)),
+          ),
+          for (final letter in ingLetters) ...[
+            _AlphaHeader(letter: letter),
+            for (final item in ingGrouped[letter]!)
+              _FoodRow(
+                item: item,
+                addButtonColor: const Color(0xFF2DC5A2),
+                onTap: () => detail.FoodDetailSheet.show(
+                  context: context,
+                  item: item,
+                  mealName: widget.mealTitle,
+                  accentColor: const Color(0xFF2DC5A2),
+                  onSaveToMeal: (_, _) {},
+                  onSaveWithMealType: (updatedItem, qty, _) =>
+                      _saveIngredientToMeal(updatedItem, qty),
+                  onStarToggled: _loadFavs,
+                ),
+                onAddTap: () {
+                  if (item.isAdded) {
+                    setState(() => item.isAdded = false);
+                  } else {
+                    _saveIngredientToMeal(item, item.quantity);
+                  }
+                },
               ),
+          ],
+          if (hasMeals) const Divider(height: 24),
+        ],
+
+        // ── Meal favourites ────────────────────────────────────────────────
+        if (hasMeals) ...[
+          if (hasIngredients)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text('Meals', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey, letterSpacing: 0.5)),
+            ),
+          ...List.generate(_favMeals.length, (index) {
+            final meal = _favMeals[index];
+            return Column(
+              children: [
+                if (index > 0) const Divider(height: 1, indent: 58),
+                _MealCard(
+                  meal: meal,
+                  logDate: widget.logDate,
+                  isFavourited: true,
+                  onFavChanged: (newState) {
+                    if (!newState) {
+                      setState(() => _favMeals.removeWhere((m) => m.id == meal.id));
+                    }
+                  },
+                  onEdit: () async {
+                    final result = await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => CreateMealScreen(meal: meal)),
+                    );
+                    if (result != null) _loadFavs();
+                  },
+                  onDelete: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (d) => AlertDialog(
+                        title: const Text('Delete Meal', style: TextStyle(fontWeight: FontWeight.w700)),
+                        content: Text('Delete "${meal.name}"? This cannot be undone.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+                          TextButton(
+                            onPressed: () => Navigator.pop(d, true),
+                            child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) {
+                      try {
+                        await MealService().deleteMeal(meal.id);
+                        _loadFavs();
+                      } catch (e) {
+                        if (mounted) {
+                          messenger.showSnackBar(SnackBar(
+                            content: Text(e.toString().replaceAll('Exception: ', '')),
+                            backgroundColor: Colors.red,
+                          ));
+                        }
+                      }
+                    }
+                  },
+                ),
+              ],
             );
-            if (confirmed == true) {
-              try {
-                await MealService().deleteMeal(meal.id);
-                widget.onRefresh();
-                _loadFavIds();
-              } catch (e) {
-                if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-                    content: Text(e.toString().replaceAll('Exception: ', '')),
-                    backgroundColor: Colors.red,
-                  ));
-                }
-              }
-            }
-          },
-        );
-      },
+          }),
+        ],
+      ],
     );
   }
 }
@@ -808,6 +1108,7 @@ class _FoodList extends StatelessWidget {
   final List<FoodItem> items;
   final Color addButtonColor;
   final ValueChanged<FoodItem> onAddPressed;
+  final ValueChanged<FoodItem> onItemTap;
   final bool hasMore;
   final bool isLoadingMore;
   final VoidCallback? onLoadMore;
@@ -816,6 +1117,7 @@ class _FoodList extends StatelessWidget {
     required this.items,
     required this.addButtonColor,
     required this.onAddPressed,
+    required this.onItemTap,
     this.hasMore = false,
     this.isLoadingMore = false,
     this.onLoadMore,
@@ -823,14 +1125,13 @@ class _FoodList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return const Center(child: Text('No items found', style: TextStyle(color: Colors.grey)));
+    if (items.isEmpty) {
+      return const Center(child: Text('No items found', style: TextStyle(color: Colors.grey)));
+    }
 
-    final extraCount = hasMore || isLoadingMore ? 1 : 0;
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      itemCount: items.length + extraCount,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      itemCount: items.length + (hasMore || isLoadingMore ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == items.length) {
           return Padding(
@@ -843,25 +1144,95 @@ class _FoodList extends StatelessWidget {
                   ),
           );
         }
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8EDE8)),
-          ),
-          child: ListTile(
-            onTap: () => onAddPressed(items[index]),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            title: Text(items[index].name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-            subtitle: Text('${items[index].kcalPer100.toInt()} kcal, ${items[index].unit}', style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
-            trailing: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: addButtonColor.withValues(alpha: 0.1), shape: BoxShape.circle),
-              child: Icon(items[index].isAdded ? Icons.check : Icons.add, color: addButtonColor, size: 20),
-            ),
-          ),
+        return _FoodRow(
+          item: items[index],
+          addButtonColor: addButtonColor,
+          onTap: () => onItemTap(items[index]),
+          onAddTap: () => onAddPressed(items[index]),
         );
       },
+    );
+  }
+}
+
+class _AlphaHeader extends StatelessWidget {
+  final String letter;
+  const _AlphaHeader({required this.letter});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 18, 0, 4),
+      child: Text(
+        letter,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+      ),
+    );
+  }
+}
+
+class _FoodRow extends StatelessWidget {
+  final FoodItem item;
+  final Color addButtonColor;
+  final VoidCallback onTap;      // row body tap → open details
+  final VoidCallback onAddTap;   // button tap → toggle add/remove
+  const _FoodRow({required this.item, required this.addButtonColor, required this.onTap, required this.onAddTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = item.unit.contains('ml') ? 'ml' : 'g';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'per 100$unit',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: onTap,
+            child: Text(
+              '${item.kcalPer100.toInt()} kcal',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: onAddTap,
+            child: Container(
+              width: 30, height: 30,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: addButtonColor, width: 1.5),
+                color: item.isAdded ? addButtonColor : Colors.transparent,
+              ),
+              child: Icon(
+                item.isAdded ? Icons.check : Icons.add,
+                size: 17,
+                color: item.isAdded ? Colors.white : addButtonColor,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -952,7 +1323,6 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kTeal = Color(0xFF2DC5A2);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       decoration: BoxDecoration(
@@ -975,7 +1345,7 @@ class _BottomBar extends StatelessWidget {
           ElevatedButton(
             onPressed: onDone,
             style: ElevatedButton.styleFrom(
-              backgroundColor: kTeal,
+              backgroundColor: Colors.black,
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

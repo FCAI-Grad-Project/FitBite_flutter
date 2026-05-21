@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/food_item.dart';
+import '../services/favourite_service.dart';
 
 class FoodDetailSheet extends StatefulWidget {
   final FoodItem item;
@@ -7,6 +8,9 @@ class FoodDetailSheet extends StatefulWidget {
   final Color accentColor;
   final void Function(FoodItem item, double quantity) onSaveToMeal;
   final VoidCallback? onStarToggled;
+  final VoidCallback? onRemoveFromLog;
+  final bool showMealPicker;
+  final Future<void> Function(FoodItem item, double quantity, String mealType)? onSaveWithMealType;
 
   const FoodDetailSheet({
     super.key, required this.item,
@@ -14,6 +18,9 @@ class FoodDetailSheet extends StatefulWidget {
     required this.onSaveToMeal,
     this.accentColor = const Color(0xFF2DC5A2),
     this.onStarToggled,
+    this.onRemoveFromLog,
+    this.showMealPicker = false,
+    this.onSaveWithMealType,
   });
 
   static Future<void> show({
@@ -23,6 +30,9 @@ class FoodDetailSheet extends StatefulWidget {
     required void Function(FoodItem item, double quantity) onSaveToMeal,
     Color accentColor = const Color(0xFF2DC5A2),
     VoidCallback? onStarToggled,
+    VoidCallback? onRemoveFromLog,
+    bool showMealPicker = false,
+    Future<void> Function(FoodItem, double, String)? onSaveWithMealType,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -34,6 +44,9 @@ class FoodDetailSheet extends StatefulWidget {
         onSaveToMeal: onSaveToMeal,
         accentColor: accentColor,
         onStarToggled: onStarToggled,
+        onRemoveFromLog: onRemoveFromLog,
+        showMealPicker: showMealPicker,
+        onSaveWithMealType: onSaveWithMealType,
       ),
     );
   }
@@ -45,12 +58,36 @@ class FoodDetailSheet extends StatefulWidget {
 class _FoodDetailSheetState extends State<FoodDetailSheet> {
   late String _input;
   bool _isStarred = false;
+  bool _starLoading = false;
+  bool _saving = false;
+  String? _selectedMealType;
+  final _favService = FavouriteService();
+
+  static const _mealOptions = [
+    ('Breakfast', 'BREAKFAST'),
+    ('Lunch',     'LUNCH'),
+    ('Dinner',    'DINNER'),
+    ('Snack',     'SNACK'),
+  ];
 
   @override
   void initState() {
     super.initState();
     _isStarred = widget.item.isStarred;
     _input = widget.item.quantity.toString();
+    _loadStarred();
+  }
+
+  Future<void> _loadStarred() async {
+    try {
+      final ids = await _favService.getIngredientFavouriteIds();
+      if (mounted) {
+        setState(() {
+          _isStarred = ids.contains(widget.item.id);
+          widget.item.isStarred = _isStarred;
+        });
+      }
+    } catch (_) {}
   }
 
   double get _quantity => double.tryParse(_input) ?? 0.0;
@@ -74,19 +111,50 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
     });
   }
 
-  void _toggleStar() {
-    setState(() {
-      _isStarred = !_isStarred;
-      widget.item.isStarred = _isStarred;
-    });
+  Future<void> _toggleStar() async {
+    if (_starLoading) return;
+    setState(() => _starLoading = true);
+    try {
+      final newState = await _favService.toggleIngredientFavourite(
+        widget.item.id,
+        currentlyFavourited: _isStarred,
+      );
+      if (mounted) {
+        setState(() => _isStarred = newState);
+        widget.item.isStarred = newState;
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _starLoading = false);
+    }
     widget.onStarToggled?.call();
   }
 
-  void _save() {
-    widget.item.isAdded = true;
-    widget.item.quantity = _quantity;
-    widget.onSaveToMeal(widget.item, _quantity);
-    Navigator.pop(context);
+  Future<void> _save() async {
+    if (widget.onSaveWithMealType != null) {
+      if (widget.showMealPicker && _selectedMealType == null) return;
+      widget.item.quantity = _quantity;
+      setState(() => _saving = true);
+      try {
+        await widget.onSaveWithMealType!(
+          widget.item, _quantity, _selectedMealType ?? widget.mealName,
+        );
+        if (mounted) Navigator.pop(context);
+      } catch (e) {
+        if (mounted) {
+          setState(() => _saving = false);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ));
+        }
+      }
+    } else {
+      widget.item.isAdded = true;
+      widget.item.quantity = _quantity;
+      widget.onSaveToMeal(widget.item, _quantity);
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -111,7 +179,18 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
           Row(
             children: [
               Expanded(child: Text(widget.item.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-              IconButton(onPressed: _toggleStar, icon: Icon(_isStarred ? Icons.star : Icons.star_border, color: _isStarred ? Colors.amber : Colors.grey)),
+              _starLoading
+                  ? const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red)),
+                    )
+                  : IconButton(
+                      onPressed: _toggleStar,
+                      icon: Icon(
+                        _isStarred ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        color: _isStarred ? Colors.red : Colors.grey,
+                      ),
+                    ),
             ],
           ),
           const SizedBox(height: 14),
@@ -120,19 +199,69 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
           _QuantityDisplay(input: _input, accentColor: widget.accentColor, unit: widget.item.unit),
           const SizedBox(height: 20),
           _Keypad(onKey: _onKey),
+          if (widget.showMealPicker) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                for (final meal in _mealOptions)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selectedMealType = meal.$2),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: _selectedMealType == meal.$2
+                                ? widget.accentColor
+                                : const Color(0xFFF0F0F0),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            meal.$1,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _selectedMealType == meal.$2
+                                  ? Colors.white
+                                  : Colors.grey[700],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             height: 52,
             child: ElevatedButton(
-              onPressed: _save,
+              onPressed: _saving ? null : _save,
               style: ElevatedButton.styleFrom(
                 backgroundColor: widget.accentColor,
                 foregroundColor: Colors.white,
+                disabledBackgroundColor: widget.accentColor.withValues(alpha: 0.6),
+                disabledForegroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
                 elevation: 0,
               ),
-              child: Text('Save to ${widget.mealName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              child: _saving
+                  ? const SizedBox(
+                      width: 22, height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : Text(
+                      widget.showMealPicker
+                          ? (_selectedMealType != null
+                              ? 'Save to ${_mealOptions.firstWhere((m) => m.$2 == _selectedMealType).$1}'
+                              : 'Select a Meal First')
+                          : 'Save to ${widget.mealName}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
             ),
           ),
         ],
