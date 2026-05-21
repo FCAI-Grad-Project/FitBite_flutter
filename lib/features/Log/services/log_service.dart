@@ -275,4 +275,34 @@ class LogService {
       throw Exception(e.toString());
     }
   }
+
+  // ── History ───────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> getMealHistory({int page = 1, int limit = 10}) async {
+    final uri = Uri.parse("$baseUrl/api/meals/history")
+        .replace(queryParameters: {'page': page.toString(), 'limit': limit.toString()});
+    try {
+      final response = await ApiClient.get(uri);
+      final res = jsonDecode(response.body) as Map<String, dynamic>;
+      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
+      throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
+    } catch (e) {
+      debugPrint("getMealHistory error: $e");
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<Map<String, dynamic>> getIngredientHistory({int page = 1, int limit = 10}) async {
+    final uri = Uri.parse("$baseUrl/api/ingredients/history")
+        .replace(queryParameters: {'page': page.toString(), 'limit': limit.toString()});
+    try {
+      final response = await ApiClient.get(uri);
+      final res = jsonDecode(response.body) as Map<String, dynamic>;
+      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
+      throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
+    } catch (e) {
+      debugPrint("getIngredientHistory error: $e");
+      throw Exception(e.toString());
+    }
+  }
 }

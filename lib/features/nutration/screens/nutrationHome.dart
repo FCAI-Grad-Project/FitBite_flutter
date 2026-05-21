@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
+import '../../Log/screens/daily_log_screen.dart';
 import '../../Log/models/food_item.dart';
 import '../../Log/services/log_service.dart';
 import '../../Log/services/ingredient_service.dart';
@@ -443,9 +444,30 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 18, 18, 14),
-            child: Text('Daily Log', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Daily Log', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+                GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DailyLogScreen(initialDate: _date),
+                    ),
+                  ).then((_) => _loadLog()),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('View All', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF2DC5A2))),
+                      SizedBox(width: 2),
+                      Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF2DC5A2)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           ...meals.map((m) => _mealSection(m.$1, m.$2, m.$3)),
           const SizedBox(height: 12),
