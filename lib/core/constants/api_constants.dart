@@ -1,5 +1,4 @@
 class ApiConstants {
-  // Use your computer's Wi-Fi IP address so the real phone can connect
-  // Make sure your phone and laptop are on the SAME Wi-Fi network
-  static const String baseUrl = "http://192.168.8.9:3000"; 
+  // 10.0.2.2 is the Android emulator alias for the host machine's localhost
+  static const String baseUrl = "http://192.168.1.8:3000";
 }

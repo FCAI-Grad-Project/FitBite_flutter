@@ -1,0 +1,25 @@
+# Flutter
+build/generated
+build/
+.dart_tool/
+.pub-cache/
+.pub/
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+
+# Platform builds
+ios/Pods/
+ios/.symlinks/
+android/.gradle/
+android/build/
+linux/flutter/
+windows/flutter/
+
+# Secrets
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+*.pem
+*.key

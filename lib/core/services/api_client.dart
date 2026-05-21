@@ -120,4 +120,11 @@ class ApiClient {
 
   static Future<http.Response> delete(Uri uri) =>
       _enqueue((h) => http.delete(uri, headers: h));
+
+  static Future<http.Response> deleteWithBody(Uri uri, {String? body}) =>
+      _enqueue((h) async {
+        final req = http.Request('DELETE', uri)..headers.addAll(h);
+        if (body != null) req.body = body;
+        return http.Response.fromStream(await req.send());
+      });
 }
