@@ -1,21 +1,20 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/user_settings_service.dart';
 import 'water_settings_screen.dart';
 
 class WaterScreen extends StatefulWidget {
+  final DateTime date;
   final int initialWaterMl;
-  final int cupSizeMl;
-  final int goalMl;
-  final void Function(int waterMl, int cupSizeMl, int goalMl) onChanged;
+  final UserSettings settings;
+  final void Function(int waterMl, UserSettings settings) onChanged;
   final Future<int?> Function(int amount)? onAddToBackend;
   final Future<int?> Function(int amount)? onRemoveFromBackend;
 
   const WaterScreen({
     super.key,
+    required this.date,
     required this.initialWaterMl,
-    required this.cupSizeMl,
-    required this.goalMl,
+    required this.settings,
     required this.onChanged,
     this.onAddToBackend,
     this.onRemoveFromBackend,
@@ -27,8 +26,7 @@ class WaterScreen extends StatefulWidget {
 
 class _WaterScreenState extends State<WaterScreen> {
   late int _waterMl;
-  late int _cupSizeMl;
-  late int _goalMl;
+  late UserSettings _settings;
 
   static const _blue = Color(0xFF1A7AC4);
   static const _lightBlue = Color(0xFFE3F2FD);
@@ -37,20 +35,18 @@ class _WaterScreenState extends State<WaterScreen> {
   void initState() {
     super.initState();
     _waterMl = widget.initialWaterMl;
-    _cupSizeMl = widget.cupSizeMl;
-    _goalMl = widget.goalMl;
+    _settings = widget.settings;
   }
 
   Future<void> _addCup() async {
-    setState(() => _waterMl += _cupSizeMl); // optimistic
-    final newTotal = await widget.onAddToBackend?.call(_cupSizeMl);
+    setState(() => _waterMl += _settings.cupSizeMl);
+    final newTotal = await widget.onAddToBackend?.call(_settings.cupSizeMl);
     if (mounted) {
       setState(() => _waterMl = newTotal ?? _waterMl);
-      widget.onChanged(_waterMl, _cupSizeMl, _goalMl);
+      widget.onChanged(_waterMl, _settings);
     }
   }
 
-  // Right button: add a custom portion
   void _showAddCustomDialog() async {
     final ctrl = TextEditingController();
     final amount = await showDialog<int>(
@@ -72,8 +68,8 @@ class _WaterScreenState extends State<WaterScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Colors.grey))),
+              child:
+                  const Text('Cancel', style: TextStyle(color: Colors.grey))),
           TextButton(
             onPressed: () {
               final v = int.tryParse(ctrl.text);
@@ -86,18 +82,18 @@ class _WaterScreenState extends State<WaterScreen> {
       ),
     );
     if (amount != null && mounted) {
-      setState(() => _waterMl += amount); // optimistic
+      setState(() => _waterMl += amount);
       final newTotal = await widget.onAddToBackend?.call(amount);
       if (mounted) {
         setState(() => _waterMl = newTotal ?? _waterMl);
-        widget.onChanged(_waterMl, _cupSizeMl, _goalMl);
+        widget.onChanged(_waterMl, _settings);
       }
     }
   }
 
-  // Remove a portion (delete by mistake)
   void _showRemoveDialog() async {
-    final ctrl = TextEditingController(text: _cupSizeMl.toString());
+    final ctrl =
+        TextEditingController(text: _settings.cupSizeMl.toString());
     final amount = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -117,60 +113,39 @@ class _WaterScreenState extends State<WaterScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Colors.grey))),
+              child:
+                  const Text('Cancel', style: TextStyle(color: Colors.grey))),
           TextButton(
             onPressed: () {
               final v = int.tryParse(ctrl.text);
               if (v != null && v > 0) Navigator.pop(ctx, v);
             },
             child: const Text('Remove',
-                style: TextStyle(fontWeight: FontWeight.w700, color: Colors.red)),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700, color: Colors.red)),
           ),
         ],
       ),
     );
     if (amount != null && mounted) {
-      setState(() => _waterMl = (_waterMl - amount).clamp(0, 999999)); // optimistic
+      setState(() => _waterMl = (_waterMl - amount).clamp(0, 999999));
       final newTotal = await widget.onRemoveFromBackend?.call(amount);
       if (mounted) {
         setState(() => _waterMl = newTotal ?? _waterMl);
-        widget.onChanged(_waterMl, _cupSizeMl, _goalMl);
+        widget.onChanged(_waterMl, _settings);
       }
     }
   }
 
-  // Left button: open settings page
-  void _openSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    final notifEnabled = prefs.getBool('water_notif_enabled') ?? false;
-    final daysJson = prefs.getString('water_notif_days');
-    final notifDays = daysJson != null
-        ? (jsonDecode(daysJson) as List).map((e) => e as bool).toList()
-        : List.filled(7, true);
-    final timeStr = prefs.getString('water_notif_time') ?? '10:30';
-    final parts = timeStr.split(':');
-    final notifTime = TimeOfDay(
-        hour: int.parse(parts[0]), minute: int.parse(parts[1]));
-
-    if (!mounted) return;
+  void _openSettings() {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => WaterSettingsScreen(
-          initial: WaterSettings(
-            goalMl: _goalMl,
-            cupSizeMl: _cupSizeMl,
-            notifEnabled: notifEnabled,
-            notifDays: notifDays,
-            notifTime: notifTime,
-          ),
-          onSaved: (s) {
-            setState(() {
-              _goalMl = s.goalMl;
-              _cupSizeMl = s.cupSizeMl;
-            });
-            widget.onChanged(_waterMl, _cupSizeMl, _goalMl);
+          initial: _settings,
+          onSaved: (saved) {
+            setState(() => _settings = saved);
+            widget.onChanged(_waterMl, saved);
           },
         ),
       ),
@@ -250,7 +225,7 @@ class _WaterScreenState extends State<WaterScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Goal ${_goalMl}ml',
+                  'Goal ${_settings.waterGoalMl}ml',
                   style: const TextStyle(
                       fontSize: 14,
                       color: Colors.grey,
@@ -291,7 +266,7 @@ class _WaterScreenState extends State<WaterScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${_cupSizeMl}ml',
+                  '${_settings.cupSizeMl}ml',
                   style: const TextStyle(
                       fontSize: 14,
                       color: Colors.grey,

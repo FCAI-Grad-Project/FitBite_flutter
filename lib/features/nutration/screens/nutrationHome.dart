@@ -1,7 +1,5 @@
-﻿import 'dart:convert';
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
 import '../../Log/screens/daily_log_screen.dart';
@@ -12,9 +10,14 @@ import '../../Log/screens/food_details_sheet.dart' as detail;
 import '../models/nutrition_model.dart';
 import 'water_screen.dart';
 import 'body_measurements_screen.dart';
-import '../../profile/models/profile_model.dart' hide FoodItem, MealReminder;
 import '../../profile/services/profile_service.dart';
+import '../../profile/screens/user_profile_screen.dart';
+import '../../recipes/screens/recipes_screen.dart';
+import '../../auth/screens/login.dart';
+import '../../auth/services/auth.dart';
 import '../services/water_service.dart';
+import '../services/body_service.dart';
+import '../services/user_settings_service.dart';
 
 class _LoggedMeal {
   final String logId;
@@ -49,13 +52,12 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _logLoading = false;
 
   int _waterMl = 0;
-  int _cupSizeMl = 250;
-  int _waterGoalMl = 3000;
+  UserSettings _userSettings = UserSettings.defaults;
+  final _settingsService = UserSettingsService();
 
   double _weightKg = 0;
   double _heightCm = 0;
   double _waistCm  = 0;
-  UserProfileData? _profile;
 
   final _logService = LogService();
   final _waterService = WaterService();
@@ -81,10 +83,10 @@ class _HomeScreenState extends State<HomeScreen> {
     MealType.snacks: [],
   };
 
-  static const int _calGoal = 2900;
-  static const double _proteinGoal = 125;
-  static const double _fatGoal = 80;
-  static const double _carbGoal = 300;
+  int _calGoal = 0;
+  double _proteinGoal = 0;
+  double _fatGoal = 0;
+  double _carbGoal = 0;
 
   List<FoodItem> get _allItems => _mealItems.values.expand((l) => l).toList();
   int get _totalCal {
@@ -103,85 +105,100 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadLog();
     _loadWaterData();
-    _loadBodyMeasurements();
+    _loadSettings();
+    _loadProfileData();
+    _loadBodyData();
   }
 
   void _changeDate(int d) {
     setState(() => _date = _date.add(Duration(days: d)));
     _loadLog();
     _loadWaterData();
+    _loadBodyData();
+  }
+
+  Future<void> _loadSettings() async {
+    final settings = await _settingsService.getSettings();
+    if (mounted) setState(() => _userSettings = settings);
   }
 
   Future<void> _loadWaterData() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    // Resolve goal: saved pref → profile calculation → default
-    int goalMl = prefs.getInt('water_goal_ml') ?? 0;
-    if (goalMl == 0) {
-      try {
-        final profile = await ProfileService().getMe();
-        goalMl = (profile.weight * 35).round().clamp(1500, 4000);
-        await prefs.setInt('water_goal_ml', goalMl);
-      } catch (_) {
-        goalMl = 2500;
-      }
-    }
-
-    // water_ml comes from the database
     final waterMl = await _waterService.getWaterForDate(_date) ?? 0;
-
-    if (!mounted) return;
-    setState(() {
-      _waterMl = waterMl;
-      _cupSizeMl = prefs.getInt('water_cup_size') ?? 250;
-      _waterGoalMl = goalMl;
-    });
-  }
-
-  // Saves only user preferences (cup size, goal) — water_ml lives in the DB
-  Future<void> _saveWaterPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('water_cup_size', _cupSizeMl);
-    await prefs.setInt('water_goal_ml', _waterGoalMl);
+    if (mounted) setState(() => _waterMl = waterMl);
   }
 
   Future<void> _addCupFromCard() async {
-    setState(() => _waterMl += _cupSizeMl); // optimistic
-    final newTotal = await _waterService.addWater(_date, _cupSizeMl);
+    setState(() => _waterMl += _userSettings.cupSizeMl);
+    final newTotal = await _waterService.addWater(_date, _userSettings.cupSizeMl);
     if (mounted) setState(() => _waterMl = newTotal ?? _waterMl);
   }
 
-  Future<void> _loadBodyMeasurements() async {
+  Future<void> _loadProfileData() async {
     try {
       final profile = await ProfileService().getMe();
       if (!mounted) return;
+      final w = profile.weight, h = profile.height, a = profile.age.toDouble();
+      final isMale = profile.gender.toLowerCase() == 'male';
+      final bmr = 10 * w + 6.25 * h - 5 * a + (isMale ? 5.0 : -161.0);
+      double tdee = (bmr * _activityFactor(profile.activityLevel)).clamp(1200, 5000);
+      if (profile.progressPace.toUpperCase().contains('LOSE')) tdee -= 400;
+      else if (profile.progressPace.toUpperCase().contains('GAIN')) tdee += 400;
+      tdee = tdee.clamp(1200, 5000);
       setState(() {
-        _profile  = profile;
-        _weightKg = profile.weight;
-        _heightCm = profile.height;
-        _waistCm  = profile.waistCm;
+        if (_weightKg == 0) _weightKg = profile.weight;
+        if (_heightCm == 0) _heightCm = profile.height;
+        if (_waistCm  == 0) _waistCm  = profile.waistCm;
+        _calGoal     = tdee.round();
+        _proteinGoal = tdee * 0.30 / 4;
+        _fatGoal     = tdee * 0.25 / 9;
+        _carbGoal    = tdee * 0.45 / 4;
       });
     } catch (_) {}
   }
 
+  double _activityFactor(String level) {
+    switch (level.toUpperCase()) {
+      case 'SEDENTARY':         return 1.2;
+      case 'LIGHTLY_ACTIVE':    return 1.375;
+      case 'MODERATELY_ACTIVE': return 1.55;
+      case 'VERY_ACTIVE':       return 1.725;
+      case 'EXTRA_ACTIVE':      return 1.9;
+      default:                  return 1.55;
+    }
+  }
+
+  Future<void> _loadBodyData() async {
+    try {
+      final entry = await BodyService().getBodyForDate(_date);
+      if (mounted && entry != null) {
+        setState(() {
+          _weightKg = entry.weightKg;
+          _heightCm = entry.heightCm;
+          _waistCm  = entry.waistCm;
+        });
+      }
+    } catch (_) {}
+  }
+
   void _openBodyScreen() {
-    if (_profile == null) return;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => BodyMeasurementsScreen(
-          initial: _profile!,
-          onSaved: (updated) {
+          date: _date,
+          initialWeight: _weightKg,
+          initialHeight: _heightCm,
+          initialWaist: _waistCm,
+          onSaved: (weight, height, waist) {
             setState(() {
-              _profile  = updated;
-              _weightKg = updated.weight;
-              _heightCm = updated.height;
-              _waistCm  = updated.waistCm;
+              _weightKg = weight;
+              _heightCm = height;
+              _waistCm  = waist;
             });
           },
         ),
       ),
-    );
+    ).then((_) => _loadBodyData());
   }
 
   void _openWaterScreen() {
@@ -189,31 +206,20 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => WaterScreen(
+          date: _date,
           initialWaterMl: _waterMl,
-          cupSizeMl: _cupSizeMl,
-          goalMl: _waterGoalMl,
-          onChanged: (waterMl, cupSizeMl, goalMl) {
+          settings: _userSettings,
+          onChanged: (waterMl, settings) {
             setState(() {
-              _waterMl = waterMl;
-              _cupSizeMl = cupSizeMl;
-              _waterGoalMl = goalMl;
+              _waterMl      = waterMl;
+              _userSettings = settings;
             });
-            _saveWaterPrefs();
           },
           onAddToBackend: (amount) => _waterService.addWater(_date, amount),
           onRemoveFromBackend: (amount) => _waterService.removeWater(_date, amount),
         ),
       ),
     );
-  }
-
-  String _mealTypeStr(MealType type) {
-    switch (type) {
-      case MealType.breakfast: return 'BREAKFAST';
-      case MealType.lunch:     return 'LUNCH';
-      case MealType.dinner:    return 'DINNER';
-      case MealType.snacks:    return 'SNACK';
-    }
   }
 
   MealType _parseMealType(String s) {
@@ -226,46 +232,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  static const _kMealTypeMapKey = 'ingredient_log_meal_types';
-
-  Future<Map<String, String>> _loadMealTypeMap() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_kMealTypeMapKey);
-    if (raw == null) return {};
-    return Map<String, String>.from(jsonDecode(raw) as Map);
-  }
-
-  Future<void> _saveMealTypeEntry(String logId, MealType type) async {
-    final prefs = await SharedPreferences.getInstance();
-    final map = await _loadMealTypeMap();
-    map[logId] = _mealTypeStr(type);
-    await prefs.setString(_kMealTypeMapKey, jsonEncode(map));
-  }
-
-  Future<void> _removeMealTypeEntry(String logId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final map = await _loadMealTypeMap();
-    map.remove(logId);
-    await prefs.setString(_kMealTypeMapKey, jsonEncode(map));
-  }
-
   Future<void> _loadLog() async {
     setState(() => _logLoading = true);
     try {
-      // Fetch ingredient log and meal log in parallel
-      // Meal logs come from local cache (POST stores them there); API GET is used as fallback
       final results = await Future.wait([
         _logService.getLogByDate(_date),
-        _logService.getMealLogsLocally(_date),
+        _logService.getMealLogs(_date),
       ]);
       final log          = results[0] as Map<String, dynamic>;
-      var   mealLogsData = results[1] as List<Map<String, dynamic>>;
-
-      // Fallback: try the GET /meals endpoint if local cache is empty
-      if (mealLogsData.isEmpty) {
-        mealLogsData = await _logService.getMealLogs(_date);
-      }
-      final mealTypeMap  = await _loadMealTypeMap();
+      final mealLogsData = results[1] as List<Map<String, dynamic>>;
 
       final newMealItems = {
         MealType.breakfast: <FoodItem>[],
@@ -291,9 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
         var   fat100       = (ing['fat_per_100g']      ?? ing['fatPer100g']      ?? e['fat_per_100g']      ?? 0).toDouble();
         final unit         = (e['unit'] ?? 'g') as String;
         final quantity     = (e['quantity'] ?? 100).toDouble();
-        final mealType = logId != null && mealTypeMap.containsKey(logId)
-            ? _parseMealType(mealTypeMap[logId]!)
-            : _parseMealType((e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        final mealType = _parseMealType((e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
 
         if (name.isEmpty && ingredientId.isNotEmpty) {
           try {
@@ -371,7 +344,6 @@ class _HomeScreenState extends State<HomeScreen> {
         );
         item.logId = result['id']?.toString();
         debugPrint("Logged OK → logId=${item.logId}");
-        if (item.logId != null) await _saveMealTypeEntry(item.logId!, type);
       } catch (e) {
         debugPrint("FAILED to log ${item.name}: $e");
         if (mounted) {
@@ -452,8 +424,8 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 20),
               _AnimatedWaterCard(
                 waterMl: _waterMl,
-                goalMl: _waterGoalMl,
-                cupSizeMl: _cupSizeMl,
+                goalMl: _userSettings.waterGoalMl,
+                cupSizeMl: _userSettings.cupSizeMl,
                 onTap: _openWaterScreen,
                 onAddCup: () => _addCupFromCard(),
               ),
@@ -471,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: CustomBottomNav(
         currentIndex: _navIndex,
-        onTap: (index) => setState(() => _navIndex = index),
+        onTap: _handleNavTap,
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {},
@@ -484,6 +456,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _handleNavTap(int index) {
+    if (index == _navIndex) return;
+    if (index == 1) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const RecipesScreen()));
+      return;
+    }
+    if (index == 2 || index == 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Coming soon!'), duration: Duration(seconds: 1)),
+      );
+      return;
+    }
+    setState(() => _navIndex = index);
+  }
+
+  Future<void> _logout() async {
+    await AuthService().logout();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+
   Widget _header() => Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
@@ -491,10 +488,38 @@ class _HomeScreenState extends State<HomeScreen> {
         'FitBite',
         style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
       ),
-      const CircleAvatar(
-        radius: 21,
-        backgroundColor: Color(0xFFE8F5E9),
-        child: Icon(Icons.person, color: Color(0xFF2E7D32), size: 22),
+      PopupMenuButton<String>(
+        onSelected: (value) {
+          if (value == 'profile') {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const UserProfilePage()));
+          } else if (value == 'logout') {
+            _logout();
+          }
+        },
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        itemBuilder: (_) => [
+          const PopupMenuItem(
+            value: 'profile',
+            child: Row(children: [
+              Icon(Icons.person_outline, size: 18, color: Color(0xFF2E7D32)),
+              SizedBox(width: 10),
+              Text('Profile'),
+            ]),
+          ),
+          const PopupMenuItem(
+            value: 'logout',
+            child: Row(children: [
+              Icon(Icons.logout, size: 18, color: Colors.red),
+              SizedBox(width: 10),
+              Text('Logout', style: TextStyle(color: Colors.red)),
+            ]),
+          ),
+        ],
+        child: const CircleAvatar(
+          radius: 21,
+          backgroundColor: Color(0xFFE8F5E9),
+          child: Icon(Icons.person, color: Color(0xFF2E7D32), size: 22),
+        ),
       ),
     ],
   );
@@ -520,7 +545,7 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _calorieCard() {
-    final calPct = (_totalCal / _calGoal).clamp(0.0, 1.0);
+    final calPct = _calGoal > 0 ? (_totalCal / _calGoal).clamp(0.0, 1.0) : 0.0;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE8EDE8))),
@@ -732,7 +757,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (item.logId != null) {
       try {
         await _logService.deleteLoggedIngredient(date: _date, logIngredientId: item.logId!);
-        await _removeMealTypeEntry(item.logId!);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -872,7 +896,7 @@ class MacroMiniCard extends StatelessWidget {
   const MacroMiniCard({super.key, required this.label, required this.value, required this.goal, required this.barColor, required this.trackColor, required this.labelColor});
   @override
   Widget build(BuildContext context) {
-    final pct = (value / goal).clamp(0.0, 1.0);
+    final pct = goal > 0 ? (value / goal).clamp(0.0, 1.0) : 0.0;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFECF2EC))),
@@ -1084,8 +1108,8 @@ class _BodyCard extends StatelessWidget {
     required this.onTap,
   });
 
-  static const _purple      = Color(0xFF7E57C2);
-  static const _lightPurple = Color(0xFFEDE7F6);
+  static const _purple      = Color(0xFF1A7AC4);
+  static const _lightPurple = Color(0xFFE3F2FD);
 
   String _fmt(double v, String unit) =>
       v > 0 ? '${v.toStringAsFixed(1)} $unit' : '—';

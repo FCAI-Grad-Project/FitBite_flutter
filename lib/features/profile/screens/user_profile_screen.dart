@@ -377,10 +377,24 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   Widget _buildTopBar() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: c.bgSurface, shape: BoxShape.circle),
+            child: Icon(Icons.chevron_left, size: 22, color: c.textPrimary),
+          ),
+        ),
+        const SizedBox(width: 8),
         ThemePill(isDark: _isDark, onToggle: () => setState(() => _isDark = !_isDark)),
-        Text('My profile', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.textPrimary)),
+        Expanded(
+          child: Center(
+            child: Text('My profile',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: c.textPrimary)),
+          ),
+        ),
         if (!_isEditing)
           GestureDetector(
             onTap: () => setState(() => _isEditing = true),

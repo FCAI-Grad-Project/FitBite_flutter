@@ -1,26 +1,9 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-class WaterSettings {
-  final int goalMl;
-  final int cupSizeMl;
-  final bool notifEnabled;
-  final List<bool> notifDays;
-  final TimeOfDay notifTime;
-
-  const WaterSettings({
-    required this.goalMl,
-    required this.cupSizeMl,
-    required this.notifEnabled,
-    required this.notifDays,
-    required this.notifTime,
-  });
-}
+import '../services/user_settings_service.dart';
 
 class WaterSettingsScreen extends StatefulWidget {
-  final WaterSettings initial;
-  final void Function(WaterSettings) onSaved;
+  final UserSettings initial;
+  final void Function(UserSettings) onSaved;
 
   const WaterSettingsScreen({
     super.key,
@@ -38,18 +21,25 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
   late bool _notifEnabled;
   late List<bool> _notifDays;
   late TimeOfDay _notifTime;
+  bool _saving = false;
 
   static const _blue = Color(0xFF1A7AC4);
   static const _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
+  final _service = UserSettingsService();
+
   @override
   void initState() {
     super.initState();
-    _goalMl = widget.initial.goalMl;
+    _goalMl = widget.initial.waterGoalMl;
     _cupSizeMl = widget.initial.cupSizeMl;
     _notifEnabled = widget.initial.notifEnabled;
     _notifDays = List.from(widget.initial.notifDays);
-    _notifTime = widget.initial.notifTime;
+    final parts = widget.initial.notifTime.split(':');
+    _notifTime = TimeOfDay(
+      hour: int.tryParse(parts[0]) ?? 10,
+      minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 30,
+    );
   }
 
   String get _daysLabel {
@@ -86,8 +76,8 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Colors.grey))),
+              child:
+                  const Text('Cancel', style: TextStyle(color: Colors.grey))),
           TextButton(
             onPressed: () {
               final v = int.tryParse(ctrl.text);
@@ -123,8 +113,8 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Colors.grey))),
+              child:
+                  const Text('Cancel', style: TextStyle(color: Colors.grey))),
           TextButton(
             onPressed: () {
               final v = int.tryParse(ctrl.text);
@@ -248,7 +238,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
     if (picked != null) setState(() => _notifTime = picked);
   }
 
-  void _save() async {
+  Future<void> _save() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -256,41 +246,48 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Apply Changes',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        content: const Text(
-            'Are you sure you want to save these settings?'),
+        content:
+            const Text('Are you sure you want to save these settings?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel',
-                style: TextStyle(color: Colors.grey)),
+            child:
+                const Text('Cancel', style: TextStyle(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Confirm',
-                style: TextStyle(
-                    fontWeight: FontWeight.w700, color: _blue)),
+                style:
+                    TextStyle(fontWeight: FontWeight.w700, color: _blue)),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('water_goal_ml', _goalMl);
-    await prefs.setInt('water_cup_size', _cupSizeMl);
-    await prefs.setBool('water_notif_enabled', _notifEnabled);
-    await prefs.setString('water_notif_days', jsonEncode(_notifDays));
-    await prefs.setString(
-        'water_notif_time', '${_notifTime.hour}:${_notifTime.minute}');
-
-    widget.onSaved(WaterSettings(
-      goalMl: _goalMl,
+    setState(() => _saving = true);
+    final newSettings = UserSettings(
       cupSizeMl: _cupSizeMl,
+      waterGoalMl: _goalMl,
       notifEnabled: _notifEnabled,
       notifDays: _notifDays,
-      notifTime: _notifTime,
-    ));
-    if (mounted) Navigator.pop(context);
+      notifTime:
+          '${_notifTime.hour.toString().padLeft(2, '0')}:${_notifTime.minute.toString().padLeft(2, '0')}',
+    );
+
+    final saved = await _service.saveSettings(newSettings);
+    if (!mounted) return;
+    setState(() => _saving = false);
+
+    if (saved != null) {
+      widget.onSaved(saved);
+      Navigator.pop(context);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Failed to save settings. Please try again.'),
+        backgroundColor: Colors.red,
+      ));
+    }
   }
 
   @override
@@ -311,7 +308,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
                 color: Color(0xFF1A1A1A)),
           ),
         ),
-        title: const Text('Water',
+        title: const Text('Water Settings',
             style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
@@ -353,12 +350,19 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               elevation: 0,
             ),
-            onPressed: _save,
-            child: const Text('Save',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16)),
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2),
+                  )
+                : const Text('Save',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16)),
           ),
         ],
       ),
@@ -391,8 +395,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
       InkWell(
         onTap: onTap,
         child: Padding(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
               Expanded(
@@ -403,18 +406,15 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
                         color: Color(0xFF1A1A1A))),
               ),
               Text(value,
-                  style: const TextStyle(
-                      fontSize: 14, color: Colors.grey)),
-              const Icon(Icons.chevron_right,
-                  size: 16, color: Colors.grey),
+                  style: const TextStyle(fontSize: 14, color: Colors.grey)),
+              const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
             ],
           ),
         ),
       );
 
   Widget _notifFreqRow() => Padding(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             Expanded(
@@ -442,8 +442,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
                     ),
                     const SizedBox(height: 2),
                     const Text('Frequency',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey)),
+                        style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ),
@@ -461,8 +460,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
   Widget _notifTimeRow() => InkWell(
         onTap: _notifEnabled ? _pickTime : null,
         child: Padding(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
               Expanded(
@@ -481,16 +479,13 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
                     ),
                     const SizedBox(height: 2),
                     const Text('Time',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey)),
+                        style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ),
               Icon(Icons.chevron_right,
                   size: 16,
-                  color: _notifEnabled
-                      ? Colors.grey
-                      : Colors.grey[400]),
+                  color: _notifEnabled ? Colors.grey : Colors.grey[400]),
             ],
           ),
         ),
