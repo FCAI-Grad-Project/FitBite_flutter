@@ -13,25 +13,28 @@ class WaterService {
 
   int? _parse(String body) {
     try {
-      return ((jsonDecode(body)['data'] as Map)['water_ml'] as num).toInt();
+      final data = jsonDecode(body)['data'];
+      if (data == null) return null;
+      return (data['water_ml'] as num?)?.toInt();
     } catch (_) {
       return null;
     }
   }
 
-  /// GET /api/logs/{date}/water → current total in ml, or null on failure.
-  Future<int?> getWaterForDate(DateTime date) async {
+  /// GET /api/logs/{date}/water → current total in ml, or 0 on failure.
+  Future<int> getWaterForDate(DateTime date) async {
     try {
       final r = await ApiClient.get(Uri.parse('$_base/api/logs/${_fmt(date)}/water'));
       debugPrint('getWater ${r.statusCode}: ${r.body}');
-      if (_ok(r.statusCode)) return _parse(r.body);
+      if (_ok(r.statusCode)) return _parse(r.body) ?? 0;
     } catch (e) {
       debugPrint('WaterService.getWater: $e');
     }
-    return null;
+    return 0;
   }
 
-  /// POST /api/logs/{date}/water {"water_ml": amount} → adds amount, returns new total.
+  /// POST /api/logs/{date}/water {"water_ml": amount}
+  /// Returns the new total from the response, or null on failure.
   Future<int?> addWater(DateTime date, int amount) async {
     try {
       final r = await ApiClient.post(
@@ -46,7 +49,8 @@ class WaterService {
     return null;
   }
 
-  /// DELETE /api/logs/{date}/water {"water_ml": amount} → subtracts amount, returns new total.
+  /// DELETE /api/logs/{date}/water {"water_ml": amount}
+  /// Returns the new total from the response, or null on failure.
   Future<int?> removeWater(DateTime date, int amount) async {
     try {
       final r = await ApiClient.deleteWithBody(

@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_item.dart';
 import '../models/meal_model.dart';
 import '../services/ingredient_service.dart';
@@ -230,16 +228,6 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     }
   }
 
-  Future<void> _saveMealTypeToPrefs(String logId, String mealType) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('ingredient_log_meal_types');
-    final map = raw != null
-        ? Map<String, String>.from(jsonDecode(raw) as Map)
-        : <String, String>{};
-    map[logId] = mealType;
-    await prefs.setString('ingredient_log_meal_types', jsonEncode(map));
-  }
-
   Future<void> _toggleAddIngredient(FoodItem item) async {
     final existing = _displayedItems.indexWhere((f) => f.id == item.id);
     final isAdded = existing != -1 ? _displayedItems[existing].isAdded : item.isAdded;
@@ -269,10 +257,10 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         ingredientId: targetItem.id,
         quantity: targetItem.quantity,
         unit: targetItem.unit,
+        mealType: _toApiMealType(widget.mealTitle),
       );
       final logId = result['id']?.toString();
       if (logId != null && mounted) {
-        await _saveMealTypeToPrefs(logId, _toApiMealType(widget.mealTitle));
         setState(() {
           final idx = _displayedItems.indexWhere((f) => f.id == targetItem.id);
           if (idx != -1) _displayedItems[idx].logId = logId;
@@ -606,15 +594,6 @@ class _MealCardState extends State<_MealCard> {
       );
       final id = (result['id'] ?? result['log_meal_id'])?.toString();
       if (id != null) {
-        await _logService.storeMealLogLocally(
-          date:             date,
-          logId:            id,
-          mealId:           widget.meal.id,
-          name:             widget.meal.name,
-          totalCalories:    widget.meal.totalCalories,
-          mealType:         widget.meal.type,
-          portionMultiplier: portion,
-        );
         if (mounted) setState(() => _logMealId = id);
       }
     } catch (e) {
@@ -634,7 +613,6 @@ class _MealCardState extends State<_MealCard> {
     try {
       final date = widget.logDate ?? DateTime.now();
       await _logService.deleteLoggedMeal(date: date, logMealId: _logMealId!);
-      await _logService.removeMealLogLocally(date: date, logId: _logMealId!);
       if (mounted) setState(() => _logMealId = null);
     } catch (e) {
       if (mounted) {
@@ -823,8 +801,6 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
   final _ingredientService = IngredientService();
   final _logService = LogService();
 
-  static const _kMealTypeMapKey = 'ingredient_log_meal_types';
-
   String _toApiMealType(String title) {
     switch (title.toLowerCase()) {
       case 'breakfast': return 'BREAKFAST';
@@ -836,16 +812,6 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
     }
   }
 
-  Future<void> _saveMealTypeToPrefs(String logId, String mealType) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_kMealTypeMapKey);
-    final map = raw != null
-        ? Map<String, String>.from(jsonDecode(raw) as Map)
-        : <String, String>{};
-    map[logId] = mealType;
-    await prefs.setString(_kMealTypeMapKey, jsonEncode(map));
-  }
-
   Future<void> _saveIngredientToMeal(FoodItem item, double qty) async {
     final mealType = _toApiMealType(widget.mealTitle);
     final result = await _logService.logIngredient(
@@ -853,11 +819,11 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
       ingredientId: item.id,
       quantity: qty,
       unit: item.unit,
+      mealType: mealType,
     );
     final logId = result['id']?.toString();
     if (logId != null) {
       item.logId = logId;
-      await _saveMealTypeToPrefs(logId, mealType);
     }
     item.isAdded = true;
     widget.onIngredientLogged?.call(item, qty);
@@ -1199,51 +1165,26 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
     }
   }
 
-  Future<void> _saveMealTypeToPrefs(String logId, String mealType) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('ingredient_log_meal_types');
-    final map = raw != null
-        ? Map<String, String>.from(jsonDecode(raw) as Map)
-        : <String, String>{};
-    map[logId] = mealType;
-    await prefs.setString('ingredient_log_meal_types', jsonEncode(map));
-  }
-
   Future<void> _relogItem(_HistoryItem item) async {
     if (item.originalId.isEmpty) return;
     setState(() => _reloggedIds.add(item.originalId));
     try {
       final date = widget.logDate ?? DateTime.now();
       if (item.isMeal) {
-        final result = await _logService.logMeal(
+        await _logService.logMeal(
           date:              date,
           mealId:            item.originalId,
           mealType:          item.mealType ?? 'BREAKFAST',
           portionMultiplier: 1.0,
         );
-        final id = (result['id'] ?? result['log_meal_id'])?.toString();
-        if (id != null) {
-          await _logService.storeMealLogLocally(
-            date:              date,
-            logId:             id,
-            mealId:            item.originalId,
-            name:              item.name,
-            totalCalories:     item.calories,
-            mealType:          item.mealType ?? 'BREAKFAST',
-            portionMultiplier: 1.0,
-          );
-        }
       } else {
-        final result = await _logService.logIngredient(
+        await _logService.logIngredient(
           date:         date,
           ingredientId: item.originalId,
           quantity:     item.quantity ?? 100,
           unit:         item.unit ?? 'g',
+          mealType:     _toApiMealType(widget.mealTitle),
         );
-        final logId = result['id']?.toString();
-        if (logId != null) {
-          await _saveMealTypeToPrefs(logId, _toApiMealType(widget.mealTitle));
-        }
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

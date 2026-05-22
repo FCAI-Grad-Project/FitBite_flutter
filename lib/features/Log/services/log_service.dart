@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 
@@ -100,12 +99,14 @@ class LogService {
     required String ingredientId,
     required double quantity,
     required String unit,
+    String mealType = 'BREAKFAST',
   }) async {
     final uri = Uri.parse("$baseUrl/api/logs/${_fmt(date)}/ingredients");
     final body = jsonEncode({
       'ingredient_id': ingredientId,
       'quantity':      quantity,
       'unit':          _normalizeUnit(unit),
+      'meal_type':     mealType,
     });
     debugPrint("logIngredient body: $body");
     try {
@@ -158,56 +159,6 @@ class LogService {
       debugPrint("Error deleting logged ingredient: $e");
       throw Exception(e.toString());
     }
-  }
-
-  // ── Local Meal Log Cache (SharedPreferences) ─────────────────
-  static const _kMealLogsPrefix = 'meal_logs_';
-
-  Future<void> storeMealLogLocally({
-    required DateTime date,
-    required String logId,
-    required String mealId,
-    required String name,
-    required double totalCalories,
-    required String mealType,
-    required double portionMultiplier,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key   = '$_kMealLogsPrefix${_fmt(date)}';
-    final raw   = prefs.getString(key);
-    final list  = raw != null
-        ? (jsonDecode(raw) as List).cast<Map<String, dynamic>>()
-        : <Map<String, dynamic>>[];
-    list.removeWhere((e) => e['id'] == logId);
-    list.add({
-      'id': logId,
-      'meal_type': mealType,
-      'portion_multiplier': portionMultiplier,
-      'meal': {'id': mealId, 'name': name, 'total_calories': totalCalories},
-    });
-    await prefs.setString(key, jsonEncode(list));
-  }
-
-  Future<List<Map<String, dynamic>>> getMealLogsLocally(DateTime date) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw   = prefs.getString('$_kMealLogsPrefix${_fmt(date)}');
-    if (raw == null) return [];
-    return (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
-  }
-
-  Future<void> removeMealLogLocally({
-    required DateTime date,
-    required String logId,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key   = '$_kMealLogsPrefix${_fmt(date)}';
-    final raw   = prefs.getString(key);
-    if (raw == null) return;
-    final list  = (jsonDecode(raw) as List)
-        .cast<Map<String, dynamic>>()
-        .where((e) => e['id'] != logId)
-        .toList();
-    await prefs.setString(key, jsonEncode(list));
   }
 
   // ── Log Retrieval ─────────────────────────────────────────────

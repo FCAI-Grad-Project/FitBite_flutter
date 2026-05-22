@@ -123,14 +123,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadWaterData() async {
-    final waterMl = await _waterService.getWaterForDate(_date) ?? 0;
+    final waterMl = await _waterService.getWaterForDate(_date);
     if (mounted) setState(() => _waterMl = waterMl);
   }
 
   Future<void> _addCupFromCard() async {
-    setState(() => _waterMl += _userSettings.cupSizeMl);
-    final newTotal = await _waterService.addWater(_date, _userSettings.cupSizeMl);
-    if (mounted) setState(() => _waterMl = newTotal ?? _waterMl);
+    final cupMl = _userSettings.cupSizeMl;
+    final before = _waterMl;
+    setState(() => _waterMl += cupMl);
+    final newTotal = await _waterService.addWater(_date, cupMl);
+    if (mounted) setState(() => _waterMl = newTotal ?? before);
   }
 
   Future<void> _loadProfileData() async {
@@ -201,7 +203,9 @@ class _HomeScreenState extends State<HomeScreen> {
     ).then((_) => _loadBodyData());
   }
 
-  void _openWaterScreen() {
+  void _openWaterScreen() async {
+    await _loadWaterData();
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -219,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onRemoveFromBackend: (amount) => _waterService.removeWater(_date, amount),
         ),
       ),
-    );
+    ).then((_) => _loadWaterData());
   }
 
   MealType _parseMealType(String s) {
@@ -229,6 +233,15 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'SNACK':
       case 'SNACKS':  return MealType.snacks;
       default:        return MealType.breakfast;
+    }
+  }
+
+  String _mealTypeStr(MealType type) {
+    switch (type) {
+      case MealType.breakfast: return 'BREAKFAST';
+      case MealType.lunch:     return 'LUNCH';
+      case MealType.dinner:    return 'DINNER';
+      case MealType.snacks:    return 'SNACK';
     }
   }
 
@@ -341,6 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ingredientId: item.id,
           quantity:     item.quantity,
           unit:         item.unit,
+          mealType:     _mealTypeStr(type),
         );
         item.logId = result['id']?.toString();
         debugPrint("Logged OK → logId=${item.logId}");

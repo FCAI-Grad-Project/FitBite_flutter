@@ -108,6 +108,12 @@ class ApiClient {
     return false;
   }
 
+  // ── Token access for multipart requests ─────────────────────────────────
+  static Future<String> getAccessToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('access_token') ?? '';
+  }
+
   // ── Public API ────────────────────────────────────────────────────────────
   static Future<http.Response> get(Uri uri) =>
       _enqueue((h) => http.get(uri, headers: h));

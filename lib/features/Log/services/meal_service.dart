@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 import '../models/meal_model.dart';
@@ -108,8 +107,7 @@ class MealService {
 
   // Photo upload uses multipart — still needs manual auth header
   Future<void> uploadMealPhoto(String mealId, File photo) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('access_token') ?? '';
+    final token = await ApiClient.getAccessToken();
     final uri = Uri.parse("$baseUrl/api/meals/$mealId/photo");
     try {
       final request = http.MultipartRequest('POST', uri)

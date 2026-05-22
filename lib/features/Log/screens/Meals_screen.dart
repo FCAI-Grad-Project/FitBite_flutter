@@ -317,15 +317,6 @@ class _MealCardState extends State<_MealCard> {
       );
       final id = (result['id'] ?? result['log_meal_id'])?.toString();
       if (id != null) {
-        await _logService.storeMealLogLocally(
-          date:              date,
-          logId:             id,
-          mealId:            widget.meal.id,
-          name:              widget.meal.name,
-          totalCalories:     widget.meal.totalCalories,
-          mealType:          widget.meal.type,
-          portionMultiplier: portion,
-        );
         if (mounted) setState(() => _logMealId = id);
       }
     } catch (e) {
@@ -345,7 +336,6 @@ class _MealCardState extends State<_MealCard> {
     try {
       final date = widget.logDate ?? DateTime.now();
       await _logService.deleteLoggedMeal(date: date, logMealId: _logMealId!);
-      await _logService.removeMealLogLocally(date: date, logId: _logMealId!);
       if (mounted) setState(() => _logMealId = null);
     } catch (e) {
       if (mounted) {

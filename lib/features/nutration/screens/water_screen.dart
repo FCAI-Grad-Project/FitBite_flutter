@@ -39,10 +39,12 @@ class _WaterScreenState extends State<WaterScreen> {
   }
 
   Future<void> _addCup() async {
-    setState(() => _waterMl += _settings.cupSizeMl);
-    final newTotal = await widget.onAddToBackend?.call(_settings.cupSizeMl);
+    final cupMl = _settings.cupSizeMl;
+    final before = _waterMl;
+    setState(() => _waterMl += cupMl);
+    final newTotal = await widget.onAddToBackend?.call(cupMl);
     if (mounted) {
-      setState(() => _waterMl = newTotal ?? _waterMl);
+      setState(() => _waterMl = newTotal ?? before);
       widget.onChanged(_waterMl, _settings);
     }
   }
@@ -82,10 +84,11 @@ class _WaterScreenState extends State<WaterScreen> {
       ),
     );
     if (amount != null && mounted) {
+      final before = _waterMl;
       setState(() => _waterMl += amount);
       final newTotal = await widget.onAddToBackend?.call(amount);
       if (mounted) {
-        setState(() => _waterMl = newTotal ?? _waterMl);
+        setState(() => _waterMl = newTotal ?? before);
         widget.onChanged(_waterMl, _settings);
       }
     }
@@ -128,10 +131,11 @@ class _WaterScreenState extends State<WaterScreen> {
       ),
     );
     if (amount != null && mounted) {
+      final before = _waterMl;
       setState(() => _waterMl = (_waterMl - amount).clamp(0, 999999));
       final newTotal = await widget.onRemoveFromBackend?.call(amount);
       if (mounted) {
-        setState(() => _waterMl = newTotal ?? _waterMl);
+        setState(() => _waterMl = newTotal ?? before);
         widget.onChanged(_waterMl, _settings);
       }
     }
