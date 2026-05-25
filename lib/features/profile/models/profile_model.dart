@@ -25,6 +25,7 @@ class UserProfileData {
   final String id;
   final String email;
   final String name;
+  final String? imageUrl;
   final String gender;
   final int age;
   final double height;
@@ -39,6 +40,7 @@ class UserProfileData {
     required this.id,
     required this.email,
     required this.name,
+    this.imageUrl,
     required this.gender,
     required this.age,
     required this.height,
@@ -56,6 +58,7 @@ class UserProfileData {
       id:            json['id']?.toString() ?? '',
       email:         json['email']?.toString() ?? '',
       name:          profile['name']?.toString() ?? '',
+      imageUrl:      profile['image_url']?.toString(),
       gender:        profile['gender']?.toString() ?? '',
       age:           (profile['age'] ?? 0).toInt(),
       height:        (profile['height'] ?? 0).toDouble(),
@@ -83,6 +86,7 @@ class UserProfileData {
 
   UserProfileData copyWith({
     String? name,
+    String? imageUrl,
     String? gender,
     int? age,
     double? height,
@@ -96,6 +100,7 @@ class UserProfileData {
     id:            id,
     email:         email,
     name:          name          ?? this.name,
+    imageUrl:      imageUrl      ?? this.imageUrl,
     gender:        gender        ?? this.gender,
     age:           age           ?? this.age,
     height:        height        ?? this.height,

@@ -31,10 +31,8 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
   bool _saving = false;
   String? _entryId;
 
-  // profile data needed for calculations
-  String _gender = '';
-  int _age = 0;
-  String _activityLevel = '';
+  // last server-calculated entry; shown once data is saved/loaded
+  BodyLogEntry? _entry;
 
   static const _blue = Color(0xFF1A7AC4);
   static const _lightBlue = Color(0xFFE3F2FD);
@@ -63,11 +61,8 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
 
       if (!mounted) return;
       setState(() {
-        _gender = profile.gender;
-        _age = profile.age;
-        _activityLevel = profile.activityLevel;
-
         if (entry != null) {
+          _entry = entry;
           _entryId = entry.id.isNotEmpty ? entry.id : null;
           _weightKg = entry.weightKg;
           _heightCm = entry.heightCm;
@@ -82,49 +77,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  // ── client-side calculations ───────────────────────────────────
-
-  double get _bmi {
-    if (_weightKg <= 0 || _heightCm <= 0) return 0;
-    final hm = _heightCm / 100;
-    return _weightKg / (hm * hm);
-  }
-
-  double get _bmr {
-    if (_weightKg <= 0 || _heightCm <= 0 || _age <= 0) return 0;
-    final isMale = _gender.toLowerCase() == 'male';
-    return 10 * _weightKg + 6.25 * _heightCm - 5 * _age + (isMale ? 5.0 : -161.0);
-  }
-
-  double get _tdee {
-    if (_bmr <= 0) return 0;
-    const factors = {
-      'SEDENTARY': 1.2,
-      'LIGHTLY_ACTIVE': 1.375,
-      'MODERATELY_ACTIVE': 1.55,
-      'VERY_ACTIVE': 1.725,
-      'EXTRA_ACTIVE': 1.9,
-    };
-    return _bmr * (factors[_activityLevel.toUpperCase()] ?? 1.55);
-  }
-
-  double get _lbm {
-    if (_weightKg <= 0 || _heightCm <= 0) return 0;
-    final isMale = _gender.toLowerCase() == 'male';
-    return isMale
-        ? 0.407 * _weightKg + 0.267 * _heightCm - 19.2
-        : 0.252 * _weightKg + 0.473 * _heightCm - 48.3;
-  }
-
-  double get _ibw {
-    if (_heightCm <= 0) return 0;
-    final isMale = _gender.toLowerCase() == 'male';
-    final heightInches = _heightCm / 2.54;
-    final result = isMale
-        ? 50 + 2.3 * (heightInches - 60)
-        : 45.5 + 2.3 * (heightInches - 60);
-    return result < 0 ? 0 : result;
-  }
 
   // ── actions ───────────────────────────────────────────────────
 
@@ -187,7 +139,10 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
       );
       if (mounted) {
         if (entry != null) {
-          setState(() => _entryId = entry.id.isNotEmpty ? entry.id : _entryId);
+          setState(() {
+            _entry = entry;
+            _entryId = entry.id.isNotEmpty ? entry.id : _entryId;
+          });
           widget.onSaved(_weightKg, _heightCm, _waistCm);
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Saved successfully'),
@@ -240,6 +195,7 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
     final ok = await _bodyService.deleteBodyLog(widget.date, _entryId!);
     if (ok && mounted) {
       setState(() {
+        _entry = null;
         _entryId = null;
         _weightKg = 0;
         _heightCm = 0;
@@ -257,7 +213,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasMetrics = _weightKg > 0 && _heightCm > 0;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -331,14 +286,14 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (hasMetrics) ...[
+                              if (_entry != null) ...[
                                 const SizedBox(height: 16),
                                 Center(
                                   child: Column(
                                     children: [
                                       RichText(
                                         text: TextSpan(
-                                          text: _bmi.toStringAsFixed(1),
+                                          text: _entry!.bmi.toStringAsFixed(1),
                                           style: const TextStyle(
                                             fontSize: 68,
                                             fontWeight: FontWeight.w900,
@@ -357,17 +312,17 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 12, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: _bmiColor(_bmi)
+                                          color: _bmiColor(_entry!.bmi)
                                               .withValues(alpha: 0.12),
                                           borderRadius:
                                               BorderRadius.circular(12),
                                         ),
                                         child: Text(
-                                          _bmiLabel(_bmi),
+                                          _bmiLabel(_entry!.bmi),
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
-                                            color: _bmiColor(_bmi),
+                                            color: _bmiColor(_entry!.bmi),
                                           ),
                                         ),
                                       ),
@@ -410,7 +365,7 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
                                       _waistCm, (v) => _waistCm = v),
                                 ),
                               ]),
-                              if (hasMetrics) ...[
+                              if (_entry != null) ...[
                                 const SizedBox(height: 24),
                                 _sectionLabel('CALCULATED'),
                                 const SizedBox(height: 8),
@@ -469,11 +424,12 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
   }
 
   Widget _statsGrid() {
+    final e = _entry!;
     final stats = [
-      ('BMR', '${_bmr.toStringAsFixed(0)} kcal'),
-      ('TDEE', '${_tdee.toStringAsFixed(0)} kcal'),
-      ('LBM', '${_lbm.toStringAsFixed(1)} kg'),
-      ('IBW', '${_ibw.toStringAsFixed(1)} kg'),
+      ('BMR', '${e.bmr.toStringAsFixed(0)} kcal'),
+      ('TDEE', '${e.tdee.toStringAsFixed(0)} kcal'),
+      ('LBM', '${e.lbmKg.toStringAsFixed(1)} kg'),
+      ('IBW', '${e.ibwKg.toStringAsFixed(1)} kg'),
     ];
     return GridView.count(
       crossAxisCount: 2,

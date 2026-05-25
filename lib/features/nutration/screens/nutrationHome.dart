@@ -1,15 +1,18 @@
-﻿import 'dart:math' as math;
+﻿import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
 import '../../Log/screens/daily_log_screen.dart';
 import '../../Log/models/food_item.dart';
 import '../../Log/services/log_service.dart';
 import '../../Log/services/ingredient_service.dart';
-import '../../Log/screens/food_details_sheet.dart' as detail;
 import '../models/nutrition_model.dart';
 import 'water_screen.dart';
 import 'body_measurements_screen.dart';
+import 'edit_goal_screen.dart';
+import 'date_picker_modal.dart';
 import '../../profile/services/profile_service.dart';
 import '../../profile/screens/user_profile_screen.dart';
 import '../../recipes/screens/recipes_screen.dart';
@@ -18,6 +21,8 @@ import '../../auth/services/auth.dart';
 import '../services/water_service.dart';
 import '../services/body_service.dart';
 import '../services/user_settings_service.dart';
+import '../services/goals_service.dart';
+import '../services/photo_log_service.dart';
 
 class _LoggedMeal {
   final String logId;
@@ -58,16 +63,22 @@ class _HomeScreenState extends State<HomeScreen> {
   double _weightKg = 0;
   double _heightCm = 0;
   double _waistCm  = 0;
+  int _streakDays = 0;
+  Set<int> _loggedWeekDays = {}; // weekday indices 0=Mon … 6=Sun that have logs this week
+
+  String? _profileImageUrl;
+  String _userName = '';
+
+  final _goalsService  = GoalsService();
+  final _photoService  = PhotoLogService();
+
+  int _weekNumber(DateTime date) {
+    final dayOfYear = date.difference(DateTime(date.year, 1, 1)).inDays + 1;
+    return ((dayOfYear - date.weekday + 10) / 7).floor();
+  }
 
   final _logService = LogService();
   final _waterService = WaterService();
-
-  final Map<MealType, bool> _expanded = {
-    MealType.breakfast: false,
-    MealType.lunch: false,
-    MealType.dinner: false,
-    MealType.snacks: false,
-  };
 
   final Map<MealType, List<FoodItem>> _mealItems = {
     MealType.breakfast: [],
@@ -98,8 +109,6 @@ class _HomeScreenState extends State<HomeScreen> {
   double get _totalFat => _allItems.fold(0.0, (s, f) => s + f.scaledFat(f.quantity));
   double get _totalCarb => _allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity));
 
-  List<FoodItem> _itemsFor(MealType m) => _mealItems[m]!;
-
   @override
   void initState() {
     super.initState();
@@ -108,6 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadSettings();
     _loadProfileData();
     _loadBodyData();
+    _computeStreak();
   }
 
   void _changeDate(int d) {
@@ -137,25 +147,120 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadProfileData() async {
     try {
-      final profile = await ProfileService().getMe();
+      final results = await Future.wait([
+        ProfileService().getMe(),
+        _goalsService.getGoals(),
+      ]);
+      final profile = results[0] as dynamic;
+      final goals   = results[1] as UserGoals?;
       if (!mounted) return;
-      final w = profile.weight, h = profile.height, a = profile.age.toDouble();
-      final isMale = profile.gender.toLowerCase() == 'male';
+      final w = profile.weight as double;
+      final h = profile.height as double;
+      final a = (profile.age as int).toDouble();
+      final isMale = (profile.gender as String).toLowerCase() == 'male';
       final bmr = 10 * w + 6.25 * h - 5 * a + (isMale ? 5.0 : -161.0);
-      double tdee = (bmr * _activityFactor(profile.activityLevel)).clamp(1200, 5000);
-      if (profile.progressPace.toUpperCase().contains('LOSE')) tdee -= 400;
-      else if (profile.progressPace.toUpperCase().contains('GAIN')) tdee += 400;
-      tdee = tdee.clamp(1200, 5000);
+      double tdee = (bmr * _activityFactor(profile.activityLevel as String)).clamp(1200.0, 5000.0);
+      final offset = goals?.calorieOffset ?? _progressPaceOffset(profile.progressPace as String);
+      tdee = (tdee + offset).clamp(1200.0, 5000.0);
       setState(() {
-        if (_weightKg == 0) _weightKg = profile.weight;
-        if (_heightCm == 0) _heightCm = profile.height;
-        if (_waistCm  == 0) _waistCm  = profile.waistCm;
+        _profileImageUrl = profile.imageUrl as String?;
+        _userName        = profile.name as String;
+        if (_weightKg == 0) _weightKg = profile.weight as double;
+        if (_heightCm == 0) _heightCm = profile.height as double;
+        if (_waistCm  == 0) _waistCm  = profile.waistCm as double;
         _calGoal     = tdee.round();
         _proteinGoal = tdee * 0.30 / 4;
         _fatGoal     = tdee * 0.25 / 9;
         _carbGoal    = tdee * 0.45 / 4;
       });
     } catch (_) {}
+  }
+
+  double _progressPaceOffset(String pace) {
+    if (pace.toUpperCase().contains('LOSE')) return -400;
+    if (pace.toUpperCase().contains('GAIN')) return 400;
+    return 0;
+  }
+
+  Future<void> _computeStreak() async {
+    try {
+      final today = DateTime.now();
+      final logs = await _logService.getLogs(
+        startDate: today.subtract(const Duration(days: 60)),
+        endDate: today,
+        limit: 60,
+      );
+      final loggedDates = <String>{};
+      for (final log in logs) {
+        for (final key in ['date', 'log_date', 'recorded_at', 'created_at', 'day']) {
+          final v = log[key]?.toString();
+          if (v != null && v.length >= 10) {
+            loggedDates.add(v.substring(0, 10));
+            break;
+          }
+        }
+      }
+      // Consecutive streak
+      int streak = 0;
+      var check = today;
+      while (true) {
+        final s = '${check.year}-${check.month.toString().padLeft(2, '0')}-${check.day.toString().padLeft(2, '0')}';
+        if (loggedDates.contains(s)) {
+          streak++;
+          check = check.subtract(const Duration(days: 1));
+        } else {
+          break;
+        }
+      }
+
+      // Which days of the current week (Mon=0 … Sun=6) have logs
+      final monday = today.subtract(Duration(days: today.weekday - 1));
+      final weekLogged = <int>{};
+      for (int i = 0; i < 7; i++) {
+        final d = monday.add(Duration(days: i));
+        final s = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        if (loggedDates.contains(s)) weekLogged.add(i);
+      }
+
+      if (mounted) setState(() { _streakDays = streak; _loggedWeekDays = weekLogged; });
+    } catch (_) {}
+  }
+
+  Future<void> _openPhotoLog() async {
+    final picker = ImagePicker();
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF66BB6A)),
+              title: const Text('Take Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF66BB6A)),
+              title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    final picked = await picker.pickImage(source: source, imageQuality: 80);
+    if (picked == null || !mounted) return;
+    final ok = await _photoService.uploadPhoto(_date, File(picked.path));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ok ? 'Photo logged!' : 'Failed to upload photo.'),
+        backgroundColor: ok ? const Color(0xFF66BB6A) : Colors.red,
+        duration: const Duration(seconds: 2),
+      ));
+    }
   }
 
   double _activityFactor(String level) {
@@ -387,12 +492,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  String get _dateLabel {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    final d = _date;
-    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}  •  ${days[d.weekday - 1]}';
-  }
-
   void _navigateToAddFood(MealType type, String label, String emoji) {
     final oldItems = List<FoodItem>.from(_mealItems[type]!);
     Navigator.push(
@@ -414,28 +513,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const kBg = Color(0xFFF5F7F5);
-    const kGreen = Color(0xFF66BB6A);
-
     return Scaffold(
-      backgroundColor: kBg,
+      backgroundColor: const Color(0xFFF5F7F5),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 16),
               _header(),
-              const SizedBox(height: 12),
-              _dateNav(),
+              const SizedBox(height: 14),
+              _streakCard(),
               const SizedBox(height: 16),
               if (_logLoading)
-                const LinearProgressIndicator(color: Color(0xFF2DC5A2), backgroundColor: Color(0xFFE0F7F3)),
+                const LinearProgressIndicator(color: Color(0xFF66BB6A), backgroundColor: Color(0xFFE0F7F3)),
               _calorieCard(),
-              const SizedBox(height: 20),
-              _dailyLog(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              _mealsSection(),
+              const SizedBox(height: 16),
               _AnimatedWaterCard(
                 waterMl: _waterMl,
                 goalMl: _userSettings.waterGoalMl,
@@ -443,13 +539,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: _openWaterScreen,
                 onAddCup: () => _addCupFromCard(),
               ),
-              const SizedBox(height: 20),
-              _BodyCard(
-                weightKg: _weightKg,
-                heightCm: _heightCm,
-                waistCm:  _waistCm,
-                onTap:    _openBodyScreen,
-              ),
+              const SizedBox(height: 16),
+              _goalProgressCard(),
               const SizedBox(height: 100),
             ],
           ),
@@ -460,8 +551,8 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: _handleNavTap,
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {},
-        backgroundColor: kGreen,
+        onPressed: _openPhotoLog,
+        backgroundColor: const Color(0xFF66BB6A),
         elevation: 4,
         shape: const CircleBorder(),
         child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
@@ -495,414 +586,572 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _header() => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      const Text(
-        'FitBite',
-        style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
-      ),
-      PopupMenuButton<String>(
-        onSelected: (value) {
-          if (value == 'profile') {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => const UserProfilePage()));
-          } else if (value == 'logout') {
-            _logout();
-          }
-        },
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        itemBuilder: (_) => [
-          const PopupMenuItem(
-            value: 'profile',
-            child: Row(children: [
-              Icon(Icons.person_outline, size: 18, color: Color(0xFF2E7D32)),
-              SizedBox(width: 10),
-              Text('Profile'),
-            ]),
+  Widget _header() {
+    const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final dayName = dayNames[_date.weekday - 1];
+    final dateStr = '${_date.day}/${_date.month}/${_date.year}';
+    final week = _weekNumber(_date);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Calendar icon — opens date picker modal
+        GestureDetector(
+          onTap: () => DatePickerModal.show(
+            context,
+            selectedDate: _date,
+            onDateSelected: (d) {
+              setState(() => _date = d);
+              _loadLog();
+              _loadWaterData();
+              _loadBodyData();
+            },
           ),
-          const PopupMenuItem(
-            value: 'logout',
-            child: Row(children: [
-              Icon(Icons.logout, size: 18, color: Colors.red),
-              SizedBox(width: 10),
-              Text('Logout', style: TextStyle(color: Colors.red)),
-            ]),
-          ),
-        ],
-        child: const CircleAvatar(
-          radius: 21,
-          backgroundColor: Color(0xFFE8F5E9),
-          child: Icon(Icons.person, color: Color(0xFF2E7D32), size: 22),
-        ),
-      ),
-    ],
-  );
-
-  Widget _dateNav() => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      _arrowBtn(Icons.chevron_left, () => _changeDate(-1)),
-      const SizedBox(width: 10),
-      Text(_dateLabel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF444444))),
-      const SizedBox(width: 10),
-      _arrowBtn(Icons.chevron_right, () => _changeDate(1)),
-    ],
-  );
-
-  Widget _arrowBtn(IconData icon, VoidCallback fn) => GestureDetector(
-    onTap: fn,
-    child: Container(
-      width: 32, height: 32,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFE8EDE8))),
-      child: Icon(icon, size: 20, color: Colors.grey[400]),
-    ),
-  );
-
-  Widget _calorieCard() {
-    final calPct = _calGoal > 0 ? (_totalCal / _calGoal).clamp(0.0, 1.0) : 0.0;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE8EDE8))),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 110,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                CustomPaint(size: const Size(200, 110), painter: _GaugePainter(progress: calPct)),
-                Positioned(
-                  bottom: 6,
-                  child: Column(
-                    children: [
-                      Text('${(calPct * 100).round()}%', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-                      Text('$_totalCal / $_calGoal kcal', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey)),
-                    ],
-                  ),
-                ),
-              ],
+          child: Container(
+            width: 38, height: 38,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8F5E9),
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF66BB6A)),
             ),
+            child: const Icon(Icons.calendar_month_outlined, size: 20, color: Color(0xFF43A047)),
           ),
-          const SizedBox(height: 18),
-          Row(
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: MacroMiniCard(label: 'Protein', value: _totalProtein, goal: _proteinGoal, barColor: const Color(0xFF7E57C2), trackColor: const Color(0xFFEDE7F6), labelColor: const Color(0xFF7E57C2))),
-              const SizedBox(width: 8),
-              Expanded(child: MacroMiniCard(label: 'Fat', value: _totalFat, goal: _fatGoal, barColor: const Color(0xFFFF8C42), trackColor: const Color(0xFFFFF0E6), labelColor: const Color(0xFFFF8C42))),
-              const SizedBox(width: 8),
-              Expanded(child: MacroMiniCard(label: 'Carb', value: _totalCarb, goal: _carbGoal, barColor: const Color(0xFFFFB300), trackColor: const Color(0xFFFFF8E1), labelColor: const Color(0xFF9A6E00))),
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => _changeDate(-1),
+                    child: const Icon(Icons.chevron_left, size: 20, color: Color(0xFF888888)),
+                  ),
+                  Flexible(
+                    child: Text(
+                      '$dayName, $dateStr',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => _changeDate(1),
+                    child: const Icon(Icons.chevron_right, size: 20, color: Color(0xFF888888)),
+                  ),
+                ],
+              ),
+              Text('Week $week',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _dailyLog() {
-    const meals = [
-      (MealType.breakfast, 'Breakfast', '🌅'),
-      (MealType.lunch, 'Lunch', '☀️'),
-      (MealType.dinner, 'Dinner', '🌙'),
-      (MealType.snacks, 'Snacks', '🍎'),
-    ];
-
-    return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE8EDE8))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Daily Log', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-                GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => DailyLogScreen(initialDate: _date),
-                    ),
-                  ).then((_) => _loadLog()),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('View All', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF2DC5A2))),
-                      SizedBox(width: 2),
-                      Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF2DC5A2)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+        ),
+        const SizedBox(width: 8),
+        // Notification bell
+        Container(
+          width: 40, height: 40,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFE8EDE8)),
           ),
-          ...meals.map((m) => _mealSection(m.$1, m.$2, m.$3)),
-          const SizedBox(height: 12),
-        ],
-      ),
-    );
-  }
-
-  Widget _mealSection(MealType type, String label, String emoji) {
-    final items = _itemsFor(type);
-    final isOpen = _expanded[type]!;
-    final totalKcal = items.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
-        _mealLogs[type]!.fold(0, (s, m) => s + m.kcal.toInt());
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GestureDetector(
-          onTap: () => setState(() => _expanded[type] = !isOpen),
+          child: const Icon(Icons.notifications_outlined, size: 22, color: Color(0xFF444444)),
+        ),
+        const SizedBox(width: 8),
+        // Profile avatar with green border
+        PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'profile') {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const UserProfilePage()));
+            } else if (value == 'logout') {
+              _logout();
+            }
+          },
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'profile', child: Row(children: [
+              Icon(Icons.person_outline, size: 18, color: Color(0xFF2E7D32)),
+              SizedBox(width: 10), Text('Profile'),
+            ])),
+            const PopupMenuItem(value: 'logout', child: Row(children: [
+              Icon(Icons.logout, size: 18, color: Colors.red),
+              SizedBox(width: 10), Text('Logout', style: TextStyle(color: Colors.red)),
+            ])),
+          ],
           child: Container(
-            margin: const EdgeInsets.fromLTRB(14, 0, 14, 0),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(color: const Color(0xFFF8FBF8), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE8EDE8))),
-            child: Row(
-              children: [
-                Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF66BB6A), shape: BoxShape.circle)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-                      Text('$totalKcal kcal', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2E7D32))),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => _navigateToAddFood(type, label, emoji),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(color: Color(0xFF66BB6A), shape: BoxShape.circle),
-                    child: const Icon(Icons.add, color: Colors.white, size: 25),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(isOpen ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
-              ],
+            width: 40, height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF66BB6A), width: 2),
+            ),
+            child: ClipOval(
+              child: _profileImageUrl != null
+                  ? Image.network(_profileImageUrl!, fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _avatarFallback())
+                  : _avatarFallback(),
             ),
           ),
         ),
-        if (isOpen) ...[
-          const SizedBox(height: 8),
-          if (items.isEmpty && _mealLogs[type]!.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14, horizontal: 28),
-              child: Center(child: Text('No items added yet', style: TextStyle(color: Colors.grey, fontSize: 13))),
-            )
-          else ...[
-            ...items.map((item) => _foodTile(item, type, label)),
-            ..._mealLogs[type]!.map((m) => _mealTile(m, type)),
-          ],
-        ],
-        const SizedBox(height: 10),
       ],
     );
   }
 
-  void _deleteMeal(_LoggedMeal entry, MealType type) async {
-    setState(() => _mealLogs[type]!.remove(entry));
-    try {
-      await _logService.deleteLoggedMeal(date: _date, logMealId: entry.logId);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Delete failed: ${e.toString().replaceAll('Exception: ', '')}'),
-          backgroundColor: Colors.red,
-        ));
-        setState(() => _mealLogs[type]!.add(entry));
-      }
-    }
-  }
-
-  void _editMeal(_LoggedMeal entry, MealType type) async {
-    final ctrl = TextEditingController(text: entry.portionMultiplier.toString());
-    final newMultiplier = await showDialog<double>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(entry.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Portion multiplier (e.g. 1.0 = 1 serving)',
-            border: OutlineInputBorder(),
+  Widget _avatarFallback() => Container(
+        color: const Color(0xFFE8F5E9),
+        child: Center(
+          child: Text(
+            _userName.isNotEmpty ? _userName[0].toUpperCase() : '?',
+            style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF2E7D32), fontSize: 16),
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () {
-              final v = double.tryParse(ctrl.text);
-              if (v != null && v > 0) Navigator.pop(ctx, v);
-            },
-            child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF2DC5A2))),
-          ),
-        ],
-      ),
-    );
-    if (newMultiplier == null) return;
-
-    final old = entry.portionMultiplier;
-    setState(() => entry.portionMultiplier = newMultiplier);
-    try {
-      await _logService.updateLoggedMeal(
-        date: _date,
-        logMealId: entry.logId,
-        mealType: entry.mealType,
-        portionMultiplier: newMultiplier,
       );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Update failed: ${e.toString().replaceAll('Exception: ', '')}'),
-          backgroundColor: Colors.red,
-        ));
-        setState(() => entry.portionMultiplier = old);
-      }
-    }
-  }
 
-  void _deleteItem(FoodItem item, MealType type) async {
-    setState(() => _mealItems[type]!.remove(item));
-    if (item.logId != null) {
-      try {
-        await _logService.deleteLoggedIngredient(date: _date, logIngredientId: item.logId!);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Delete failed: ${e.toString().replaceAll('Exception: ', '')}'),
-            backgroundColor: Colors.red,
-          ));
-          // Restore item on failure
-          setState(() => _mealItems[type]!.add(item));
-        }
-      }
-    }
-  }
-
-  void _openIngredientDetail(FoodItem item, MealType type, String mealLabel) {
-    detail.FoodDetailSheet.show(
-      context: context,
-      item: item,
-      mealName: mealLabel,
-      accentColor: const Color(0xFF2DC5A2),
-      onSaveToMeal: (updatedItem, newQty) async {
-        updatedItem.logId = item.logId;
-        final oldQty = item.quantity;
-        setState(() {
-          item.quantity = newQty;
-          updatedItem.quantity = newQty;
-          final idx = _mealItems[type]!.indexWhere((f) => f.id == item.id);
-          if (idx != -1) _mealItems[type]![idx] = updatedItem;
-        });
-        if (item.logId != null) {
-          try {
-            await _logService.updateLoggedIngredient(
-              date: _date,
-              logIngredientId: item.logId!,
-              quantity: newQty,
-              unit: updatedItem.unit,
-            );
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text('Update failed: ${e.toString().replaceAll('Exception: ', '')}'),
-                backgroundColor: Colors.red,
-              ));
-              setState(() => item.quantity = oldQty);
-            }
-          }
-        }
-      },
-    );
-  }
-
-  Widget _mealTile(_LoggedMeal entry, MealType type) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFECF2EC)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.restaurant_menu_outlined, size: 16, color: Color(0xFF8E24AA)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: GestureDetector(
-                onTap: () => _editMeal(entry, type),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _calorieCard() {
+    final calPct = _calGoal > 0 ? (_totalCal / _calGoal).clamp(0.0, 1.0) : 0.0;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EDE8)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Calories',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+              GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => EditGoalScreen(
+                      onSaved: (_) => _loadProfileData(),
+                    ),
+                  ),
+                ),
+                child: const Row(children: [
+                  Text('Edit Goal', style: TextStyle(fontSize: 12, color: Color(0xFF66BB6A), fontWeight: FontWeight.w600)),
+                  SizedBox(width: 3),
+                  Icon(Icons.edit_outlined, size: 13, color: Color(0xFF66BB6A)),
+                ]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              SizedBox(
+                width: 110,
+                height: 110,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Text(entry.name, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-                    Text('×${entry.portionMultiplier}  •  ${entry.kcal.toInt()} kcal',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey)),
+                    CustomPaint(size: const Size(110, 110), painter: _DonutPainter(progress: calPct)),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('$_totalCal',
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A))),
+                        Text('/ $_calGoal kcal',
+                            style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w500)),
+                      ],
+                    ),
                   ],
                 ),
               ),
-            ),
-            GestureDetector(
-              onTap: () => _editMeal(entry, type),
-              child: const Icon(Icons.edit_outlined, color: Color(0xFF2DC5A2), size: 18),
-            ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              onTap: () => _deleteMeal(entry, type),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), shape: BoxShape.circle),
-                child: const Icon(Icons.delete_outline, color: Colors.red, size: 16),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _foodTile(FoodItem item, MealType type, String mealLabel) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-      child: GestureDetector(
-        onTap: () => _openIngredientDetail(item, type, mealLabel),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFECF2EC))),
-          child: Row(
-            children: [
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.name, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-                    Text('${item.quantity.toInt()} ${item.unit}  •  ${item.scaledKcal(item.quantity).toInt()} kcal',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey)),
+                    _macroRow('Protein', _totalProtein, _proteinGoal, const Color(0xFF7E57C2)),
+                    const SizedBox(height: 10),
+                    _macroRow('Carbs', _totalCarb, _carbGoal, const Color(0xFFFFB300)),
+                    const SizedBox(height: 10),
+                    _macroRow('Fats', _totalFat, _fatGoal, const Color(0xFFFF8C42)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: Color(0xFFF0F0F0)),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F5E9),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.bar_chart_rounded, size: 14, color: Color(0xFF43A047)),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${(_calGoal - _totalCal).clamp(0, _calGoal)} kcal left',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF43A047)),
+                    ),
                   ],
                 ),
               ),
               GestureDetector(
-                onTap: () => _deleteItem(item, type),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), shape: BoxShape.circle),
-                  child: const Icon(Icons.delete_outline, color: Colors.red, size: 16),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
+                ).then((_) => _loadLog()),
+                child: const Row(
+                  children: [
+                    Text('See Nutrition',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+                    SizedBox(width: 2),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF66BB6A)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _macroRow(String label, double value, double goal, Color color) {
+    final pct = goal > 0 ? (value / goal).clamp(0.0, 1.0) : 0.0;
+    return Row(
+      children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(label,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF444444))),
+                  Text('${value.round()} / ${goal.round()}g',
+                      style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
+              ),
+              const SizedBox(height: 3),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: pct,
+                  minHeight: 5,
+                  backgroundColor: color.withValues(alpha: 0.12),
+                  valueColor: AlwaysStoppedAnimation<Color>(color),
                 ),
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _streakCard() {
+    const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F5E9),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Fire icon in white circle
+          Container(
+            width: 44, height: 44,
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            child: const Center(
+              child: Icon(Icons.local_fire_department, size: 24, color: Color(0xFF66BB6A)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          // Streak text — flex 2
+          Expanded(
+            flex: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$_streakDays Day Streak',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF2E7D32)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  "You're doing amazing!",
+                  style: TextStyle(fontSize: 11, color: Color(0xFF66BB6A)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Day indicators — flex 3, each item sized to 1/7 of available width
+          Expanded(
+            flex: 3,
+            child: LayoutBuilder(
+              builder: (_, constraints) {
+                final slot = constraints.maxWidth / 7;
+                final circleSize = (slot * 0.72).clamp(18.0, 30.0);
+                final iconSize = circleSize * 0.54;
+                return Row(
+                  children: List.generate(7, (i) {
+                    final hasLog = _loggedWeekDays.contains(i);
+                    return SizedBox(
+                      width: slot,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: circleSize, height: circleSize,
+                            decoration: BoxDecoration(
+                              color: hasLog ? const Color(0xFF66BB6A) : const Color(0xFFBDBDBD),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: hasLog
+                                  ? Icon(Icons.check, size: iconSize, color: Colors.white)
+                                  : Icon(Icons.local_fire_department, size: iconSize, color: Colors.white),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            dayLabels[i],
+                            style: const TextStyle(fontSize: 9, color: Color(0xFF888888), fontWeight: FontWeight.w600),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _mealsSection() {
+    const mealDefs = [
+      (MealType.breakfast, 'Breakfast', '🌅', Color(0xFFFF8F00)),
+      (MealType.lunch,     'Lunch',     '☀️', Color(0xFF43A047)),
+      (MealType.dinner,    'Dinner',    '🌙', Color(0xFF1565C0)),
+      (MealType.snacks,    'Snacks',    '🍎', Color(0xFFE91E63)),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text("Today's Meals",
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+            GestureDetector(
+              onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
+              ).then((_) => _loadLog()),
+              child: const Row(children: [
+                Text('View Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+                SizedBox(width: 2),
+                Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF66BB6A)),
+              ]),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 130,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: mealDefs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (_, i) {
+              final (type, label, emoji, color) = mealDefs[i];
+              final kcal = _mealItems[type]!
+                      .fold<int>(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
+                  _mealLogs[type]!.fold<int>(0, (s, m) => s + m.kcal.toInt());
+              return _mealCard(type, label, emoji, kcal, color);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mealCard(MealType type, String label, String emoji, int kcal, Color color) {
+    return Container(
+      width: 110,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [color.withValues(alpha: 0.75), color],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(emoji, style: const TextStyle(fontSize: 26)),
+                const Spacer(),
+                Text(label,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                Text('$kcal kcal',
+                    style: const TextStyle(fontSize: 11, color: Colors.white70)),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 8, right: 8,
+            child: GestureDetector(
+              onTap: () => _navigateToAddFood(type, label, emoji),
+              child: Container(
+                width: 24, height: 24,
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: Icon(Icons.add, size: 16, color: color),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _goalProgressCard() {
+    final calPct = _calGoal > 0 ? (_totalCal / _calGoal).clamp(0.0, 1.0) : 0.0;
+    final pctInt = (calPct * 100).round();
+    final message = pctInt == 0
+        ? "Let's start logging!"
+        : pctInt < 50
+            ? 'Keep going!'
+            : pctInt < 85
+                ? "You're so on track!"
+                : pctInt < 100
+                    ? 'Almost there!'
+                    : 'Goal reached!';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE8EDE8)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Goal Progress',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+              GestureDetector(
+                onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
+                ).then((_) => _loadLog()),
+                child: const Row(children: [
+                  Text('View Progress',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+                  SizedBox(width: 2),
+                  Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF66BB6A)),
+                ]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$pctInt%',
+                      style: const TextStyle(
+                          fontSize: 40, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A), height: 1.0)),
+                  Text(message, style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
+                ],
+              ),
+              const Spacer(),
+              SizedBox(
+                width: 100, height: 48,
+                child: CustomPaint(painter: _SparklinePainter(progress: calPct)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: Color(0xFFF0F0F0)),
+          const SizedBox(height: 14),
+          const Text('Current Weight',
+              style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GestureDetector(
+                onTap: _openBodyScreen,
+                child: Container(
+                  width: 40, height: 40,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFE0E0E0)),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.remove, size: 20, color: Color(0xFF1A1A1A)),
+                ),
+              ),
+              const SizedBox(width: 20),
+              GestureDetector(
+                onTap: _openBodyScreen,
+                child: Column(
+                  children: [
+                    Text(
+                      _weightKg > 0 ? _weightKg.toStringAsFixed(1) : '—',
+                      style: const TextStyle(
+                          fontSize: 32, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A), height: 1.0),
+                    ),
+                    if (_weightKg > 0)
+                      const Text('kg', style: TextStyle(fontSize: 14, color: Colors.grey)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              GestureDetector(
+                onTap: _openBodyScreen,
+                child: Container(
+                  width: 40, height: 40,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFE0E0E0)),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.add, size: 20, color: Color(0xFF1A1A1A)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
 }
 
 class MacroMiniCard extends StatelessWidget {
@@ -926,20 +1175,6 @@ class MacroMiniCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GaugePainter extends CustomPainter {
-  final double progress;
-  _GaugePainter({required this.progress});
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2, cy = size.height - 10.0, radius = size.width / 2 - 14;
-    final rect = Rect.fromCircle(center: Offset(cx, cy), radius: radius);
-    canvas.drawArc(rect, math.pi, math.pi, false, Paint()..color = const Color(0xFFEEF2EE)..strokeWidth = 14..style = PaintingStyle.stroke..strokeCap = StrokeCap.round);
-    if (progress > 0) canvas.drawArc(rect, math.pi, math.pi * progress, false, Paint()..shader = const SweepGradient(startAngle: math.pi, endAngle: 2 * math.pi, colors: [Color(0xFF66BB6A), Color(0xFF7E57C2)]).createShader(rect)..strokeWidth = 14..style = PaintingStyle.stroke..strokeCap = StrokeCap.round);
-  }
-  @override
-  bool shouldRepaint(CustomPainter oldDelegate) => true;
 }
 
 // ── Animated water card ───────────────────────────────────────────
@@ -1107,136 +1342,6 @@ class _AnimatedWaterCardState extends State<_AnimatedWaterCard>
   }
 }
 
-// ── Body measurements card ────────────────────────────────────────
-
-class _BodyCard extends StatelessWidget {
-  final double weightKg;
-  final double heightCm;
-  final double waistCm;
-  final VoidCallback onTap;
-
-  const _BodyCard({
-    required this.weightKg,
-    required this.heightCm,
-    required this.waistCm,
-    required this.onTap,
-  });
-
-  static const _purple      = Color(0xFF1A7AC4);
-  static const _lightPurple = Color(0xFFE3F2FD);
-
-  String _fmt(double v, String unit) =>
-      v > 0 ? '${v.toStringAsFixed(1)} $unit' : '—';
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFFE8EDE8)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Body',
-                    style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1A1A1A))),
-                const Text('More >',
-                    style: TextStyle(
-                        fontSize: 13,
-                        color: _purple,
-                        fontWeight: FontWeight.w600)),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      RichText(
-                        text: TextSpan(children: [
-                          TextSpan(
-                            text: weightKg > 0
-                                ? weightKg.toStringAsFixed(1)
-                                : '—',
-                            style: const TextStyle(
-                                fontSize: 38,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF1A1A1A)),
-                          ),
-                          if (weightKg > 0)
-                            const TextSpan(
-                              text: 'kg',
-                              style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1A1A1A)),
-                            ),
-                        ]),
-                      ),
-                      const Text('Weight',
-                          style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey,
-                              fontWeight: FontWeight.w500)),
-                    ],
-                  ),
-                ),
-                Row(
-                  children: [
-                    _statChip(Icons.height, _fmt(heightCm, 'cm'), 'Height'),
-                    const SizedBox(width: 8),
-                    _statChip(
-                        Icons.straighten, _fmt(waistCm, 'cm'), 'Waist'),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _statChip(IconData icon, String value, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: _lightPurple,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 16, color: _purple),
-          const SizedBox(height: 3),
-          Text(value,
-              style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1A1A1A))),
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 10,
-                  color: Colors.grey,
-                  fontWeight: FontWeight.w500)),
-        ],
-      ),
-    );
-  }
-}
-
 class _WaveFillPainter extends CustomPainter {
   final double progress; // 0.0–1.0: how full the "glass" is
   final double phase;    // 0.0–1.0: animation tick drives horizontal shift
@@ -1276,5 +1381,76 @@ class _WaveFillPainter extends CustomPainter {
   @override
   bool shouldRepaint(_WaveFillPainter old) =>
       old.progress != progress || old.phase != phase;
+}
+
+class _DonutPainter extends CustomPainter {
+  final double progress;
+  const _DonutPainter({required this.progress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2, cy = size.height / 2;
+    final radius = math.min(size.width, size.height) / 2 - 10;
+    final rect = Rect.fromCircle(center: Offset(cx, cy), radius: radius);
+
+    canvas.drawArc(
+      rect, -math.pi / 2, 2 * math.pi, false,
+      Paint()
+        ..color = const Color(0xFFF0F4F0)
+        ..strokeWidth = 11
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+    );
+
+    if (progress > 0) {
+      canvas.drawArc(
+        rect, -math.pi / 2, 2 * math.pi * progress.clamp(0.0, 1.0), false,
+        Paint()
+          ..color = const Color(0xFF66BB6A)
+          ..strokeWidth = 11
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DonutPainter old) => old.progress != progress;
+}
+
+class _SparklinePainter extends CustomPainter {
+  final double progress;
+  const _SparklinePainter({required this.progress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pts = [
+      Offset(0,                  size.height * 0.85),
+      Offset(size.width * 0.2,  size.height * 0.70),
+      Offset(size.width * 0.4,  size.height * 0.55),
+      Offset(size.width * 0.6,  size.height * (0.50 - progress * 0.15)),
+      Offset(size.width * 0.8,  size.height * (0.35 - progress * 0.10)),
+      Offset(size.width,         size.height * (0.20 + (1 - progress) * 0.30)),
+    ];
+
+    final path = Path()..moveTo(pts[0].dx, pts[0].dy);
+    for (int i = 1; i < pts.length; i++) {
+      final mid = Offset((pts[i - 1].dx + pts[i].dx) / 2, (pts[i - 1].dy + pts[i].dy) / 2);
+      path.quadraticBezierTo(pts[i - 1].dx, pts[i - 1].dy, mid.dx, mid.dy);
+    }
+    path.lineTo(pts.last.dx, pts.last.dy);
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFF66BB6A)
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SparklinePainter old) => old.progress != progress;
 }
 
