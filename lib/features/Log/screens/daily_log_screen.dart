@@ -256,12 +256,30 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
       backgroundColor: _kBg,
       appBar: _buildAppBar(),
       body: _buildBody(),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddScreen,
-        backgroundColor: _kTeal,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Food', style: TextStyle(fontWeight: FontWeight.w700)),
+      floatingActionButton: GestureDetector(
+        onTap: _openAddScreen,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 8, offset: const Offset(0, 3)),
+            ],
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_rounded, color: Colors.white, size: 22),
+              SizedBox(width: 8),
+              Text('Add Food', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 15)),
+            ],
+          ),
+        ),
       ),
     );
   }

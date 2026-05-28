@@ -243,25 +243,13 @@ class _WaterScreenState extends State<WaterScreen> {
                     const SizedBox(width: 36),
                     GestureDetector(
                       onTap: _addCup,
-                      child: Stack(
-                        alignment: Alignment.bottomRight,
-                        children: [
-                          Image.asset(
-                            'assets/images/water.png',
-                            width: 88,
-                            height: 106,
-                          ),
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: const BoxDecoration(
-                              color: _blue,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.add,
-                                color: Colors.white, size: 17),
-                          ),
-                        ],
+                      child: Transform.translate(
+                        offset: const Offset(0, -10),
+                        child: Image.asset(
+                          'assets/images/water.png',
+                          width: 88,
+                          height: 106,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 36),

@@ -25,7 +25,6 @@ class UserGoals {
   Map<String, dynamic> toJson() => {
         'goal_type': goalType,
         if (targetWeight != null) 'target_weight': targetWeight,
-        if (dietaryType != null) 'dietary_type': dietaryType,
       };
 
   // Maps goal_type to a calorie offset from TDEE

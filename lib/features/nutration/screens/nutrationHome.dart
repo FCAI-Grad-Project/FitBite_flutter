@@ -72,8 +72,16 @@ class _HomeScreenState extends State<HomeScreen> {
   double _weightKg = 0;
   double _heightCm = 0;
   double _waistCm  = 0;
+  String? _bodyLogId;
+  double _startWeightKg  = 0;
+  double _targetWeightKg = 0;
+  String _goalType = 'MAINTAIN';
   int _streakDays = 0;
   Set<int> _loggedWeekDays = {}; // weekday indices 0=Mon … 6=Sun that have logs this week
+  int _bestStreak = 0;
+  int _totalLoggedDays = 0;
+  double _consistencyRate = 0.0;
+  Set<String> _allLoggedDates = {};
 
   String? _profileImageUrl;
   String _userName = '';
@@ -81,9 +89,235 @@ class _HomeScreenState extends State<HomeScreen> {
   final _goalsService  = GoalsService();
   final _photoService  = PhotoLogService();
 
-  int _weekNumber(DateTime date) {
-    final dayOfYear = date.difference(DateTime(date.year, 1, 1)).inDays + 1;
-    return ((dayOfYear - date.weekday + 10) / 7).floor();
+  String _streakMotivation() {
+    if (_streakDays == 0) return 'Log today to start your streak!';
+    if (_streakDays == 1) return 'Great start, keep going!';
+    if (_streakDays < 4) return "You're building momentum!";
+    if (_streakDays < 7) return "You're on a roll!";
+    if (_streakDays < 14) return "You're doing amazing!";
+    return 'Unstoppable! Keep it up!';
+  }
+
+  String _streakHistoryMessage() {
+    if (_consistencyRate >= 80) return 'Keep going! Consistency is the key to success.';
+    if (_consistencyRate >= 50) return 'Good progress! Keep building your habit.';
+    return 'Start logging daily to build your streak!';
+  }
+
+  Widget _streakStatCard({
+    required IconData icon,
+    required Color iconColor,
+    required String value,
+    required String label,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFEEEEEE)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: iconColor, size: 28),
+          const SizedBox(height: 8),
+          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1B1B1B))),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF888888)), textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
+
+  void _showStreakOverlay() {
+    const green = Color(0xFF66BB6A);
+    const darkGreen = Color(0xFF2E7D32);
+    const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final today = DateTime.now();
+
+    showDialog(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header
+                Row(
+                  children: [
+                    const Icon(Icons.access_time_outlined, color: green, size: 22),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Your Streak Progress',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1B1B1B)),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => Navigator.pop(ctx),
+                      child: const Icon(Icons.close, color: Color(0xFF888888), size: 22),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Streak banner
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(16)),
+                  child: Column(
+                    children: [
+                      // Row 1: icon + text
+                      Row(
+                        children: [
+                          Container(
+                            width: 48, height: 48,
+                            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                            child: const Center(child: Icon(Icons.local_fire_department, size: 28, color: green)),
+                          ),
+                          const SizedBox(width: 14),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$_streakDays Day Streak',
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: darkGreen),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(_streakMotivation(), style: const TextStyle(fontSize: 12, color: green)),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      // Row 2: day indicators full width
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: List.generate(7, (i) {
+                          final hasLog = _loggedWeekDays.contains(i);
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 30, height: 30,
+                                decoration: BoxDecoration(
+                                  color: hasLog ? green : const Color(0xFFBDBDBD),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: hasLog
+                                      ? const Icon(Icons.check, size: 16, color: Colors.white)
+                                      : const Icon(Icons.local_fire_department, size: 16, color: Colors.white),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(dayLabels[i],
+                                style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w600)),
+                            ],
+                          );
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Stats grid
+                Row(
+                  children: [
+                    Expanded(child: _streakStatCard(
+                      icon: Icons.local_fire_department,
+                      iconColor: green,
+                      value: '$_streakDays',
+                      label: 'Current streak\ndays',
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(child: _streakStatCard(
+                      icon: Icons.military_tech,
+                      iconColor: const Color(0xFFFFA000),
+                      value: '$_bestStreak',
+                      label: 'Best streak\ndays',
+                    )),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: _streakStatCard(
+                      icon: Icons.calendar_month_outlined,
+                      iconColor: const Color(0xFF1976D2),
+                      value: '$_totalLoggedDays',
+                      label: 'Total streak\ntracked',
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(child: _streakStatCard(
+                      icon: Icons.emoji_events,
+                      iconColor: const Color(0xFF7B1FA2),
+                      value: '${_consistencyRate.round()}%',
+                      label: 'Consistency\nrate',
+                    )),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Streak History
+                const Text('Streak History',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B1B1B))),
+                const SizedBox(height: 4),
+                Text(_streakHistoryMessage(), style: const TextStyle(fontSize: 12, color: green)),
+                const SizedBox(height: 12),
+
+                // History dots: 5 days ago → today → tomorrow
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: List.generate(7, (i) {
+                    final d = today.subtract(Duration(days: 5 - i));
+                    final s = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+                    final isToday = i == 5;
+                    final isFuture = i > 5;
+                    final isLogged = _allLoggedDates.contains(s);
+                    return Column(
+                      children: [
+                        Container(
+                          width: 28, height: 28,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: (!isFuture && isLogged) ? green : Colors.transparent,
+                            border: Border.all(
+                              color: isToday ? green : (isFuture ? const Color(0xFFDDDDDD) : (isLogged ? green : const Color(0xFFCCCCCC))),
+                              width: 2,
+                            ),
+                          ),
+                          child: (!isFuture && isLogged)
+                              ? const Icon(Icons.check, size: 14, color: Colors.white)
+                              : null,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${d.day}/${d.month}',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: isToday ? FontWeight.w800 : FontWeight.normal,
+                            color: isToday ? const Color(0xFF1B1B1B) : const Color(0xFF888888),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                ),
+                const SizedBox(height: 4),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   final _logService = LogService();
@@ -146,13 +380,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => _waterMl = waterMl);
   }
 
-  Future<void> _addCupFromCard() async {
-    final cupMl = _userSettings.cupSizeMl;
-    final before = _waterMl;
-    setState(() => _waterMl += cupMl);
-    final newTotal = await _waterService.addWater(_date, cupMl);
-    if (mounted) setState(() => _waterMl = newTotal ?? before);
-  }
 
   Future<void> _loadProfileData() async {
     try {
@@ -174,9 +401,14 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _profileImageUrl = profile.imageUrl as String?;
         _userName        = profile.name as String;
-        if (_weightKg == 0) _weightKg = profile.weight as double;
+        if (_weightKg == 0)     _weightKg     = profile.weight as double;
+        if (_startWeightKg == 0) _startWeightKg = profile.weight as double;
         if (_heightCm == 0) _heightCm = profile.height as double;
         if (_waistCm  == 0) _waistCm  = profile.waistCm as double;
+        if (goals != null) {
+          _goalType       = goals.goalType;
+          _targetWeightKg = goals.targetWeight ?? 0;
+        }
         _calGoal     = tdee.round();
         _proteinGoal = tdee * 0.30 / 4;
         _fatGoal     = tdee * 0.25 / 9;
@@ -233,7 +465,29 @@ class _HomeScreenState extends State<HomeScreen> {
         if (loggedDates.contains(s)) weekLogged.add(i);
       }
 
-      if (mounted) setState(() { _streakDays = streak; _loggedWeekDays = weekLogged; });
+      // Best streak in the 60-day window
+      int best = 0, run = 0;
+      for (int i = 60; i >= 0; i--) {
+        final d = today.subtract(Duration(days: i));
+        final s = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        if (loggedDates.contains(s)) {
+          run++;
+          if (run > best) best = run;
+        } else {
+          run = 0;
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _streakDays = streak;
+          _loggedWeekDays = weekLogged;
+          _bestStreak = best;
+          _totalLoggedDays = loggedDates.length;
+          _consistencyRate = weekLogged.length / 7 * 100;
+          _allLoggedDates = loggedDates;
+        });
+      }
     } catch (_) {}
   }
 
@@ -290,12 +544,24 @@ class _HomeScreenState extends State<HomeScreen> {
       final entry = await BodyService().getBodyForDate(_date);
       if (mounted && entry != null) {
         setState(() {
-          _weightKg = entry.weightKg;
-          _heightCm = entry.heightCm;
-          _waistCm  = entry.waistCm;
+          _weightKg  = entry.weightKg;
+          _heightCm  = entry.heightCm;
+          _waistCm   = entry.waistCm;
+          _bodyLogId = entry.id;
         });
       }
     } catch (_) {}
+  }
+
+  Future<void> _adjustWeight(double delta) async {
+    final newWeight = double.parse((_weightKg + delta).toStringAsFixed(1));
+    if (newWeight <= 0) return;
+    setState(() => _weightKg = newWeight);
+    await BodyService().saveBodyLog(
+      _date, newWeight, _heightCm, _waistCm,
+      existingId: _bodyLogId,
+    );
+    _loadBodyData();
   }
 
   void _openBodyScreen() {
@@ -551,7 +817,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 16),
               _header(),
               const SizedBox(height: 14),
-              _streakCard(),
+              GestureDetector(onTap: _showStreakOverlay, child: _streakCard()),
               const SizedBox(height: 16),
               if (_logLoading)
                 const LinearProgressIndicator(color: Color(0xFF66BB6A), backgroundColor: Color(0xFFE0F7F3)),
@@ -564,7 +830,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 goalMl: _userSettings.waterGoalMl,
                 cupSizeMl: _userSettings.cupSizeMl,
                 onTap: _openWaterScreen,
-                onAddCup: () => _addCupFromCard(),
               ),
               const SizedBox(height: 16),
               _goalProgressCard(),
@@ -617,7 +882,6 @@ class _HomeScreenState extends State<HomeScreen> {
     const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     final dayName = dayNames[_date.weekday - 1];
     final dateStr = '${_date.day}/${_date.month}/${_date.year}';
-    final week = _weekNumber(_date);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -635,56 +899,38 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           child: Container(
-            width: 38, height: 38,
+            width: 42, height: 42,
             decoration: BoxDecoration(
               color: const Color(0xFFE8F5E9),
               shape: BoxShape.circle,
               border: Border.all(color: const Color(0xFF66BB6A)),
             ),
-            child: const Icon(Icons.calendar_month_outlined, size: 20, color: Color(0xFF43A047)),
+            child: const Icon(Icons.calendar_month_outlined, size: 22, color: Color(0xFF43A047)),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => _changeDate(-1),
-                    child: const Icon(Icons.chevron_left, size: 20, color: Color(0xFF888888)),
-                  ),
-                  Flexible(
-                    child: Text(
-                      '$dayName, $dateStr',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => _changeDate(1),
-                    child: const Icon(Icons.chevron_right, size: 20, color: Color(0xFF888888)),
-                  ),
-                ],
+              GestureDetector(
+                onTap: () => _changeDate(-1),
+                child: const Icon(Icons.chevron_left, size: 22, color: Color(0xFF888888)),
               ),
-              Text('Week $week',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
+              Flexible(
+                child: Text(
+                  '$dayName, $dateStr',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              GestureDetector(
+                onTap: () => _changeDate(1),
+                child: const Icon(Icons.chevron_right, size: 22, color: Color(0xFF888888)),
+              ),
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        // Notification bell
-        Container(
-          width: 40, height: 40,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFE8EDE8)),
-          ),
-          child: const Icon(Icons.notifications_outlined, size: 22, color: Color(0xFF444444)),
-        ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         // Profile avatar with green border
         PopupMenuButton<String>(
           onSelected: (value) {
@@ -916,11 +1162,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                const Text(
-                  "You're doing amazing!",
-                  style: TextStyle(fontSize: 11, color: Color(0xFF66BB6A)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Text(
+                  _streakMotivation(),
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF66BB6A)),
                 ),
               ],
             ),
@@ -974,89 +1218,64 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _mealsSection() {
+    const mealGoalFractions = {
+      MealType.breakfast: 0.25,
+      MealType.lunch:     0.35,
+      MealType.dinner:    0.30,
+      MealType.snacks:    0.10,
+    };
     const mealDefs = [
-      (MealType.breakfast, 'Breakfast', '🌅', Color(0xFFFF8F00)),
-      (MealType.lunch,     'Lunch',     '☀️', Color(0xFF43A047)),
-      (MealType.dinner,    'Dinner',    '🌙', Color(0xFF1565C0)),
-      (MealType.snacks,    'Snacks',    '🍎', Color(0xFFE91E63)),
+      (MealType.breakfast, 'Breakfast', '🌅', 'assets/images/meal_breakfast.png', Color(0xFFFF8F00)),
+      (MealType.lunch,     'Lunch',     '☀️', 'assets/images/meal_lunch.png',     Color(0xFF43A047)),
+      (MealType.dinner,    'Dinner',    '🌙', 'assets/images/meal_dinner.png',    Color(0xFF1565C0)),
+      (MealType.snacks,    'Snacks',    '🍎', 'assets/images/meal_snacks.jpg',    Color(0xFFE91E63)),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text("Today's Meals",
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-            GestureDetector(
-              onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
-              ).then((_) => _loadLog()),
-              child: const Row(children: [
-                Text('View Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
-                SizedBox(width: 2),
-                Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF66BB6A)),
-              ]),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 130,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: mealDefs.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (_, i) {
-              final (type, label, emoji, color) = mealDefs[i];
-              final kcal = _mealItems[type]!
-                      .fold<int>(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
-                  _mealLogs[type]!.fold<int>(0, (s, m) => s + m.kcal.toInt());
-              return _mealCard(type, label, emoji, kcal, color);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _mealCard(MealType type, String label, String emoji, int kcal, Color color) {
     return Container(
-      width: 110,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [color.withValues(alpha: 0.75), color],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 14, offset: const Offset(0, 3)),
+        ],
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 26)),
-                const Spacer(),
-                Text(label,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
-                Text('$kcal kcal',
-                    style: const TextStyle(fontSize: 11, color: Colors.white70)),
-              ],
-            ),
-          ),
-          Positioned(
-            top: 8, right: 8,
-            child: GestureDetector(
-              onTap: () => _navigateToAddFood(type, label, emoji),
-              child: Container(
-                width: 24, height: 24,
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                child: Icon(Icons.add, size: 16, color: color),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("Today's Meals",
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+              GestureDetector(
+                onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
+                ).then((_) => _loadLog()),
+                child: const Row(children: [
+                  Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+                  SizedBox(width: 3),
+                  Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF66BB6A)),
+                ]),
               ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 240,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(bottom: 4),
+              itemCount: mealDefs.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 14),
+              itemBuilder: (_, i) {
+                final (type, label, emoji, imagePath, color) = mealDefs[i];
+                final kcal = _mealItems[type]!
+                        .fold<int>(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
+                    _mealLogs[type]!.fold<int>(0, (s, m) => s + m.kcal.toInt());
+                final mealGoal = (_calGoal * mealGoalFractions[type]!).round();
+                return _mealCard(type, label, emoji, imagePath, kcal, mealGoal, color);
+              },
             ),
           ),
         ],
@@ -1064,18 +1283,109 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _mealCard(MealType type, String label, String emoji, String imagePath, int kcal, int mealGoal, Color color) {
+    final hasFood = kcal > 0;
+    return GestureDetector(
+      onTap: () => _navigateToAddFood(type, label, emoji),
+      child: SizedBox(
+        width: 155,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Image
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: SizedBox(
+                    height: 155, width: 155,
+                    child: Image.asset(imagePath, fit: BoxFit.cover,
+                      errorBuilder: (ctx, err, st) => Container(color: color),
+                    ),
+                  ),
+                ),
+                // Checkmark badge top-right
+                if (hasFood)
+                  Positioned(
+                    top: 8, right: 8,
+                    child: Container(
+                      width: 26, height: 26,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.check, size: 16, color: Colors.white),
+                    ),
+                  ),
+                // "+" button overlapping bottom-right
+                Positioned(
+                  bottom: -18, right: 10,
+                  child: GestureDetector(
+                    onTap: () => _navigateToAddFood(type, label, emoji),
+                    child: Container(
+                      width: 44, height: 44,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: Color(0x3366BB6A), blurRadius: 8, offset: Offset(0, 3))],
+                      ),
+                      child: const Icon(Icons.add, size: 26, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Text(label,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+            const SizedBox(height: 3),
+            Text('$kcal / $mealGoal kcal',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _goalProgressCard() {
-    final calPct = _calGoal > 0 ? (_totalCal / _calGoal).clamp(0.0, 1.0) : 0.0;
-    final pctInt = (calPct * 100).round();
-    final message = pctInt == 0
-        ? "Let's start logging!"
-        : pctInt < 50
-            ? 'Keep going!'
-            : pctInt < 85
-                ? "You're so on track!"
-                : pctInt < 100
-                    ? 'Almost there!'
-                    : 'Goal reached!';
+    // Weight-based progress
+    final hasTarget = _targetWeightKg > 0 && _startWeightKg > 0 && _weightKg > 0;
+    double weightPct = 0;
+    String goalLabel = '';
+    double kgRemaining = 0;
+
+    if (hasTarget) {
+      final isLose = _goalType.toUpperCase().contains('LOSE');
+      final isGain = _goalType.toUpperCase().contains('GAIN') || _goalType.toUpperCase().contains('MUSCLE');
+      if (isLose && _startWeightKg > _targetWeightKg) {
+        final total = _startWeightKg - _targetWeightKg;
+        final done  = (_startWeightKg - _weightKg).clamp(0.0, total);
+        weightPct   = (done / total).clamp(0.0, 1.0);
+        kgRemaining = (_weightKg - _targetWeightKg).clamp(0.0, double.infinity);
+        goalLabel   = 'Lose Weight';
+      } else if (isGain && _targetWeightKg > _startWeightKg) {
+        final total = _targetWeightKg - _startWeightKg;
+        final done  = (_weightKg - _startWeightKg).clamp(0.0, total);
+        weightPct   = (done / total).clamp(0.0, 1.0);
+        kgRemaining = (_targetWeightKg - _weightKg).clamp(0.0, double.infinity);
+        goalLabel   = 'Gain Muscle';
+      } else {
+        goalLabel = _goalType == 'MAINTAIN' ? 'Maintain' : 'Improve Fitness';
+        weightPct = (_weightKg - _targetWeightKg).abs() < 2 ? 1.0 : 0.5;
+      }
+    }
+
+    final pctInt = (weightPct * 100).round();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
@@ -1094,85 +1404,120 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
               GestureDetector(
                 onTap: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
-                ).then((_) => _loadLog()),
+                  MaterialPageRoute(builder: (_) => EditGoalScreen(onSaved: (_) => _loadProfileData())),
+                ),
                 child: const Row(children: [
-                  Text('View Progress',
+                  Text('Edit Goal',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
                   SizedBox(width: 2),
-                  Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF66BB6A)),
+                  Icon(Icons.edit_outlined, size: 11, color: Color(0xFF66BB6A)),
                 ]),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('$pctInt%',
-                      style: const TextStyle(
-                          fontSize: 40, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A), height: 1.0)),
-                  Text(message, style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
-                ],
-              ),
-              const Spacer(),
-              SizedBox(
-                width: 100, height: 48,
-                child: CustomPaint(painter: _SparklinePainter(progress: calPct)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Divider(height: 1, color: Color(0xFFF0F0F0)),
-          const SizedBox(height: 14),
-          const Text('Current Weight',
-              style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              GestureDetector(
-                onTap: _openBodyScreen,
-                child: Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFE0E0E0)),
-                    shape: BoxShape.circle,
+          const SizedBox(height: 20),
+          IntrinsicHeight(
+            child: Row(
+              children: [
+                // Left — weight goal progress ring
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 90, height: 90,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            CustomPaint(size: const Size(90, 90), painter: _DonutPainter(progress: weightPct)),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('$pctInt%',
+                                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A), height: 1.1)),
+                                const Text('done', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(hasTarget ? goalLabel : 'No goal set',
+                          style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      if (hasTarget && kgRemaining > 0)
+                        Text('${kgRemaining.toStringAsFixed(1)} kg to go',
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF66BB6A), fontWeight: FontWeight.w600))
+                      else if (hasTarget)
+                        const Text('Goal reached! 🎉',
+                            style: TextStyle(fontSize: 11, color: Color(0xFF66BB6A), fontWeight: FontWeight.w600)),
+                    ],
                   ),
-                  child: const Icon(Icons.remove, size: 20, color: Color(0xFF1A1A1A)),
                 ),
-              ),
-              const SizedBox(width: 20),
-              GestureDetector(
-                onTap: _openBodyScreen,
-                child: Column(
-                  children: [
-                    Text(
-                      _weightKg > 0 ? _weightKg.toStringAsFixed(1) : '—',
-                      style: const TextStyle(
-                          fontSize: 32, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A), height: 1.0),
+                // Vertical divider
+                Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 8), color: const Color(0xFFF0F0F0)),
+                // Right — current weight with +/- buttons
+                Expanded(
+                  child: GestureDetector(
+                    onTap: _openBodyScreen,
+                    behavior: HitTestBehavior.opaque,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('Current Weight',
+                            style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            GestureDetector(
+                              onTap: () => _adjustWeight(-0.1),
+                              child: Container(
+                                width: 36, height: 36,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF5F7F5),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFFE0E0E0)),
+                                ),
+                                child: const Icon(Icons.remove, size: 18, color: Color(0xFF1A1A1A)),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Column(
+                              children: [
+                                Text(
+                                  _weightKg > 0 ? _weightKg.toStringAsFixed(1) : '—',
+                                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A), height: 1.0),
+                                ),
+                                if (_weightKg > 0)
+                                  const Text('kg', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                              ],
+                            ),
+                            const SizedBox(width: 12),
+                            GestureDetector(
+                              onTap: () => _adjustWeight(0.1),
+                              child: Container(
+                                width: 36, height: 36,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF5F7F5),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFFE0E0E0)),
+                                ),
+                                child: const Icon(Icons.add, size: 18, color: Color(0xFF1A1A1A)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (_targetWeightKg > 0)
+                          Text('Target: ${_targetWeightKg.toStringAsFixed(1)} kg',
+                              style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500)),
+                      ],
                     ),
-                    if (_weightKg > 0)
-                      const Text('kg', style: TextStyle(fontSize: 14, color: Colors.grey)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 20),
-              GestureDetector(
-                onTap: _openBodyScreen,
-                child: Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFE0E0E0)),
-                    shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.add, size: 20, color: Color(0xFF1A1A1A)),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -1211,14 +1556,12 @@ class _AnimatedWaterCard extends StatefulWidget {
   final int goalMl;
   final int cupSizeMl;
   final VoidCallback onTap;
-  final VoidCallback onAddCup;
 
   const _AnimatedWaterCard({
     required this.waterMl,
     required this.goalMl,
     required this.cupSizeMl,
     required this.onTap,
-    required this.onAddCup,
   });
 
   @override
@@ -1333,27 +1676,13 @@ class _AnimatedWaterCardState extends State<_AnimatedWaterCard>
                             ],
                           ),
                         ),
-                        GestureDetector(
-                          onTap: widget.onAddCup,
-                          child: Stack(
-                            alignment: Alignment.bottomRight,
-                            children: [
-                              Image.asset(
-                                'assets/images/water.png',
-                                width: 56,
-                                height: 68,
-                              ),
-                              Container(
-                                width: 20,
-                                height: 20,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF1A7AC4),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.add,
-                                    color: Colors.white, size: 14),
-                              ),
-                            ],
+                        Transform.translate(
+                          offset: const Offset(0, -10),
+                          child: Image.asset(
+                            'assets/images/water.png',
+                            width: 86,
+                            height: 102,
+                            fit: BoxFit.contain,
                           ),
                         ),
                       ],
@@ -1445,39 +1774,4 @@ class _DonutPainter extends CustomPainter {
   bool shouldRepaint(_DonutPainter old) => old.progress != progress;
 }
 
-class _SparklinePainter extends CustomPainter {
-  final double progress;
-  const _SparklinePainter({required this.progress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final pts = [
-      Offset(0,                  size.height * 0.85),
-      Offset(size.width * 0.2,  size.height * 0.70),
-      Offset(size.width * 0.4,  size.height * 0.55),
-      Offset(size.width * 0.6,  size.height * (0.50 - progress * 0.15)),
-      Offset(size.width * 0.8,  size.height * (0.35 - progress * 0.10)),
-      Offset(size.width,         size.height * (0.20 + (1 - progress) * 0.30)),
-    ];
-
-    final path = Path()..moveTo(pts[0].dx, pts[0].dy);
-    for (int i = 1; i < pts.length; i++) {
-      final mid = Offset((pts[i - 1].dx + pts[i].dx) / 2, (pts[i - 1].dy + pts[i].dy) / 2);
-      path.quadraticBezierTo(pts[i - 1].dx, pts[i - 1].dy, mid.dx, mid.dy);
-    }
-    path.lineTo(pts.last.dx, pts.last.dy);
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFF66BB6A)
-        ..strokeWidth = 2
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SparklinePainter old) => old.progress != progress;
-}
 

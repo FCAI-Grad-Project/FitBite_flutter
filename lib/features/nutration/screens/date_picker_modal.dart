@@ -93,12 +93,8 @@ class _DatePickerModalState extends State<DatePickerModal> {
 
   void _goToToday() {
     final today = DateTime.now();
-    final m = DateTime(today.year, today.month);
-    setState(() {
-      _selected = today;
-      _viewMonth = m;
-    });
-    _loadMonth(m);
+    widget.onDateSelected(today);
+    Navigator.pop(context);
   }
 
   @override
@@ -243,7 +239,11 @@ class _DatePickerModalState extends State<DatePickerModal> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     decoration: BoxDecoration(
-                      color: _darkGreen,
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Row(
@@ -324,12 +324,10 @@ class _DatePickerModalState extends State<DatePickerModal> {
             const SizedBox(height: 2),
             if (!isFuture)
               hasLog
-                  ? const Icon(Icons.check_circle, size: 12, color: _green)
-                  : isToday
-                      ? const Text('🔥', style: TextStyle(fontSize: 10))
-                      : const SizedBox(height: 12)
+                  ? const Icon(Icons.check_circle, size: 16, color: _green)
+                  : const Icon(Icons.local_fire_department, size: 16, color: Colors.grey)
             else
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
           ],
         ),
       ));

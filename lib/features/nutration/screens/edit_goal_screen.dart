@@ -144,16 +144,26 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
                   const SizedBox(height: 10),
                   _dietaryGrid(),
                   const SizedBox(height: 36),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _green,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        elevation: 0,
+                  GestureDetector(
+                    onTap: _saving ? null : _save,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      decoration: BoxDecoration(
+                        gradient: _saving
+                            ? null
+                            : const LinearGradient(
+                                colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                        color: _saving ? Colors.grey.shade300 : null,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: _saving ? null : [
+                          BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 8, offset: const Offset(0, 3)),
+                        ],
                       ),
-                      onPressed: _saving ? null : _save,
+                      alignment: Alignment.center,
                       child: _saving
                           ? const SizedBox(
                               width: 20, height: 20,
