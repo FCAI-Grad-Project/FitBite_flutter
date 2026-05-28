@@ -106,7 +106,7 @@ class LogService {
       'ingredient_id': ingredientId,
       'quantity':      quantity,
       'unit':          _normalizeUnit(unit),
-      'meal_type':     mealType,
+      'type':          mealType,
     });
     debugPrint("logIngredient body: $body");
     try {

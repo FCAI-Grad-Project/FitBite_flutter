@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/constants/api_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login.dart';
 import 'features/auth/services/auth.dart';
@@ -52,12 +54,16 @@ class _StartupScreenState extends State<_StartupScreen> {
     final accessToken = prefs.getString('access_token');
 
     if (accessToken != null && accessToken.isNotEmpty) {
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
-      );
-      return;
+      final valid = await _verifyToken(accessToken);
+      if (valid) {
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeScreen()),
+        );
+        return;
+      }
+      await prefs.remove('access_token');
     }
 
     final auth = AuthService();
@@ -70,6 +76,18 @@ class _StartupScreenState extends State<_StartupScreen> {
         builder: (_) => refreshed ? const HomeScreen() : const LoginScreen(),
       ),
     );
+  }
+
+  Future<bool> _verifyToken(String token) async {
+    try {
+      final response = await http.get(
+        Uri.parse('${ApiConstants.baseUrl}/api/users/me'),
+        headers: {'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (_) {
+      return true;
+    }
   }
 
   @override

@@ -319,6 +319,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                   onRefresh: _loadMeals,
                   showSearchHint: _query.isEmpty,
                   logDate: widget.logDate,
+                  mealTitle: widget.mealTitle,
                 ),
 
                 // 'Favourites' Tab
@@ -366,6 +367,7 @@ class _MealsTabContent extends StatefulWidget {
   final VoidCallback onRefresh;
   final bool showSearchHint;
   final DateTime? logDate;
+  final String mealTitle;
 
   const _MealsTabContent({
     required this.meals,
@@ -375,6 +377,7 @@ class _MealsTabContent extends StatefulWidget {
     required this.onRefresh,
     this.showSearchHint = false,
     this.logDate,
+    this.mealTitle = 'Breakfast',
   });
 
   @override
@@ -384,6 +387,17 @@ class _MealsTabContent extends StatefulWidget {
 class _MealsTabContentState extends State<_MealsTabContent> {
   Set<String> _favIds = {};
   final _favService = FavouriteService();
+
+  String _toApiMealType(String title) {
+    switch (title.toLowerCase()) {
+      case 'breakfast': return 'BREAKFAST';
+      case 'lunch':     return 'LUNCH';
+      case 'dinner':    return 'DINNER';
+      case 'snack':
+      case 'snacks':    return 'SNACK';
+      default:          return 'BREAKFAST';
+    }
+  }
 
   @override
   void initState() {
@@ -468,6 +482,7 @@ class _MealsTabContentState extends State<_MealsTabContent> {
                               return _MealCard(
                                 meal: meal,
                                 logDate: widget.logDate,
+                                logMealType: _toApiMealType(widget.mealTitle),
                                 isFavourited: _favIds.contains(meal.id),
                                 onFavChanged: (newState) => _onFavChanged(meal.id, newState),
                                 onEdit: () async {
@@ -520,6 +535,7 @@ class _MealCard extends StatefulWidget {
   final bool isFavourited;
   final void Function(bool newState)? onFavChanged;
   final DateTime? logDate;
+  final String logMealType;
 
   const _MealCard({
     required this.meal,
@@ -528,6 +544,7 @@ class _MealCard extends StatefulWidget {
     this.isFavourited = false,
     this.onFavChanged,
     this.logDate,
+    this.logMealType = 'BREAKFAST',
   });
 
   @override
@@ -589,7 +606,7 @@ class _MealCardState extends State<_MealCard> {
       final result = await _logService.logMeal(
         date: date,
         mealId: widget.meal.id,
-        mealType: widget.meal.type,
+        mealType: widget.logMealType,
         portionMultiplier: portion,
       );
       final id = (result['id'] ?? result['log_meal_id'])?.toString();
@@ -953,6 +970,7 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
                 _MealCard(
                   meal: meal,
                   logDate: widget.logDate,
+                  logMealType: _toApiMealType(widget.mealTitle),
                   isFavourited: true,
                   onFavChanged: (newState) {
                     if (!newState) {

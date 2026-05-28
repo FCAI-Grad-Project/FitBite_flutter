@@ -28,7 +28,10 @@ class _LoggedMeal {
   final String logId;
   final String mealId;
   final String name;
-  final double totalCalories;
+  final double baseCalories;
+  final double baseProtein;
+  final double baseCarbs;
+  final double baseFat;
   final String mealType;
   double portionMultiplier;
 
@@ -36,12 +39,18 @@ class _LoggedMeal {
     required this.logId,
     required this.mealId,
     required this.name,
-    required this.totalCalories,
+    required this.baseCalories,
+    required this.baseProtein,
+    required this.baseCarbs,
+    required this.baseFat,
     required this.mealType,
     required this.portionMultiplier,
   });
 
-  double get kcal => totalCalories * portionMultiplier;
+  double get kcal {
+    final fromMacros = (baseProtein * 4 + baseCarbs * 4 + baseFat * 9) * portionMultiplier;
+    return fromMacros > 0 ? fromMacros : baseCalories * portionMultiplier;
+  }
 }
 
 class HomeScreen extends StatefulWidget {
@@ -173,7 +182,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _fatGoal     = tdee * 0.25 / 9;
         _carbGoal    = tdee * 0.45 / 4;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() { if (_calGoal == 0) _calGoal = 2000; });
+    }
   }
 
   double _progressPaceOffset(String pace) {
@@ -331,6 +342,14 @@ class _HomeScreenState extends State<HomeScreen> {
     ).then((_) => _loadWaterData());
   }
 
+  List<Map<String, dynamic>> _extractList(Map<String, dynamic> data, List<String> keys) {
+    for (final k in keys) {
+      final v = data[k];
+      if (v is List) return v.cast<Map<String, dynamic>>();
+    }
+    return [];
+  }
+
   MealType _parseMealType(String s) {
     switch (s.toUpperCase()) {
       case 'LUNCH':   return MealType.lunch;
@@ -384,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
         var   fat100       = (ing['fat_per_100g']      ?? ing['fatPer100g']      ?? e['fat_per_100g']      ?? 0).toDouble();
         final unit         = (e['unit'] ?? 'g') as String;
         final quantity     = (e['quantity'] ?? 100).toDouble();
-        final mealType = _parseMealType((e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        final mealType = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
 
         if (name.isEmpty && ingredientId.isNotEmpty) {
           try {
@@ -418,15 +437,23 @@ class _HomeScreenState extends State<HomeScreen> {
         MealType.dinner:    <_LoggedMeal>[],
         MealType.snacks:    <_LoggedMeal>[],
       };
-      for (final e in mealLogsData) {
+      final rawMealLogs = _extractList(log, ['meal_logs', 'meals']);
+      final allMealLogs = [...rawMealLogs, ...mealLogsData];
+      final seenMealLogIds = <String>{};
+      for (final e in allMealLogs) {
+        final id = e['id']?.toString() ?? '';
+        if (id.isNotEmpty && !seenMealLogIds.add(id)) continue;
         final meal = e['meal'] as Map<String, dynamic>? ?? {};
-        final mealType = _parseMealType((e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        final mealType = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
         newMealLogs[mealType]!.add(_LoggedMeal(
-          logId:             e['id']?.toString() ?? '',
+          logId:             id,
           mealId:            meal['id']?.toString() ?? '',
-          name:              meal['name'] ?? '',
-          totalCalories:     (meal['total_calories'] ?? meal['totalCalories'] ?? 0).toDouble(),
-          mealType:          (e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String,
+          name:              (meal['name'] ?? e['name'] ?? '') as String,
+          baseCalories:      (meal['total_calories'] ?? meal['totalCalories'] ?? e['total_calories'] ?? 0).toDouble(),
+          baseProtein:       (meal['protein_grams']  ?? meal['proteinGrams']  ?? 0).toDouble(),
+          baseCarbs:         (meal['carb_grams']     ?? meal['carbGrams']     ?? 0).toDouble(),
+          baseFat:           (meal['fat_grams']      ?? meal['fatGrams']      ?? 0).toDouble(),
+          mealType:          (e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String,
           portionMultiplier: (e['portion_multiplier'] ?? e['portionMultiplier'] ?? 1.0).toDouble(),
         ));
       }

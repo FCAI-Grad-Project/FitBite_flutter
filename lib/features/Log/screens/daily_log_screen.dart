@@ -56,7 +56,7 @@ class _LoggedMeal {
       id:                j['id']?.toString() ?? '',
       mealId:            m['id']?.toString() ?? '',
       name:              m['name']?.toString() ?? '',
-      mealType:          j['meal_type']?.toString() ?? 'BREAKFAST',
+      mealType:          (j['type'] ?? j['meal_type'])?.toString() ?? 'BREAKFAST',
       portionMultiplier: (j['portion_multiplier'] ?? 1).toDouble(),
       baseProtein:       (m['protein_grams'] ?? 0).toDouble(),
       baseCarbs:         (m['carb_grams']    ?? 0).toDouble(),
