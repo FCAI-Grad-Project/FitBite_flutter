@@ -1,10 +1,20 @@
 {
+  "env": {
+    "FIGMA_API_KEY": "figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe"
+  },
   "permissions": {
     "allow": [
       "Bash(dart analyze *)",
       "Bash(Get-ChildItem -Path \"f:\\\\fcai\\\\graduation project\\\\FitBite_flutter\\\\lib\\\\features\" -Recurse -Directory)",
       "Bash(Select-Object -ExpandProperty FullName)",
-      "Bash(Sort-Object)"
+      "Bash(Sort-Object)",
+      "Bash(npx --version)",
+      "Bash(FIGMA_API_KEY=\"figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe\" echo '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1.0\"}}}')",
+      "Bash(FIGMA_API_KEY=\"figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe\" npx -y figma-developer-mcp)",
+      "Bash(FIGMA_API_KEY=\"figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe\" npx -y figma-developer-mcp --stdio)",
+      "mcp__figma__get_figma_data",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"https://api.figma.com/v1/files/EyPrCpxSTFIVMC2AVHVlW6\" -H \"X-Figma-Token: figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe\" --max-time 10)",
+      "Bash(flutter pub *)"
     ]
   }
 }

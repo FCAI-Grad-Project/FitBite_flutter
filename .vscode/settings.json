@@ -1,4 +1,9 @@
 {
     "java.configuration.updateBuildConfiguration": "interactive",
-    "dart.androidSdkPaths": ["C:\\Users\\dell\\AppData\\Local\\Android\\Sdk"]
+    "dart.androidSdkPaths": ["C:\\Users\\dell\\AppData\\Local\\Android\\Sdk"],
+    "java.import.exclusions": [
+        "**/android/**",
+        "**/build/**",
+        "**/.gradle/**"
+    ]
 }

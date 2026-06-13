@@ -808,6 +808,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7F5),
+      extendBody: true,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -841,15 +842,8 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: CustomBottomNav(
         currentIndex: _navIndex,
         onTap: _handleNavTap,
+        onAddTap: _openPhotoLog,
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _openPhotoLog,
-        backgroundColor: const Color(0xFF66BB6A),
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     );
   }
 
