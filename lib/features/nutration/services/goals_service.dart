@@ -53,6 +53,9 @@ class UserGoals {
   Map<String, dynamic> toJson() => {
         'goal_type': goalType,
         if (targetWeight != null) 'target_weight': targetWeight,
+        if (proteinGoal != null) 'daily_protein_target': proteinGoal,
+        if (carbGoal != null)    'daily_carb_target': carbGoal,
+        if (fatGoal != null)     'daily_fat_target': fatGoal,
       };
 }
 
@@ -72,6 +75,21 @@ class GoalsService {
       }
     } catch (e) {
       debugPrint('GoalsService.getGoals: $e');
+    }
+    return null;
+  }
+
+  Future<UserGoals?> recalculateGoals() async {
+    try {
+      final r = await ApiClient.post(Uri.parse('$_base/api/users/me/goals/recalculate'));
+      debugPrint('recalculateGoals ${r.statusCode}: ${r.body}');
+      if (_ok(r.statusCode)) {
+        final goalsData = jsonDecode(r.body)['data']?['goals'];
+        if (goalsData == null) return null;
+        return UserGoals.fromJson(goalsData as Map<String, dynamic>);
+      }
+    } catch (e) {
+      debugPrint('GoalsService.recalculateGoals: $e');
     }
     return null;
   }
