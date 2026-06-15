@@ -51,7 +51,7 @@ class CreateMealScreen extends StatefulWidget {
 }
 
 class _CreateMealScreenState extends State<CreateMealScreen> {
-  static const kTeal   = Color(0xFF2DC5A2);
+  static const kTeal   = Color(0xFF8BC53F);
   static const kPurple = Color(0xFF7E57C2);
   static const kOrange = Color(0xFFFF8C42);
   static const kYellow = Color(0xFFFFB300);
@@ -418,7 +418,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
             _label('Nutrition (auto-calculated)'),
             const SizedBox(height: 14),
             Row(children: [
-              _NutriBadge('${_totalKcal.toInt()}', 'kcal', const Color(0xFF66BB6A)),
+              _NutriBadge('${_totalKcal.toInt()}', 'kcal', const Color(0xFF8BC53F)),
               const SizedBox(width: 8),
               _NutriBadge('${_totalProtein.toStringAsFixed(1)}g', 'Protein', kPurple),
               const SizedBox(width: 8),
@@ -536,7 +536,7 @@ class _IngredientPickerSheet extends StatefulWidget {
 }
 
 class _IngredientPickerSheetState extends State<_IngredientPickerSheet> {
-  static const kTeal = Color(0xFF2DC5A2);
+  static const kTeal = Color(0xFF8BC53F);
 
   final _searchCtrl = TextEditingController();
   final _service    = IngredientService();
@@ -685,7 +685,7 @@ class _PhotoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kTeal = Color(0xFF2DC5A2);
+    const kTeal = Color(0xFF8BC53F);
     return GestureDetector(
       onTap: onPick,
       child: Container(
@@ -730,7 +730,7 @@ const _kFieldBorder = OutlineInputBorder(
 );
 const _kFieldFocusBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(10)),
-  borderSide: BorderSide(color: Color(0xFF2DC5A2), width: 1.5),
+  borderSide: BorderSide(color: Color(0xFF8BC53F), width: 1.5),
 );
 const _kFieldDecoration = InputDecoration(
   filled: true,

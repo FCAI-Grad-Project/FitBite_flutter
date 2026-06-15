@@ -11,7 +11,7 @@ class EditGoalScreen extends StatefulWidget {
 }
 
 class _EditGoalScreenState extends State<EditGoalScreen> {
-  static const _green = Color(0xFF66BB6A);
+  static const _green = Color(0xFF8BC53F);
   static const _lightGreen = Color(0xFFE8F5E9);
 
   final _goalsService = GoalsService();
@@ -153,7 +153,7 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
                         gradient: _saving
                             ? null
                             : const LinearGradient(
-                                colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+                                colors: [Color(0xFF6EAA2E), Color(0xFF8BC53F)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),

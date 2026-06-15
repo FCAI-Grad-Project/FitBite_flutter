@@ -37,8 +37,8 @@ class DatePickerModal extends StatefulWidget {
 }
 
 class _DatePickerModalState extends State<DatePickerModal> {
-  static const _green = Color(0xFF66BB6A);
-  static const _darkGreen = Color(0xFF43A047);
+  static const _green = Color(0xFF8BC53F);
+  static const _darkGreen = Color(0xFF8BC53F);
 
   final _logService = LogService();
 
@@ -175,7 +175,7 @@ class _DatePickerModalState extends State<DatePickerModal> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E9),
+                          color: const Color(0xFFF3FFE4),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: const Text('Go to Today',
@@ -256,7 +256,7 @@ class _DatePickerModalState extends State<DatePickerModal> {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+                        colors: [Color(0xFF6EAA2E), Color(0xFF8BC53F)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),

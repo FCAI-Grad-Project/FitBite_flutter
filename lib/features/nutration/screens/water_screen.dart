@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../services/user_settings_service.dart';
 import 'water_settings_screen.dart';
@@ -24,9 +25,11 @@ class WaterScreen extends StatefulWidget {
   State<WaterScreen> createState() => _WaterScreenState();
 }
 
-class _WaterScreenState extends State<WaterScreen> {
+class _WaterScreenState extends State<WaterScreen>
+    with SingleTickerProviderStateMixin {
   late int _waterMl;
   late UserSettings _settings;
+  late final AnimationController _waveCtrl;
 
   static const _blue = Color(0xFF1A7AC4);
   static const _lightBlue = Color(0xFFE3F2FD);
@@ -36,6 +39,16 @@ class _WaterScreenState extends State<WaterScreen> {
     super.initState();
     _waterMl = widget.initialWaterMl;
     _settings = widget.settings;
+    _waveCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 3),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _waveCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _addCup() async {
@@ -162,14 +175,18 @@ class _WaterScreenState extends State<WaterScreen> {
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: SizedBox(
-              height: 220,
-              width: double.infinity,
-              child: CustomPaint(painter: _WaterWavePainter()),
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _waveCtrl,
+              builder: (_, _) => CustomPaint(
+                painter: _WaveProgressPainter(
+                  progress: (_settings.waterGoalMl > 0
+                          ? _waterMl / _settings.waterGoalMl
+                          : 0.0)
+                      .clamp(0.0, 1.0),
+                  phase: _waveCtrl.value,
+                ),
+              ),
             ),
           ),
           SafeArea(
@@ -313,52 +330,38 @@ class _WaterScreenState extends State<WaterScreen> {
   }
 }
 
-class _WaterWavePainter extends CustomPainter {
+class _WaveProgressPainter extends CustomPainter {
+  final double progress;
+  final double phase;
+
+  const _WaveProgressPainter({required this.progress, required this.phase});
+
   @override
   void paint(Canvas canvas, Size size) {
-    final paint1 = Paint()
-      ..color = const Color(0xFFBBDEFB).withValues(alpha: 0.5)
-      ..style = PaintingStyle.fill;
+    if (progress <= 0) return;
+    final waterTop = size.height * (1.0 - progress);
+    const amp = 8.0;
 
-    final path1 = Path()
-      ..moveTo(0, size.height * 0.35)
-      ..cubicTo(
-        size.width * 0.2, size.height * 0.1,
-        size.width * 0.45, size.height * 0.55,
-        size.width * 0.65, size.height * 0.28,
-      )
-      ..cubicTo(
-        size.width * 0.8, size.height * 0.08,
-        size.width * 0.92, size.height * 0.42,
-        size.width, size.height * 0.22,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(path1, paint1);
+    void drawLayer(Color color, double phaseOffset) {
+      final paint = Paint()..color = color..style = PaintingStyle.fill;
+      final path = Path();
+      path.moveTo(0, waterTop);
+      for (double x = 0; x <= size.width; x += 2) {
+        final y = waterTop +
+            amp * math.sin((x / size.width + phase + phaseOffset) * 2 * math.pi);
+        path.lineTo(x, y);
+      }
+      path.lineTo(size.width, size.height);
+      path.lineTo(0, size.height);
+      path.close();
+      canvas.drawPath(path, paint);
+    }
 
-    final paint2 = Paint()
-      ..color = const Color(0xFF90CAF9).withValues(alpha: 0.38)
-      ..style = PaintingStyle.fill;
-
-    final path2 = Path()
-      ..moveTo(0, size.height * 0.55)
-      ..cubicTo(
-        size.width * 0.25, size.height * 0.32,
-        size.width * 0.5, size.height * 0.72,
-        size.width * 0.68, size.height * 0.48,
-      )
-      ..cubicTo(
-        size.width * 0.82, size.height * 0.3,
-        size.width * 0.92, size.height * 0.65,
-        size.width, size.height * 0.5,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(path2, paint2);
+    drawLayer(const Color(0xFFBBDEFB).withValues(alpha: 0.60), 0.0);
+    drawLayer(const Color(0xFF90CAF9).withValues(alpha: 0.45), 0.5);
   }
 
   @override
-  bool shouldRepaint(CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_WaveProgressPainter old) =>
+      old.progress != progress || old.phase != phase;
 }

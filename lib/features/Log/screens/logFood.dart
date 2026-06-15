@@ -28,7 +28,7 @@ class FoodLogScreen extends StatefulWidget {
     this.tabs = const ['All', 'My Food', 'Meals', 'Favourites'],
     this.onDone,
     this.onScanCamera,
-    this.addButtonColor = const Color(0xFF2DC5A2),
+    this.addButtonColor = const Color(0xFF8BC53F),
   });
 
   @override
@@ -299,7 +299,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
               children: [
                 // 'All' Tab
                 _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)))
+                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF8BC53F)))
                   : _errorMessage != null
                     ? _ErrorState(message: _errorMessage!, onRetry: _loadIngredients)
                     : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onItemTap: _openFoodDetails, onAddPressed: _toggleAddIngredient, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
@@ -554,7 +554,7 @@ class _MealCard extends StatefulWidget {
 class _MealCardState extends State<_MealCard> {
   static const _typeColors = {
     'BREAKFAST': Color(0xFFFF8C42),
-    'LUNCH':     Color(0xFF2DC5A2),
+    'LUNCH':     Color(0xFF8BC53F),
     'DINNER':    Color(0xFF7E57C2),
     'SNACK':     Color(0xFFEC407A),
   };
@@ -743,19 +743,19 @@ class _MealCardState extends State<_MealCard> {
               _isLogging
                   ? const SizedBox(width: 30, height: 30,
                       child: Padding(padding: EdgeInsets.all(6),
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2DC5A2))))
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF8BC53F))))
                   : GestureDetector(
                       onTap: _tapAdd,
                       child: Container(
                         width: 30, height: 30,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF2DC5A2), width: 1.5),
-                          color: _logMealId != null ? const Color(0xFF2DC5A2) : Colors.transparent,
+                          border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
+                          color: _logMealId != null ? const Color(0xFF8BC53F) : Colors.transparent,
                         ),
                         child: Icon(
                           _logMealId != null ? Icons.check : Icons.add,
-                          color: _logMealId != null ? Colors.white : const Color(0xFF2DC5A2),
+                          color: _logMealId != null ? Colors.white : const Color(0xFF8BC53F),
                           size: 17,
                         ),
                       ),
@@ -886,7 +886,7 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)));
+      return const Center(child: CircularProgressIndicator(color: Color(0xFF8BC53F)));
     }
 
     final hasIngredients = _favIngredients.isNotEmpty;
@@ -932,12 +932,12 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
             for (final item in ingGrouped[letter]!)
               _FoodRow(
                 item: item,
-                addButtonColor: const Color(0xFF2DC5A2),
+                addButtonColor: const Color(0xFF8BC53F),
                 onTap: () => detail.FoodDetailSheet.show(
                   context: context,
                   item: item,
                   mealName: widget.mealTitle,
-                  accentColor: const Color(0xFF2DC5A2),
+                  accentColor: const Color(0xFF8BC53F),
                   onSaveToMeal: (_, _) {},
                   onSaveWithMealType: (updatedItem, qty, _) =>
                       _saveIngredientToMeal(updatedItem, qty),
@@ -1078,7 +1078,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
 
   static const _typeColors = {
     'BREAKFAST': Color(0xFFFF8C42),
-    'LUNCH':     Color(0xFF2DC5A2),
+    'LUNCH':     Color(0xFF8BC53F),
     'DINNER':    Color(0xFF7E57C2),
     'SNACK':     Color(0xFFEC407A),
   };
@@ -1207,7 +1207,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Added to log'),
-          backgroundColor: Color(0xFF2DC5A2),
+          backgroundColor: Color(0xFF8BC53F),
           duration: Duration(seconds: 2),
         ));
       }
@@ -1224,7 +1224,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)));
+    if (_loading) return const Center(child: CircularProgressIndicator(color: Color(0xFF8BC53F)));
     if (_error != null) return _ErrorState(message: _error!, onRetry: _load);
     if (_items.isEmpty) {
       return Center(
@@ -1252,7 +1252,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
 
     return RefreshIndicator(
       onRefresh: _load,
-      color: const Color(0xFF2DC5A2),
+      color: const Color(0xFF8BC53F),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
@@ -1273,7 +1273,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
   Widget _buildHistoryCard(_HistoryItem item) {
     final accent = item.isMeal
         ? (_typeColors[item.mealType?.toUpperCase()] ?? const Color(0xFF8E24AA))
-        : const Color(0xFF2DC5A2);
+        : const Color(0xFF8BC53F);
     final icon = item.isMeal
         ? (_typeIcons[item.mealType?.toUpperCase()] ?? Icons.restaurant_menu_rounded)
         : Icons.grain_rounded;
@@ -1350,12 +1350,12 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
               width: 30, height: 30,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF2DC5A2), width: 1.5),
-                color: _reloggedIds.contains(item.originalId) ? const Color(0xFF2DC5A2) : Colors.transparent,
+                border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
+                color: _reloggedIds.contains(item.originalId) ? const Color(0xFF8BC53F) : Colors.transparent,
               ),
               child: Icon(
                 _reloggedIds.contains(item.originalId) ? Icons.check : Icons.add,
-                color: _reloggedIds.contains(item.originalId) ? Colors.white : const Color(0xFF2DC5A2),
+                color: _reloggedIds.contains(item.originalId) ? Colors.white : const Color(0xFF8BC53F),
                 size: 17,
               ),
             ),
@@ -1420,7 +1420,7 @@ class _ErrorState extends StatelessWidget {
               onPressed: onRetry,
               icon: const Icon(Icons.refresh, size: 18),
               label: const Text('Retry'),
-              style: TextButton.styleFrom(foregroundColor: Color(0xFF2DC5A2)),
+              style: TextButton.styleFrom(foregroundColor: Color(0xFF8BC53F)),
             ),
           ],
         ),
@@ -1462,10 +1462,10 @@ class _FoodList extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: isLoadingMore
-                ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2DC5A2))))
+                ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF8BC53F))))
                 : TextButton(
                     onPressed: onLoadMore,
-                    child: const Text('Load more', style: TextStyle(color: Color(0xFF2DC5A2), fontWeight: FontWeight.w600)),
+                    child: const Text('Load more', style: TextStyle(color: Color(0xFF8BC53F), fontWeight: FontWeight.w600)),
                   ),
           );
         }
@@ -1572,7 +1572,7 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kTeal = Color(0xFF2DC5A2);
+    const kTeal = Color(0xFF8BC53F);
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 0,
@@ -1601,7 +1601,7 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
                 decoration: InputDecoration(
                   hintText: 'Search ingredients...',
                   hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF2DC5A2)),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF8BC53F)),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
@@ -1623,7 +1623,7 @@ class _TabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kTeal = Color(0xFF2DC5A2);
+    const kTeal = Color(0xFF8BC53F);
     return Container(
       color: Colors.white,
       child: TabBar(

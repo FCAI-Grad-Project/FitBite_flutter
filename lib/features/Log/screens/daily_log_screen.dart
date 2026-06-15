@@ -4,14 +4,14 @@ import '../services/ingredient_service.dart';
 import 'logFood.dart';
 
 // ─── Colors ──────────────────────────────────────────────────────────────────
-const _kTeal   = Color(0xFF2DC5A2);
+const _kTeal   = Color(0xFF8BC53F);
 const _kPurple = Color(0xFF8E24AA);
 const _kBg     = Color(0xFFF5F7F5);
 const _kBorder = Color(0xFFE8EDE8);
 
 const _typeColors = <String, Color>{
   'BREAKFAST': Color(0xFFFF8C42),
-  'LUNCH':     Color(0xFF2DC5A2),
+  'LUNCH':     Color(0xFF8BC53F),
   'DINNER':    Color(0xFF7E57C2),
   'SNACK':     Color(0xFFEC407A),
 };
@@ -289,7 +289,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+              colors: [Color(0xFF6EAA2E), Color(0xFF8BC53F)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -323,18 +323,18 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: const Icon(Icons.chevron_left_rounded, color: Color(0xFF1565C0)),
+            icon: const Icon(Icons.chevron_left_rounded, color: Color(0xFF8BC53F)),
             onPressed: _prevDay,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
           ),
           const SizedBox(width: 4),
           Text(_dateLabel,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF1565C0))),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF8BC53F))),
           const SizedBox(width: 4),
           IconButton(
             icon: Icon(Icons.chevron_right_rounded,
-                color: _date.day == DateTime.now().day ? Colors.grey[300] : const Color(0xFF1565C0)),
+                color: _date.day == DateTime.now().day ? Colors.grey[300] : const Color(0xFF8BC53F)),
             onPressed: _nextDay,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -451,7 +451,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   };
   static const _mealColors = {
     'BREAKFAST': Color(0xFFFF8C42),
-    'LUNCH':     Color(0xFF2DC5A2),
+    'LUNCH':     Color(0xFF8BC53F),
     'DINNER':    Color(0xFF7E57C2),
     'SNACK':     Color(0xFFEC407A),
   };
@@ -757,7 +757,7 @@ class _LogCard extends StatelessWidget {
                           Text('${calories.toInt()} kcal',
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFFF6B35))),
                           const SizedBox(width: 8),
-                          _MacroChip('P', protein, const Color(0xFF4CAF50)),
+                          _MacroChip('P', protein, const Color(0xFF8BC53F)),
                           const SizedBox(width: 4),
                           _MacroChip('C', carbs, const Color(0xFF2196F3)),
                           const SizedBox(width: 4),

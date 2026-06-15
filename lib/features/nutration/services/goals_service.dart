@@ -6,39 +6,54 @@ import '../../../core/services/api_client.dart';
 class UserGoals {
   final String goalType;
   final double? targetWeight;
+  final double? startWeight;
   final String? dietaryType;
+  final int? calorieGoal;
+  final double? proteinGoal;
+  final double? fatGoal;
+  final double? carbGoal;
+  final double? tdeeEstimate;
 
   const UserGoals({
     required this.goalType,
     this.targetWeight,
+    this.startWeight,
     this.dietaryType,
+    this.calorieGoal,
+    this.proteinGoal,
+    this.fatGoal,
+    this.carbGoal,
+    this.tdeeEstimate,
   });
 
   static const UserGoals defaults = UserGoals(goalType: 'MAINTAIN');
 
-  factory UserGoals.fromJson(Map<String, dynamic> j) => UserGoals(
-        goalType:     j['goal_type']?.toString() ?? 'MAINTAIN',
-        targetWeight: (j['target_weight'] as num?)?.toDouble(),
-        dietaryType:  j['dietary_type']?.toString(),
-      );
+  factory UserGoals.fromJson(Map<String, dynamic> j) {
+    num? firstNum(List<String> keys) {
+      for (final k in keys) {
+        final v = j[k];
+        if (v is num) return v;
+      }
+      return null;
+    }
+
+    return UserGoals(
+      goalType:     j['goal_type']?.toString() ?? 'MAINTAIN',
+      targetWeight: (j['target_weight'] as num?)?.toDouble(),
+      startWeight:  (j['start_weight']  as num?)?.toDouble(),
+      dietaryType:  j['dietary_type']?.toString(),
+      calorieGoal:  firstNum(['daily_calorie_target', 'calorie_goal', 'daily_calories'])?.toInt(),
+      proteinGoal:  firstNum(['daily_protein_target', 'protein_goal', 'daily_protein'])?.toDouble(),
+      fatGoal:      firstNum(['daily_fat_target',     'fat_goal',     'daily_fat'])?.toDouble(),
+      carbGoal:     firstNum(['daily_carb_target',    'carb_goal',    'daily_carbs'])?.toDouble(),
+      tdeeEstimate: firstNum(['tdee_estimate',         'tdee'])?.toDouble(),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'goal_type': goalType,
         if (targetWeight != null) 'target_weight': targetWeight,
       };
-
-  // Maps goal_type to a calorie offset from TDEE
-  double get calorieOffset {
-    switch (goalType.toUpperCase()) {
-      case 'LOSE_WEIGHT':
-        return -400;
-      case 'GAIN_MUSCLE':
-      case 'GAIN_WEIGHT':
-        return 400;
-      default:
-        return 0;
-    }
-  }
 }
 
 class GoalsService {

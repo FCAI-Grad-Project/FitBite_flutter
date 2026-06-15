@@ -49,11 +49,11 @@ class ProfileColors {
     textHint: Color(0xFFB2B0A8),
     border: Color(0x17000000),
     border2: Color(0x29000000),
-    borderFocus: Color(0xFF1D9E75),
+    borderFocus: Color(0xFF8BC53F),
     inputBg: Color(0xFFF8F7F3),
-    greenBg: Color(0xFFE1F5EE),
-    greenText: Color(0xFF0A5C45),
-    greenBorder: Color(0xFF3DB88A),
+    greenBg: Color(0xFFF3FFE4),
+    greenText: Color(0xFF5A8A1A),
+    greenBorder: Color(0xFF8BC53F),
     redBg: Color(0xFFFDECEA),
     redText: Color(0xFF8F2020),
     redBorder: Color(0xFFE57373),
@@ -63,7 +63,7 @@ class ProfileColors {
     blueText: Color(0xFF14508A),
     purpleBg: Color(0xFFF0EEFE),
     purpleText: Color(0xFF42389E),
-    accent: Color(0xFF1D9E75),
+    accent: Color(0xFF8BC53F),
   );
 
   static const dark = ProfileColors(
@@ -76,7 +76,7 @@ class ProfileColors {
     textHint: Color(0xFF4A4945),
     border: Color(0x12FFFFFF),
     border2: Color(0x21FFFFFF),
-    borderFocus: Color(0xFF1D9E75),
+    borderFocus: Color(0xFF8BC53F),
     inputBg: Color(0xFF1A1A17),
     greenBg: Color(0xFF0D2B1F),
     greenText: Color(0xFF5ECFA0),
@@ -90,6 +90,6 @@ class ProfileColors {
     blueText: Color(0xFF7AB8F0),
     purpleBg: Color(0xFF18143A),
     purpleText: Color(0xFF9A90E0),
-    accent: Color(0xFF1D9E75),
+    accent: Color(0xFF8BC53F),
   );
 }

@@ -16,7 +16,7 @@ class FoodDetailSheet extends StatefulWidget {
     super.key, required this.item,
     required this.mealName,
     required this.onSaveToMeal,
-    this.accentColor = const Color(0xFF2DC5A2),
+    this.accentColor = const Color(0xFF8BC53F),
     this.onStarToggled,
     this.onRemoveFromLog,
     this.showMealPicker = false,
@@ -28,7 +28,7 @@ class FoodDetailSheet extends StatefulWidget {
     required FoodItem item,
     required String mealName,
     required void Function(FoodItem item, double quantity) onSaveToMeal,
-    Color accentColor = const Color(0xFF2DC5A2),
+    Color accentColor = const Color(0xFF8BC53F),
     VoidCallback? onStarToggled,
     VoidCallback? onRemoveFromLog,
     bool showMealPicker = false,
@@ -275,7 +275,7 @@ class _MacroRow extends StatelessWidget {
   const _MacroRow({required this.kcal, required this.carbs, required this.protein, required this.fat});
   @override
   Widget build(BuildContext context) {
-    const kGreen = Color(0xFF66BB6A);
+    const kGreen = Color(0xFF8BC53F);
     const kPurple = Color(0xFF7E57C2);
     const kOrange = Color(0xFFFF8C42);
     const kYellow = Color(0xFFFFB300);

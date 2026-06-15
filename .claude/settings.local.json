@@ -1,6 +1,6 @@
 {
   "env": {
-    "FIGMA_API_KEY": "figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe"
+    "FIGMA_API_TOKEN": "figd_HNBDOH6e3wPZBO2Gtnyz-h-SzRq1js4trbepAdDn"
   },
   "permissions": {
     "allow": [
@@ -25,7 +25,16 @@
       "Skill(run)",
       "Skill(run:*)",
       "PowerShell(flutter run -d chrome 2>&1)",
-      "PowerShell(git pull)"
+      "PowerShell(git pull)",
+      "Skill(update-config)",
+      "Skill(update-config:*)",
+      "PowerShell(Get-ChildItem \"$env:USERPROFILE\\\\.claude\\\\\" -ErrorAction SilentlyContinue | Select-Object Name)",
+      "PowerShell(npx -y figma-developer-mcp --version 2>&1)",
+      "PowerShell(Get-ChildItem \"C:\\\\Program Files\\\\nodejs\\\\\" -ErrorAction SilentlyContinue | Select-Object Name; Get-ChildItem \"$env:APPDATA\\\\npm\\\\\" -ErrorAction SilentlyContinue | Select-Object -First 5 Name)",
+      "Bash(grep -v \"//\\\\|0xFF1A\\\\|0xFFFF\\\\|0xFFF\\\\|0xFFE\\\\|0xFFD\\\\|0xFFC\\\\|0xFFB\\\\|0xFFA\\\\|0xFF9\\\\|0xFF8\\\\|0xFF7\\\\|0xFF6\\\\|0xFF5\\\\|0xFF4\\\\|0xFF3\\\\|0xFF2\\\\|0xFF1\")",
+      "Bash(ls \"d:/FCAI/Fourth Year/Graduation Project/\")",
+      "Read(//d/FCAI/Fourth Year/Graduation Project/**)",
+      "Bash(npx prisma *)"
     ]
   }
 }

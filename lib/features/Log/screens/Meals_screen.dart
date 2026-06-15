@@ -10,7 +10,7 @@ const _kPurple = Color(0xFF8E24AA);
 const _kBg     = Color(0xFFF5F7F5);
 const _kText   = Color(0xFF1A1A1A);
 const _kBorder = Color(0xFFE8EDE8);
-const _kTeal   = Color(0xFF2DC5A2);
+const _kTeal   = Color(0xFF8BC53F);
 
 class CustomMealsScreen extends StatefulWidget {
   final String mealTitle;
@@ -98,7 +98,7 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF1565C0),
+            color: Color(0xFF8BC53F),
           ),
         ),
       ),
@@ -155,7 +155,7 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFF1565C0)),
+        border: Border.all(color: const Color(0xFF8BC53F)),
       ),
       child: TextField(
         controller: _searchController,
