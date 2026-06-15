@@ -167,15 +167,13 @@ class LogService {
     final uri = Uri.parse("$baseUrl/api/logs/${_fmt(date)}/meals");
     try {
       final response = await ApiClient.get(uri);
+      if (!_isSuccess(response.statusCode)) return [];
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      if (_isSuccess(response.statusCode)) {
-        final data = res['data'];
-        if (data is List) return data.cast<Map<String, dynamic>>();
-        if (data is Map) {
-          final list = data['meals'] ?? data['meal_logs'] ?? data['mealLogs'] ?? data['data'];
-          if (list is List) return list.cast<Map<String, dynamic>>();
-        }
-        return [];
+      final data = res['data'];
+      if (data is List) return data.cast<Map<String, dynamic>>();
+      if (data is Map) {
+        final list = data['meals'] ?? data['meal_logs'] ?? data['mealLogs'] ?? data['data'];
+        if (list is List) return list.cast<Map<String, dynamic>>();
       }
       return [];
     } catch (e) {
@@ -188,12 +186,13 @@ class LogService {
     final uri = Uri.parse("$baseUrl/api/logs/${_fmt(date)}");
     try {
       final response = await ApiClient.get(uri);
+      debugPrint('getLogByDate ${_fmt(date)} → ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 400))}');
+      if (!_isSuccess(response.statusCode)) return {};
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
-      throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
+      return res['data'] as Map<String, dynamic>? ?? {};
     } catch (e) {
       debugPrint("Error fetching log for ${_fmt(date)}: $e");
-      throw Exception(e.toString());
+      return {};
     }
   }
 
@@ -211,19 +210,21 @@ class LogService {
     });
     try {
       final response = await ApiClient.get(uri);
+      debugPrint('getLogs ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 300))}');
+      if (!_isSuccess(response.statusCode)) return [];
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      if (_isSuccess(response.statusCode)) {
-        final data = res['data'];
-        if (data is List) return data.cast<Map<String, dynamic>>();
-        if (data is Map && data['logs'] != null) {
-          return (data['logs'] as List).cast<Map<String, dynamic>>();
+      final data = res['data'];
+      if (data is List) return data.cast<Map<String, dynamic>>();
+      if (data is Map) {
+        for (final key in ['logs', 'history', 'data', 'items']) {
+          final v = data[key];
+          if (v is List) return v.cast<Map<String, dynamic>>();
         }
-        return [];
       }
-      throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
+      return [];
     } catch (e) {
       debugPrint("Error fetching logs: $e");
-      throw Exception(e.toString());
+      return [];
     }
   }
 

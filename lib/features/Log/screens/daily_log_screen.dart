@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/log_service.dart';
+import '../services/ingredient_service.dart';
 import 'logFood.dart';
 
 // ─── Colors ──────────────────────────────────────────────────────────────────
@@ -68,13 +69,14 @@ class _LoggedMeal {
 class _LoggedIngredient {
   final String id;
   final String ingredientId;
-  final String name;
+  String name;
   double quantity;
   final String unit;
-  final double calPer100;
-  final double protPer100;
-  final double carbPer100;
-  final double fatPer100;
+  double calPer100;
+  double protPer100;
+  double carbPer100;
+  double fatPer100;
+  final String mealType;
 
   _LoggedIngredient({
     required this.id,
@@ -86,6 +88,7 @@ class _LoggedIngredient {
     required this.protPer100,
     required this.carbPer100,
     required this.fatPer100,
+    this.mealType = 'BREAKFAST',
   });
 
   double get calories => calPer100  * quantity / 100;
@@ -94,17 +97,19 @@ class _LoggedIngredient {
   double get fat      => fatPer100  * quantity / 100;
 
   factory _LoggedIngredient.fromJson(Map<String, dynamic> j) {
-    final i = j['ingredient'] as Map<String, dynamic>? ?? {};
+    final raw = j['ingredient'];
+    final i = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
     return _LoggedIngredient(
       id:           j['id']?.toString() ?? '',
-      ingredientId: i['id']?.toString() ?? '',
-      name:         i['name']?.toString() ?? '',
+      ingredientId: i['id']?.toString() ?? j['ingredient_id']?.toString() ?? j['ingredientId']?.toString() ?? '',
+      name:         (i['name'] ?? j['name'] ?? '') as String,
       quantity:     (j['quantity'] ?? 100).toDouble(),
       unit:         j['unit']?.toString() ?? 'g',
-      calPer100:    (i['calories_per_100g'] ?? 0).toDouble(),
-      protPer100:   (i['protein_per_100g']  ?? 0).toDouble(),
-      carbPer100:   (i['carbs_per_100g']    ?? 0).toDouble(),
-      fatPer100:    (i['fat_per_100g']      ?? 0).toDouble(),
+      mealType:     (j['type'] ?? j['meal_type'] ?? j['mealType'] ?? 'BREAKFAST').toString().toUpperCase(),
+      calPer100:    (i['calories_per_100g'] ?? i['caloriesPer100g'] ?? j['calories_per_100g'] ?? 0).toDouble(),
+      protPer100:   (i['protein_per_100g']  ?? i['proteinPer100g']  ?? j['protein_per_100g']  ?? 0).toDouble(),
+      carbPer100:   (i['carbs_per_100g']    ?? i['carbsPer100g']    ?? j['carbs_per_100g']    ?? 0).toDouble(),
+      fatPer100:    (i['fat_per_100g']      ?? i['fatPer100g']      ?? j['fat_per_100g']      ?? 0).toDouble(),
     );
   }
 }
@@ -142,12 +147,34 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final data = await _logService.getLogByDate(_date);
-      final rawMeals = _extractList(data, ['meal_logs', 'meals']);
-      final rawIngs  = _extractList(data, ['ingredient_logs', 'ingredients']);
+      debugPrint('DailyLog raw keys: ${data.keys.toList()}');
+      debugPrint('DailyLog sample: ${data.toString().substring(0, data.toString().length.clamp(0, 300))}');
+      final rawMeals = _extractList(data, ['meal_logs', 'mealLogs', 'meals']);
+      final rawIngs  = _extractList(data, ['ingredient_logs', 'ingredientLogs', 'ingredients', 'history']);
+
+      final meals = rawMeals.map(_LoggedMeal.fromJson).toList();
+
+      final ingredients = rawIngs.map(_LoggedIngredient.fromJson).toList();
+
+      // Fetch missing ingredient details (name/macros not returned inline by the API)
+      final ingredientService = IngredientService();
+      for (final ing in ingredients) {
+        if ((ing.name.isEmpty || ing.calPer100 == 0) && ing.ingredientId.isNotEmpty) {
+          try {
+            final fetched = await ingredientService.getIngredientById(ing.ingredientId);
+            ing.name       = fetched.name;
+            ing.calPer100  = fetched.kcalPer100;
+            ing.protPer100 = fetched.proteinPer100;
+            ing.carbPer100 = fetched.carbsPer100;
+            ing.fatPer100  = fetched.fatPer100;
+          } catch (_) {}
+        }
+      }
+
       if (mounted) {
         setState(() {
-          _meals       = rawMeals.map(_LoggedMeal.fromJson).toList();
-          _ingredients = rawIngs.map(_LoggedIngredient.fromJson).toList();
+          _meals       = meals;
+          _ingredients = ingredients;
         });
       }
     } catch (e) {
@@ -364,32 +391,8 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
             ),
           ],
 
-          // ── Ingredients section ────────────────────────────────────
-          if (_ingredients.isNotEmpty) ...[
-            _SectionHeader(
-              icon: Icons.grain_rounded,
-              title: 'Ingredients',
-              count: _ingredients.length,
-              color: _kTeal,
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (ctx, i) => _IngredientLogCard(
-                    ingredient: _ingredients[i],
-                    onEdit: () => _showEditIngredientSheet(_ingredients[i]),
-                    onDelete: () => _confirmDelete(
-                      context: ctx,
-                      name: _ingredients[i].name,
-                      onConfirm: () => _deleteIngredient(_ingredients[i]),
-                    ),
-                  ),
-                  childCount: _ingredients.length,
-                ),
-              ),
-            ),
-          ],
+          // ── Ingredients grouped by meal type ──────────────────────
+          ..._buildMealSections(),
 
           // Empty state
           if (_meals.isEmpty && _ingredients.isEmpty)
@@ -431,6 +434,59 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         ),
       ),
     );
+  }
+
+  static const _mealOrder = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'];
+  static const _mealLabels = {
+    'BREAKFAST': 'Breakfast',
+    'LUNCH':     'Lunch',
+    'DINNER':    'Dinner',
+    'SNACK':     'Snacks',
+  };
+  static const _mealIcons = {
+    'BREAKFAST': Icons.wb_sunny_rounded,
+    'LUNCH':     Icons.restaurant_rounded,
+    'DINNER':    Icons.nights_stay_rounded,
+    'SNACK':     Icons.cookie_outlined,
+  };
+  static const _mealColors = {
+    'BREAKFAST': Color(0xFFFF8C42),
+    'LUNCH':     Color(0xFF2DC5A2),
+    'DINNER':    Color(0xFF7E57C2),
+    'SNACK':     Color(0xFFEC407A),
+  };
+
+  List<Widget> _buildMealSections() {
+    final sections = <Widget>[];
+    for (final type in _mealOrder) {
+      final items = _ingredients.where((i) => i.mealType == type).toList();
+      if (items.isEmpty) continue;
+      final color = _mealColors[type]!;
+      sections.add(_SectionHeader(
+        icon: _mealIcons[type]!,
+        title: _mealLabels[type]!,
+        count: items.length,
+        color: color,
+      ));
+      sections.add(SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (ctx, i) => _IngredientLogCard(
+              ingredient: items[i],
+              onEdit: () => _showEditIngredientSheet(items[i]),
+              onDelete: () => _confirmDelete(
+                context: ctx,
+                name: items[i].name,
+                onConfirm: () => _deleteIngredient(items[i]),
+              ),
+            ),
+            childCount: items.length,
+          ),
+        ),
+      ));
+    }
+    return sections;
   }
 
   void _showEditMealSheet(_LoggedMeal meal) {

@@ -66,13 +66,29 @@ class _DatePickerModalState extends State<DatePickerModal> {
       final logs  = await _logService.getLogs(startDate: first, endDate: last, limit: 31);
       final dates = <String>{};
       for (final log in logs) {
-        for (final key in ['date', 'log_date', 'recorded_at', 'created_at', 'day']) {
+        // Only mark days with actual food content
+        final mealLogs = log['meal_logs'] ?? log['meals'];
+        final ingLogs  = log['ingredient_logs'] ?? log['ingredients'];
+        final hasMeals       = mealLogs is List && mealLogs.isNotEmpty;
+        final hasIngredients = ingLogs  is List && ingLogs.isNotEmpty;
+        final totalCal  = log['total_calories'] ?? log['calories'] ?? log['totalCalories'];
+        final hasCalories = totalCal is num && totalCal > 0;
+        final mealCount = log['meal_count'] ?? log['mealCount'];
+        final ingCount  = log['ingredient_count'] ?? log['ingredientCount'];
+        final hasCounts = (mealCount is num && mealCount > 0) || (ingCount is num && ingCount > 0);
+        final canVerify = mealLogs is List || ingLogs is List || totalCal != null || mealCount != null;
+        if (canVerify && !hasMeals && !hasIngredients && !hasCalories && !hasCounts) continue;
+
+        String? dateStr;
+        for (final key in ['date', 'log_date', 'recorded_at', 'day']) {
           final v = log[key]?.toString();
-          if (v != null && v.length >= 10) {
-            dates.add(v.substring(0, 10));
-            break;
-          }
+          if (v != null && v.length >= 10) { dateStr = v.substring(0, 10); break; }
         }
+        if (dateStr == null) {
+          final raw = log['created_at']?.toString();
+          if (raw != null && raw.length >= 10) dateStr = raw.substring(0, 10);
+        }
+        if (dateStr != null) dates.add(dateStr);
       }
       if (mounted) setState(() => _loggedDates = dates);
     } catch (_) {}

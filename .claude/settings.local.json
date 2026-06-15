@@ -14,7 +14,18 @@
       "Bash(FIGMA_API_KEY=\"figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe\" npx -y figma-developer-mcp --stdio)",
       "mcp__figma__get_figma_data",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"https://api.figma.com/v1/files/EyPrCpxSTFIVMC2AVHVlW6\" -H \"X-Figma-Token: figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe\" --max-time 10)",
-      "Bash(flutter pub *)"
+      "Bash(flutter pub *)",
+      "Bash(git checkout *)",
+      "Bash(flutter analyze *)",
+      "Bash(curl -s https://api.figma.com/v1/files/EyPrCpxSTFIVMC2AVHVlW6/nodes?ids=526%3A620 -H 'X-Figma-Token: figd_utIupZx5kH_7_cNdDkg3YIDNCefpW64Fl5zsdv-o')",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(d\\)\")",
+      "Bash(flutter devices *)",
+      "Bash(flutter emulators *)",
+      "Bash(adb devices *)",
+      "Skill(run)",
+      "Skill(run:*)",
+      "PowerShell(flutter run -d chrome 2>&1)",
+      "PowerShell(git pull)"
     ]
   }
 }

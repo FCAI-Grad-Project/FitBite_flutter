@@ -1,4 +1,5 @@
-﻿import 'dart:io';
+﻿import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -85,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String? _profileImageUrl;
   String _userName = '';
+  Timer? _weightDebounce;
 
   final _goalsService  = GoalsService();
   final _photoService  = PhotoLogService();
@@ -131,8 +133,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showStreakOverlay() {
-    const green = Color(0xFF66BB6A);
-    const darkGreen = Color(0xFF2E7D32);
+    const green = Color(0xFF78B13F);
+    const darkGreen = Color(0xFF3E6B1F);
     const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final today = DateTime.now();
 
@@ -170,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 // Streak banner
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: const Color(0xFFF3FFE4), borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     children: [
                       // Row 1: icon + text
@@ -363,13 +365,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _computeStreak();
   }
 
-  void _changeDate(int d) {
-    setState(() => _date = _date.add(Duration(days: d)));
-    _loadLog();
-    _loadWaterData();
-    _loadBodyData();
-  }
-
   Future<void> _loadSettings() async {
     final settings = await _settingsService.getSettings();
     if (mounted) setState(() => _userSettings = settings);
@@ -433,15 +428,38 @@ class _HomeScreenState extends State<HomeScreen> {
         endDate: today,
         limit: 60,
       );
+      String fmtDate(DateTime d) =>
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
       final loggedDates = <String>{};
       for (final log in logs) {
-        for (final key in ['date', 'log_date', 'recorded_at', 'created_at', 'day']) {
+        // Only count days with actual food logged
+        final mealLogs = log['meal_logs'] ?? log['meals'];
+        final ingLogs  = log['ingredient_logs'] ?? log['ingredients'];
+        final hasMeals       = mealLogs is List && mealLogs.isNotEmpty;
+        final hasIngredients = ingLogs  is List && ingLogs.isNotEmpty;
+        final totalCal  = log['total_calories'] ?? log['calories'] ?? log['totalCalories'];
+        final hasCalories = totalCal is num && totalCal > 0;
+        final mealCount = log['meal_count'] ?? log['mealCount'];
+        final ingCount  = log['ingredient_count'] ?? log['ingredientCount'];
+        final hasCounts = (mealCount is num && mealCount > 0) || (ingCount is num && ingCount > 0);
+        // If the API included food-related fields we can verify emptiness; skip empty logs
+        final canVerify = mealLogs is List || ingLogs is List || totalCal != null || mealCount != null;
+        if (canVerify && !hasMeals && !hasIngredients && !hasCalories && !hasCounts) continue;
+
+        // Prefer explicit date fields; fall back to created_at only as last resort
+        String? dateStr;
+        for (final key in ['date', 'log_date', 'recorded_at', 'day']) {
           final v = log[key]?.toString();
-          if (v != null && v.length >= 10) {
-            loggedDates.add(v.substring(0, 10));
-            break;
+          if (v != null && v.length >= 10) { dateStr = v.substring(0, 10); break; }
+        }
+        if (dateStr == null) {
+          final raw = log['created_at']?.toString() ?? log['updatedAt']?.toString();
+          if (raw != null) {
+            try { dateStr = fmtDate(DateTime.parse(raw).toLocal()); } catch (_) {}
           }
         }
+        if (dateStr != null) loggedDates.add(dateStr);
       }
       // Consecutive streak
       int streak = 0;
@@ -501,12 +519,12 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF66BB6A)),
+              leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF78B13F)),
               title: const Text('Take Photo', style: TextStyle(fontWeight: FontWeight.w600)),
               onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF66BB6A)),
+              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF78B13F)),
               title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
               onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
@@ -522,10 +540,64 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(ok ? 'Photo logged!' : 'Failed to upload photo.'),
-        backgroundColor: ok ? const Color(0xFF66BB6A) : Colors.red,
+        backgroundColor: ok ? const Color(0xFF78B13F) : Colors.red,
         duration: const Duration(seconds: 2),
       ));
     }
+  }
+
+  void _showAddActionSheet() {
+    const mealDefs = [
+      (MealType.breakfast, 'Breakfast', '🌅'),
+      (MealType.lunch,     'Lunch',     '☀️'),
+      (MealType.dinner,    'Dinner',    '🌙'),
+      (MealType.snacks,    'Snacks',    '🍎'),
+    ];
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 40, height: 4,
+                  decoration: BoxDecoration(color: const Color(0xFFE0E0E0), borderRadius: BorderRadius.circular(2))),
+              const SizedBox(height: 16),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Log Food', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...mealDefs.map((def) {
+                final (type, label, emoji) = def;
+                return ListTile(
+                  leading: Text(emoji, style: const TextStyle(fontSize: 22)),
+                  title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _navigateToAddFood(type, label, emoji);
+                  },
+                );
+              }),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF78B13F), size: 26),
+                title: const Text('Log with Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openPhotoLog();
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   double _activityFactor(String level) {
@@ -553,15 +625,19 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
-  Future<void> _adjustWeight(double delta) async {
+  void _adjustWeight(double delta) {
     final newWeight = double.parse((_weightKg + delta).toStringAsFixed(1));
     if (newWeight <= 0) return;
     setState(() => _weightKg = newWeight);
-    await BodyService().saveBodyLog(
-      _date, newWeight, _heightCm, _waistCm,
-      existingId: _bodyLogId,
-    );
-    _loadBodyData();
+    // Debounce: only save after 600ms of no further taps
+    _weightDebounce?.cancel();
+    _weightDebounce = Timer(const Duration(milliseconds: 600), () async {
+      await BodyService().saveBodyLog(
+        _date, _weightKg, _heightCm, _waistCm,
+        existingId: _bodyLogId,
+      );
+      _loadBodyData();
+    });
   }
 
   void _openBodyScreen() {
@@ -638,12 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadLog() async {
     setState(() => _logLoading = true);
     try {
-      final results = await Future.wait([
-        _logService.getLogByDate(_date),
-        _logService.getMealLogs(_date),
-      ]);
-      final log          = results[0] as Map<String, dynamic>;
-      final mealLogsData = results[1] as List<Map<String, dynamic>>;
+      final log = await _logService.getLogByDate(_date);
 
       final newMealItems = {
         MealType.breakfast: <FoodItem>[],
@@ -653,15 +724,16 @@ class _HomeScreenState extends State<HomeScreen> {
       };
 
       // Parse ingredient logs
-      final rawIng = log['ingredient_logs'] ?? log['ingredientLogs'] ?? log['ingredients'];
+      final rawIng = log['ingredient_logs'] ?? log['ingredientLogs'] ?? log['log_ingredients'] ?? log['ingredients'] ?? log['history'];
       final rawIngredients = rawIng is List ? rawIng : <dynamic>[];
 
       for (final entry in rawIngredients) {
         final e = entry as Map<String, dynamic>;
 
-        final ing          = e['ingredient'] as Map<String, dynamic>? ?? {};
+        final rawIng       = e['ingredient'];
+        final ing          = rawIng is Map ? Map<String, dynamic>.from(rawIng) : <String, dynamic>{};
         final logId        = e['id']?.toString();
-        final ingredientId = ing['id']?.toString() ?? e['ingredient_id']?.toString() ?? '';
+        final ingredientId = ing['id']?.toString() ?? e['ingredient_id']?.toString() ?? e['ingredientId']?.toString() ?? '';
         var   name         = (ing['name'] ?? e['name'] ?? '') as String;
         var   kcal100      = (ing['calories_per_100g'] ?? ing['caloriesPer100g'] ?? e['calories_per_100g'] ?? 0).toDouble();
         var   carb100      = (ing['carbs_per_100g']    ?? ing['carbsPer100g']    ?? e['carbs_per_100g']    ?? 0).toDouble();
@@ -703,8 +775,7 @@ class _HomeScreenState extends State<HomeScreen> {
         MealType.dinner:    <_LoggedMeal>[],
         MealType.snacks:    <_LoggedMeal>[],
       };
-      final rawMealLogs = _extractList(log, ['meal_logs', 'meals']);
-      final allMealLogs = [...rawMealLogs, ...mealLogsData];
+      final allMealLogs = _extractList(log, ['meal_logs', 'meals']);
       final seenMealLogIds = <String>{};
       for (final e in allMealLogs) {
         final id = e['id']?.toString() ?? '';
@@ -821,7 +892,7 @@ class _HomeScreenState extends State<HomeScreen> {
               GestureDetector(onTap: _showStreakOverlay, child: _streakCard()),
               const SizedBox(height: 16),
               if (_logLoading)
-                const LinearProgressIndicator(color: Color(0xFF66BB6A), backgroundColor: Color(0xFFE0F7F3)),
+                const LinearProgressIndicator(color: Color(0xFF78B13F), backgroundColor: Color(0xFFE0F7F3)),
               _calorieCard(),
               const SizedBox(height: 16),
               _mealsSection(),
@@ -844,6 +915,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: _handleNavTap,
         onAddTap: _openPhotoLog,
       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showAddActionSheet,
+        backgroundColor: const Color(0xFF78B13F),
+        elevation: 4,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add, color: Colors.white, size: 30),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     );
   }
 
@@ -876,6 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     final dayName = dayNames[_date.weekday - 1];
     final dateStr = '${_date.day}/${_date.month}/${_date.year}';
+    final weekNum = (_date.difference(DateTime(_date.year, 1, 1)).inDays ~/ 7) + 1;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -892,39 +972,39 @@ class _HomeScreenState extends State<HomeScreen> {
               _loadBodyData();
             },
           ),
-          child: Container(
-            width: 42, height: 42,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8F5E9),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF66BB6A)),
-            ),
-            child: const Icon(Icons.calendar_month_outlined, size: 22, color: Color(0xFF43A047)),
-          ),
+          child: const Icon(Icons.calendar_month, size: 32, color: Color(0xFF78B13F)),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              GestureDetector(
-                onTap: () => _changeDate(-1),
-                child: const Icon(Icons.chevron_left, size: 22, color: Color(0xFF888888)),
+              Text(
+                '$dayName, $dateStr',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+                overflow: TextOverflow.ellipsis,
               ),
-              Flexible(
-                child: Text(
-                  '$dayName, $dateStr',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              GestureDetector(
-                onTap: () => _changeDate(1),
-                child: const Icon(Icons.chevron_right, size: 22, color: Color(0xFF888888)),
+              Text(
+                'Week $weekNum',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF888888), fontWeight: FontWeight.w500),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
+        // Notification bell
+        GestureDetector(
+          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Notifications coming soon!'), duration: Duration(seconds: 1)),
+          ),
+          child: Container(
+            width: 38, height: 38,
+            decoration: const BoxDecoration(color: Color(0xFFF3FFE4), shape: BoxShape.circle),
+            child: const Icon(Icons.notifications_none_rounded, size: 20, color: Color(0xFF78B13F)),
+          ),
+        ),
+        const SizedBox(width: 8),
         // Profile avatar with green border
         PopupMenuButton<String>(
           onSelected: (value) {
@@ -937,7 +1017,7 @@ class _HomeScreenState extends State<HomeScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'profile', child: Row(children: [
-              Icon(Icons.person_outline, size: 18, color: Color(0xFF2E7D32)),
+              Icon(Icons.person_outline, size: 18, color: Color(0xFF3E6B1F)),
               SizedBox(width: 10), Text('Profile'),
             ])),
             const PopupMenuItem(value: 'logout', child: Row(children: [
@@ -949,7 +1029,7 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 40, height: 40,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF66BB6A), width: 2),
+              border: Border.all(color: const Color(0xFF78B13F), width: 2),
             ),
             child: ClipOval(
               child: _profileImageUrl != null
@@ -964,11 +1044,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _avatarFallback() => Container(
-        color: const Color(0xFFE8F5E9),
+        color: const Color(0xFFF3FFE4),
         child: Center(
           child: Text(
             _userName.isNotEmpty ? _userName[0].toUpperCase() : '?',
-            style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF2E7D32), fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF3E6B1F), fontSize: 16),
           ),
         ),
       );
@@ -999,9 +1079,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 child: const Row(children: [
-                  Text('Edit Goal', style: TextStyle(fontSize: 12, color: Color(0xFF66BB6A), fontWeight: FontWeight.w600)),
+                  Text('Edit Goal', style: TextStyle(fontSize: 12, color: Color(0xFF78B13F), fontWeight: FontWeight.w600)),
                   SizedBox(width: 3),
-                  Icon(Icons.edit_outlined, size: 13, color: Color(0xFF66BB6A)),
+                  Icon(Icons.edit_outlined, size: 13, color: Color(0xFF78B13F)),
                 ]),
               ),
             ],
@@ -1019,10 +1099,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        const Icon(Icons.local_fire_department, size: 16, color: Color(0xFF78B13F)),
                         Text('$_totalCal',
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A))),
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A))),
                         Text('/ $_calGoal kcal',
-                            style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w500)),
+                            style: const TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ],
@@ -1032,11 +1113,11 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Column(
                   children: [
-                    _macroRow('Protein', _totalProtein, _proteinGoal, const Color(0xFF7E57C2)),
+                    _macroRow('Protein', _totalProtein, _proteinGoal, const Color(0xFF78B13F), Icons.egg_alt),
                     const SizedBox(height: 10),
-                    _macroRow('Carbs', _totalCarb, _carbGoal, const Color(0xFFFFB300)),
+                    _macroRow('Carbs', _totalCarb, _carbGoal, const Color(0xFFFF8F00), Icons.grain),
                     const SizedBox(height: 10),
-                    _macroRow('Fats', _totalFat, _fatGoal, const Color(0xFFFF8C42)),
+                    _macroRow('Fats', _totalFat, _fatGoal, const Color(0xFF9C27B0), Icons.water_drop),
                   ],
                 ),
               ),
@@ -1051,16 +1132,26 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
+                  color: _totalCal > _calGoal ? const Color(0xFFFFEBEE) : const Color(0xFFF3FFE4),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.bar_chart_rounded, size: 14, color: Color(0xFF43A047)),
+                    Icon(
+                      _totalCal > _calGoal ? Icons.warning_amber_rounded : Icons.bar_chart_rounded,
+                      size: 14,
+                      color: _totalCal > _calGoal ? Colors.red : const Color(0xFF78B13F),
+                    ),
                     const SizedBox(width: 4),
                     Text(
-                      '${(_calGoal - _totalCal).clamp(0, _calGoal)} kcal left',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF43A047)),
+                      _totalCal > _calGoal
+                          ? '${(_totalCal - _calGoal).toInt()} kcal over!'
+                          : '${(_calGoal - _totalCal).clamp(0, _calGoal)} kcal left',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: _totalCal > _calGoal ? Colors.red : const Color(0xFF78B13F),
+                      ),
                     ),
                   ],
                 ),
@@ -1073,9 +1164,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: const Row(
                   children: [
                     Text('See Nutrition',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF78B13F))),
                     SizedBox(width: 2),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF66BB6A)),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF78B13F)),
                   ],
                 ),
               ),
@@ -1086,11 +1177,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _macroRow(String label, double value, double goal, Color color) {
+  Widget _macroRow(String label, double value, double goal, Color color, IconData icon) {
     final pct = goal > 0 ? (value / goal).clamp(0.0, 1.0) : 0.0;
     return Row(
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Icon(icon, color: color, size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
@@ -1127,7 +1218,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F5E9),
+        color: const Color(0xFFF3FFE4),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -1138,7 +1229,7 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 44, height: 44,
             decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
             child: const Center(
-              child: Icon(Icons.local_fire_department, size: 24, color: Color(0xFF66BB6A)),
+              child: Icon(Icons.local_fire_department, size: 24, color: Color(0xFF78B13F)),
             ),
           ),
           const SizedBox(width: 10),
@@ -1151,14 +1242,14 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   '$_streakDays Day Streak',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF2E7D32)),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF3E6B1F)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   _streakMotivation(),
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF66BB6A)),
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF78B13F)),
                 ),
               ],
             ),
@@ -1183,7 +1274,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Container(
                             width: circleSize, height: circleSize,
                             decoration: BoxDecoration(
-                              color: hasLog ? const Color(0xFF66BB6A) : const Color(0xFFBDBDBD),
+                              color: hasLog ? const Color(0xFF78B13F) : const Color(0xFFBDBDBD),
                               shape: BoxShape.circle,
                             ),
                             child: Center(
@@ -1220,7 +1311,7 @@ class _HomeScreenState extends State<HomeScreen> {
     };
     const mealDefs = [
       (MealType.breakfast, 'Breakfast', '🌅', 'assets/images/meal_breakfast.png', Color(0xFFFF8F00)),
-      (MealType.lunch,     'Lunch',     '☀️', 'assets/images/meal_lunch.png',     Color(0xFF43A047)),
+      (MealType.lunch,     'Lunch',     '☀️', 'assets/images/meal_lunch.png',     Color(0xFF78B13F)),
       (MealType.dinner,    'Dinner',    '🌙', 'assets/images/meal_dinner.png',    Color(0xFF1565C0)),
       (MealType.snacks,    'Snacks',    '🍎', 'assets/images/meal_snacks.jpg',    Color(0xFFE91E63)),
     ];
@@ -1247,9 +1338,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
                 ).then((_) => _loadLog()),
                 child: const Row(children: [
-                  Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+                  Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF78B13F))),
                   SizedBox(width: 3),
-                  Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF66BB6A)),
+                  Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF78B13F)),
                 ]),
               ),
             ],
@@ -1308,7 +1399,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: 26, height: 26,
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+                          colors: [Color(0xFF1B5E20), Color(0xFF78B13F)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -1326,7 +1417,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: 44, height: 44,
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
+                          colors: [Color(0xFF1B5E20), Color(0xFF78B13F)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -1343,8 +1434,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(label,
                 style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
             const SizedBox(height: 3),
-            Text('$kcal / $mealGoal kcal',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+            Text('$kcal kcal',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF78B13F))),
           ],
         ),
       ),
@@ -1352,10 +1443,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _goalProgressCard() {
-    // Weight-based progress
     final hasTarget = _targetWeightKg > 0 && _startWeightKg > 0 && _weightKg > 0;
     double weightPct = 0;
-    String goalLabel = '';
     double kgRemaining = 0;
 
     if (hasTarget) {
@@ -1366,20 +1455,31 @@ class _HomeScreenState extends State<HomeScreen> {
         final done  = (_startWeightKg - _weightKg).clamp(0.0, total);
         weightPct   = (done / total).clamp(0.0, 1.0);
         kgRemaining = (_weightKg - _targetWeightKg).clamp(0.0, double.infinity);
-        goalLabel   = 'Lose Weight';
       } else if (isGain && _targetWeightKg > _startWeightKg) {
         final total = _targetWeightKg - _startWeightKg;
         final done  = (_weightKg - _startWeightKg).clamp(0.0, total);
         weightPct   = (done / total).clamp(0.0, 1.0);
         kgRemaining = (_targetWeightKg - _weightKg).clamp(0.0, double.infinity);
-        goalLabel   = 'Gain Muscle';
       } else {
-        goalLabel = _goalType == 'MAINTAIN' ? 'Maintain' : 'Improve Fitness';
         weightPct = (_weightKg - _targetWeightKg).abs() < 2 ? 1.0 : 0.5;
       }
     }
 
     final pctInt = (weightPct * 100).round();
+    final String motivation;
+    if (!hasTarget || pctInt == 0) {
+      motivation = "Let's get started!";
+    } else if (pctInt < 25) {
+      motivation = 'Building momentum!';
+    } else if (pctInt < 50) {
+      motivation = 'Keep going!';
+    } else if (pctInt < 75) {
+      motivation = "You're on track!";
+    } else if (pctInt < 100) {
+      motivation = 'Almost there!';
+    } else {
+      motivation = 'Goal reached! 🎉';
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
@@ -1391,126 +1491,165 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Header ──────────────────────────────────────────────
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Goal Progress',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+              Row(children: [
+                const Icon(Icons.track_changes_rounded, color: Color(0xFF78B13F), size: 22),
+                const SizedBox(width: 8),
+                const Text('Goal Progress',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+              ]),
               GestureDetector(
                 onTap: () => Navigator.push(context,
                   MaterialPageRoute(builder: (_) => EditGoalScreen(onSaved: (_) => _loadProfileData())),
                 ),
                 child: const Row(children: [
-                  Text('Edit Goal',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF66BB6A))),
+                  Text('View Progress',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF78B13F))),
                   SizedBox(width: 2),
-                  Icon(Icons.edit_outlined, size: 11, color: Color(0xFF66BB6A)),
+                  Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF78B13F)),
                 ]),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          IntrinsicHeight(
+          const SizedBox(height: 18),
+
+          // ── Percentage + Curve ───────────────────────────────────
+          SizedBox(
+            height: 90,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Left — weight goal progress ring
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 90, height: 90,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            CustomPaint(size: const Size(90, 90), painter: _DonutPainter(progress: weightPct)),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('$pctInt%',
-                                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A), height: 1.1)),
-                                const Text('done', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                              ],
-                            ),
-                          ],
+                // Left: large % + motivation (fixed width so curve gets most space)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RichText(
+                      text: TextSpan(children: [
+                        TextSpan(
+                          text: '$pctInt',
+                          style: const TextStyle(
+                            fontSize: 48, fontWeight: FontWeight.w900,
+                            color: Color(0xFF1A1A1A), height: 1.0,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(hasTarget ? goalLabel : 'No goal set',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      if (hasTarget && kgRemaining > 0)
-                        Text('${kgRemaining.toStringAsFixed(1)} kg to go',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF66BB6A), fontWeight: FontWeight.w600))
-                      else if (hasTarget)
-                        const Text('Goal reached! 🎉',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF66BB6A), fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                // Vertical divider
-                Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 8), color: const Color(0xFFF0F0F0)),
-                // Right — current weight with +/- buttons
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _openBodyScreen,
-                    behavior: HitTestBehavior.opaque,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('Current Weight',
-                            style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            GestureDetector(
-                              onTap: () => _adjustWeight(-0.1),
-                              child: Container(
-                                width: 36, height: 36,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF5F7F5),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: const Color(0xFFE0E0E0)),
-                                ),
-                                child: const Icon(Icons.remove, size: 18, color: Color(0xFF1A1A1A)),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Column(
-                              children: [
-                                Text(
-                                  _weightKg > 0 ? _weightKg.toStringAsFixed(1) : '—',
-                                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A), height: 1.0),
-                                ),
-                                if (_weightKg > 0)
-                                  const Text('kg', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                              ],
-                            ),
-                            const SizedBox(width: 12),
-                            GestureDetector(
-                              onTap: () => _adjustWeight(0.1),
-                              child: Container(
-                                width: 36, height: 36,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF5F7F5),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: const Color(0xFFE0E0E0)),
-                                ),
-                                child: const Icon(Icons.add, size: 18, color: Color(0xFF1A1A1A)),
-                              ),
-                            ),
-                          ],
+                        const TextSpan(
+                          text: '%',
+                          style: TextStyle(
+                            fontSize: 26, fontWeight: FontWeight.w700,
+                            color: Color(0xFF78B13F),
+                          ),
                         ),
-                        const SizedBox(height: 10),
-                        if (_targetWeightKg > 0)
-                          Text('Target: ${_targetWeightKg.toStringAsFixed(1)} kg',
-                              style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500)),
-                      ],
+                      ]),
                     ),
+                    const SizedBox(height: 4),
+                    Text(motivation,
+                        style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
+                  ],
+                ),
+                const SizedBox(width: 12),
+                // Right: curve fills remaining space at full row height
+                Expanded(
+                  child: CustomPaint(
+                    painter: _ProgressCurvePainter(progress: weightPct),
+                    child: const SizedBox.expand(),
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // ── Current Weight card ──────────────────────────────────
+          GestureDetector(
+            onTap: _openBodyScreen,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3FFE4),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  const Text('Current Weight',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF3E6B1F))),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      GestureDetector(
+                        onTap: () => _adjustWeight(-0.1),
+                        child: Container(
+                          width: 36, height: 36,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF78B13F)),
+                          ),
+                          child: const Icon(Icons.remove, size: 18, color: Color(0xFF3E6B1F)),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Column(
+                        children: [
+                          Text(
+                            _weightKg > 0 ? _weightKg.toStringAsFixed(1) : '—',
+                            style: const TextStyle(
+                              fontSize: 32, fontWeight: FontWeight.w900,
+                              color: Color(0xFF1A1A1A), height: 1.0,
+                            ),
+                          ),
+                          if (_weightKg > 0)
+                            const Text('kg',
+                                style: TextStyle(fontSize: 12, color: Color(0xFF3E6B1F), fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                      const SizedBox(width: 16),
+                      GestureDetector(
+                        onTap: () => _adjustWeight(0.1),
+                        child: Container(
+                          width: 36, height: 36,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF78B13F)),
+                          ),
+                          child: const Icon(Icons.add, size: 18, color: Color(0xFF3E6B1F)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_targetWeightKg > 0) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.shopping_bag_outlined, size: 13, color: Color(0xFF3E6B1F)),
+                        const SizedBox(width: 4),
+                        Text('Goal: ${_targetWeightKg.toStringAsFixed(1)} kg',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF3E6B1F), fontWeight: FontWeight.w600)),
+                        if (hasTarget && kgRemaining > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              '${kgRemaining.toStringAsFixed(1)} kg to go',
+                              style: const TextStyle(fontSize: 11, color: Color(0xFF78B13F), fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],
@@ -1599,7 +1738,6 @@ class _AnimatedWaterCardState extends State<_AnimatedWaterCard>
           borderRadius: BorderRadius.circular(24),
           child: Stack(
             children: [
-              // Animated wave background — fills from bottom based on progress
               Positioned.fill(
                 child: AnimatedBuilder(
                   animation: _ctrl,
@@ -1611,7 +1749,6 @@ class _AnimatedWaterCardState extends State<_AnimatedWaterCard>
                   ),
                 ),
               ),
-              // Content sits on top of the wave
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
                 child: Column(
@@ -1693,29 +1830,24 @@ class _AnimatedWaterCardState extends State<_AnimatedWaterCard>
 }
 
 class _WaveFillPainter extends CustomPainter {
-  final double progress; // 0.0–1.0: how full the "glass" is
-  final double phase;    // 0.0–1.0: animation tick drives horizontal shift
+  final double progress;
+  final double phase;
 
   const _WaveFillPainter({required this.progress, required this.phase});
 
   @override
   void paint(Canvas canvas, Size size) {
     if (progress <= 0) return;
-
     final waterTop = size.height * (1.0 - progress);
-    const amp = 5.0; // wave amplitude in px
+    const amp = 5.0;
 
     void drawLayer(Color color, double phaseOffset) {
       final paint = Paint()..color = color..style = PaintingStyle.fill;
       final path = Path();
-      // Start left of the visible area so the wave edge is never visible
       path.moveTo(0, waterTop);
       for (double x = 0; x <= size.width; x += 2) {
         final y = waterTop +
-            amp *
-                math.sin((x / size.width + phase + phaseOffset) *
-                    2 *
-                    math.pi);
+            amp * math.sin((x / size.width + phase + phaseOffset) * 2 * math.pi);
         path.lineTo(x, y);
       }
       path.lineTo(size.width, size.height);
@@ -1756,7 +1888,7 @@ class _DonutPainter extends CustomPainter {
       canvas.drawArc(
         rect, -math.pi / 2, 2 * math.pi * progress.clamp(0.0, 1.0), false,
         Paint()
-          ..color = const Color(0xFF66BB6A)
+          ..color = const Color(0xFF78B13F)
           ..strokeWidth = 11
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round,
@@ -1768,4 +1900,72 @@ class _DonutPainter extends CustomPainter {
   bool shouldRepaint(_DonutPainter old) => old.progress != progress;
 }
 
+class _ProgressCurvePainter extends CustomPainter {
+  final double progress;
+  const _ProgressCurvePainter({required this.progress});
 
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = progress.clamp(0.0, 1.0);
+    final w = size.width;
+    final h = size.height;
+
+    // Start at bottom-left; end height rises with progress
+    final startY = h * 0.90;
+    final endY   = (h * (0.90 - p * 0.82)).clamp(h * 0.08, h * 0.90);
+    // Leave room for dot radius on the right
+    const dotR = 9.0;
+    final endX = w - dotR;
+
+    final path = Path()
+      ..moveTo(0, startY)
+      ..cubicTo(
+        w * 0.35, startY,        // cp1: hold low across first third
+        w * 0.65, endY + (startY - endY) * 0.10, // cp2: approach end smoothly
+        endX,     endY,
+      );
+
+    // Filled gradient area below the curve
+    final fillPath = Path.from(path)
+      ..lineTo(endX, h)
+      ..lineTo(0, h)
+      ..close();
+
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFF78B13F).withValues(alpha: 0.50),
+            const Color(0xFF78B13F).withValues(alpha: 0.06),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, w, h)),
+    );
+
+    // Curve line
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0xFF78B13F)
+        ..strokeWidth = 3.0
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Hollow circle dot at endpoint
+    canvas.drawCircle(Offset(endX, endY), dotR, Paint()..color = Colors.white);
+    canvas.drawCircle(
+      Offset(endX, endY), dotR,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0xFF78B13F)
+        ..strokeWidth = 2.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ProgressCurvePainter old) => old.progress != progress;
+}
