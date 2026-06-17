@@ -474,6 +474,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           delegate: SliverChildBuilderDelegate(
             (ctx, i) => _IngredientLogCard(
               ingredient: items[i],
+              accent: color,
               onEdit: () => _showEditIngredientSheet(items[i]),
               onDelete: () => _confirmDelete(
                 context: ctx,
@@ -642,15 +643,21 @@ class _MealLogCard extends StatelessWidget {
 
 class _IngredientLogCard extends StatelessWidget {
   final _LoggedIngredient ingredient;
+  final Color accent;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
-  const _IngredientLogCard({required this.ingredient, required this.onEdit, required this.onDelete});
+  const _IngredientLogCard({
+    required this.ingredient,
+    required this.accent,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
     return _LogCard(
-      accent: _kTeal,
+      accent: accent,
       icon: Icons.grain_rounded,
       name: ingredient.name,
       badge: null,

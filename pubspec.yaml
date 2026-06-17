@@ -31,6 +31,7 @@ flutter:
     - assets/images/meal_lunch.png
     - assets/images/meal_dinner.png
     - assets/images/meal_snacks.jpg
+    - assets/images/see_nutrations.png
     - assets/images/chef-hat-broken.svg
     - assets/images/calendar-meal-outline.svg
     - assets/images/chat_2_ai_line.svg

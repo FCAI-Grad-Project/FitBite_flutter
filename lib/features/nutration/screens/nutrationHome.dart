@@ -11,6 +11,8 @@ import '../../Log/services/log_service.dart';
 import '../../Log/services/ingredient_service.dart';
 import '../models/nutrition_model.dart';
 import 'water_screen.dart';
+import 'see_nutrition_screen.dart';
+import 'meal_detail_screen.dart';
 import 'body_measurements_screen.dart';
 import 'edit_goal_screen.dart';
 import 'date_picker_modal.dart';
@@ -1178,7 +1180,7 @@ class _HomeScreenState extends State<HomeScreen> {
               GestureDetector(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
+                  MaterialPageRoute(builder: (_) => SeeNutritionScreen(initialDate: _date)),
                 ).then((_) => _loadLog()),
                 child: const Row(
                   children: [
@@ -1389,7 +1391,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 final mealGoal = (_calGoal * mealGoalFractions[type]!).round();
                 return Padding(
                   padding: EdgeInsets.only(right: i < mealDefs.length - 1 ? 14 : 0),
-                  child: _mealCard(type, label, emoji, imagePath, kcal, mealGoal, color),
+                  child: _mealCard(
+                    type, label, emoji, imagePath, kcal, mealGoal, color,
+                    _mealItems[type]!, _mealLogs[type]!,
+                  ),
                 );
               }),
             ),
@@ -1399,10 +1404,51 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _mealCard(MealType type, String label, String emoji, String imagePath, int kcal, int mealGoal, Color color) {
+  Widget _mealCard(
+    MealType type, String label, String emoji, String imagePath,
+    int kcal, int mealGoal, Color color,
+    List<FoodItem> items, List<_LoggedMeal> mealLogsList,
+  ) {
     final hasFood = kcal > 0;
+
+    void openDetail() {
+      final mealEntries = mealLogsList
+          .where((m) => m.name.isNotEmpty)
+          .map((m) => MealLogEntry(
+                logId: m.logId,
+                mealId: m.mealId,
+                mealType: m.mealType,
+                name: m.name,
+                baseCalories: m.baseCalories,
+                baseProtein: m.baseProtein,
+                baseCarbs: m.baseCarbs,
+                baseFat: m.baseFat,
+                portionMultiplier: m.portionMultiplier,
+              ))
+          .toList();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MealDetailScreen(
+            mealName: label,
+            imagePath: imagePath,
+            mealColor: color,
+            calGoal: _calGoal,
+            date: _date,
+            logService: _logService,
+            ingredientItems: List<FoodItem>.from(items),
+            mealEntries: mealEntries,
+            onAddMore: () {
+              Navigator.pop(context);
+              _navigateToAddFood(type, label, emoji);
+            },
+          ),
+        ),
+      ).then((_) => _loadLog());
+    }
+
     return GestureDetector(
-      onTap: () => _navigateToAddFood(type, label, emoji),
+      onTap: openDetail,
       child: SizedBox(
         width: 155,
         child: Column(
@@ -1415,7 +1461,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // Image fills the full 155×155 box
                   Positioned.fill(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(18),
@@ -1424,7 +1469,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  // Checkmark badge top-right
                   if (hasFood)
                     Positioned(
                       top: 8, right: 8,
@@ -1437,12 +1481,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: const Icon(Icons.check, size: 16, color: Colors.white),
                       ),
                     ),
-                  // "+" button at bottom-right corner
                   Positioned(
                     bottom: -18,
                     right: -2,
                     child: GestureDetector(
                       onTap: () => _navigateToAddFood(type, label, emoji),
+                      behavior: HitTestBehavior.opaque,
                       child: Container(
                         width: 44, height: 44,
                         decoration: const BoxDecoration(
