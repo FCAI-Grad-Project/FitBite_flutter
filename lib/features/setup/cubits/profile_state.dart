@@ -1,8 +1,7 @@
-// lib/cubit/profile_state.dart
+// lib/features/setup/cubits/profile_state.dart
 
 import 'package:equatable/equatable.dart';
 
-// ============= STATES =============
 abstract class ProfileState extends Equatable {
   const ProfileState();
 
@@ -10,32 +9,32 @@ abstract class ProfileState extends Equatable {
   List<Object?> get props => [];
 }
 
-// Initial state
 class ProfileInitial extends ProfileState {
   const ProfileInitial();
 }
 
-// Loading states
 class ProfileLoading extends ProfileState {
   const ProfileLoading();
 }
 
-// Step data saved states
+// مضاف هنا الـ timeZone
 class Step1DataSaved extends ProfileState {
   final String username;
   final DateTime dob;
   final String gender;
   final String? avatarUrl;
+  final String timeZone;
 
   const Step1DataSaved({
     required this.username,
     required this.dob,
     required this.gender,
     this.avatarUrl,
+    required this.timeZone,
   });
 
   @override
-  List<Object?> get props => [username, dob, gender, avatarUrl];
+  List<Object?> get props => [username, dob, gender, avatarUrl, timeZone];
 }
 
 class Step2DataSaved extends ProfileState {
@@ -77,20 +76,22 @@ class Step4DataSaved extends ProfileState {
   List<Object> get props => [waistline, targetWeight, allergyIds];
 }
 
+// مضاف هنا الـ progressPace
 class Step5DataSaved extends ProfileState {
   final String diet;
   final String cookingSkill;
+  final String progressPace;
 
   const Step5DataSaved({
     required this.diet,
     required this.cookingSkill,
+    required this.progressPace,
   });
 
   @override
-  List<Object> get props => [diet, cookingSkill];
+  List<Object> get props => [diet, cookingSkill, progressPace];
 }
 
-// Submit states
 class ProfileSubmitting extends ProfileState {
   const ProfileSubmitting();
 }
