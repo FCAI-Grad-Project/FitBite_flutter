@@ -101,6 +101,7 @@ class _StartupScreenState extends State<_StartupScreen> {
 }
 
 
+//
 // import 'package:flutter/material.dart';
 // import 'package:flutter_bloc/flutter_bloc.dart';
 // import 'package:http/http.dart' as http;
@@ -108,15 +109,26 @@ class _StartupScreenState extends State<_StartupScreen> {
 //
 // import 'core/constants/api_constants.dart';
 // import 'core/theme/app_thema.dart';
+//
 // import 'features/auth/screens/login.dart';
 // import 'features/auth/services/auth.dart';
-// import 'features/onbording/screens/onbording.dart';
 //
 // import 'features/recipes/screens/recipes_screen.dart';
 // import 'features/nutration/screens/nutrationHome.dart';
-// import 'features/setup/screens/profile_screens.dart';
+//
+//
 // import 'features/setup/cubits/profile_cubit.dart';
 // import 'features/setup/service/profile_service.dart';
+//
+// import 'features/onbording/screens/onbording1.dart';
+// import 'features/setup/screens/setup1.dart';
+//
+// import 'features/profile/cubits/profile_cubit.dart';
+// import 'features/profile/cubits/allergy_cubit.dart';
+// import 'features/profile/services/profile_service.dart';
+// import 'features/profile/screens/profile1.dart';
+//
+//
 //
 // void main() {
 //   runApp(const FitBiteApp());
@@ -129,11 +141,32 @@ class _StartupScreenState extends State<_StartupScreen> {
 //   Widget build(BuildContext context) {
 //     return MultiBlocProvider(
 //       providers: [
+//         // ============================================
+//         // ✅ القديم: ProfileCubit (بتاع setup)
+//         // ============================================
 //         BlocProvider<ProfileCubit>(
 //           create: (context) => ProfileCubit(
 //             allergyService: AllergyService(),
 //             profileService: ProfileService(),
 //             avatarService: AvatarService(),
+//           ),
+//         ),
+//         // ============================================
+//         // ✅ الجديد: ProfileCubit2 (بتاع profile2)
+//         // ============================================
+//         BlocProvider<ProfileCubit2>(
+//           create: (context) => ProfileCubit2(
+//             profileService: ProfileService2(),
+//             goalService: GoalService2(),
+//             avatarService: AvatarService2(),
+//           ),
+//         ),
+//         // ============================================
+//         // ✅ الجديد: AllergyCubit (بتاع profile2)
+//         // ============================================
+//         BlocProvider<AllergyCubit>(
+//           create: (context) => AllergyCubit(
+//             allergyService: AllergyService2(),
 //           ),
 //         ),
 //       ],
@@ -146,11 +179,17 @@ class _StartupScreenState extends State<_StartupScreen> {
 //           '/login': (context) => const LoginScreen(),
 //           '/recipes': (context) => const RecipesScreen(),
 //           '/nutrition': (context) => const HomeScreen(),
+//           // ============================================
+//           // ✅ أضيفي Route البروفايل الجديد
+//           // ============================================
+//           '/profile': (context) => const ProfilePage(),
 //         },
 //       ),
 //     );
 //   }
 // }
+//
+//
 //
 // class _StartupScreen extends StatefulWidget {
 //   const _StartupScreen();
@@ -169,7 +208,7 @@ class _StartupScreenState extends State<_StartupScreen> {
 //   Future<void> _checkSession() async {
 //     final prefs = await SharedPreferences.getInstance();
 //
-//     // ✅ لو اليوزر لسه معملش onboarding → روح Splash
+//     // ✅
 //     final onboardingSeen = prefs.getBool('onboarding_seen') ?? false;
 //     if (!onboardingSeen) {
 //       if (!mounted) return;
@@ -244,7 +283,7 @@ class _StartupScreenState extends State<_StartupScreen> {
 //   void _goToProfileSetup() {
 //     Navigator.pushReplacement(
 //       context,
-//       MaterialPageRoute(builder: (_) => const ProfileSetup1Screen()),
+//       MaterialPageRoute(builder: (_) => const ProfileSetup1ScreenRefactored()),
 //     );
 //   }
 //
@@ -264,3 +303,9 @@ class _StartupScreenState extends State<_StartupScreen> {
 //     );
 //   }
 // }
+//
+//
+//
+//
+//
+//

@@ -4,13 +4,13 @@ import '../themes/recipe_theme.dart';
 import '../widgets/recipe_widgets.dart';
 
 class RecipeDetailScreen extends StatelessWidget {
-  final Recipe recipe;
-  const RecipeDetailScreen({super.key, required this.recipe});
+  final Meal meal;
+  const RecipeDetailScreen({super.key, required this.meal});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
@@ -47,7 +47,7 @@ class RecipeDetailScreen extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Image.network(
-                    recipe.imageUrl,
+                    meal.imageUrlSafe,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Container(color: AppColors.divider),
                   ),
@@ -71,7 +71,7 @@ class RecipeDetailScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '${recipe.calories} KCAL',
+                        '${meal.calories} KCAL',
                         style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11,
@@ -93,7 +93,7 @@ class RecipeDetailScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(recipe.title,
+                      Text(meal.title,
                           style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w800,
@@ -105,13 +105,15 @@ class RecipeDetailScreen extends StatelessWidget {
                         children: [
                           _MetaChip(
                               icon: Icons.access_time,
-                              label: '${recipe.prepTime} min + overnight'),
-                          const _MetaChip(icon: Icons.person_outline, label: '1 servings'),
-                          _MetaChip(icon: Icons.bar_chart, label: recipe.difficulty),
+                              label: '${meal.prepTime} min'),
+                          _MetaChip(
+                              icon: Icons.person_outline,
+                              label: '${meal.servingSize} ${meal.servingUnit}'),
+                          _MetaChip(icon: Icons.bar_chart, label: meal.difficulty),
                         ],
                       ),
                       const SizedBox(height: 14),
-                      Text(recipe.description,
+                      Text(meal.description ?? '',
                           style: AppTextStyles.body
                               .copyWith(fontSize: 14, color: AppColors.textSecondary)),
                     ],
@@ -120,7 +122,7 @@ class RecipeDetailScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: NutritionFactBox(nutrition: recipe.nutrition),
+                  child: NutritionFactBox(nutrition: meal.nutrition),
                 ),
                 const SizedBox(height: 24),
                 Padding(
@@ -129,14 +131,14 @@ class RecipeDetailScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SectionTitle(title: 'Ingredients'),
-                      ...recipe.ingredientGroups.map(
-                        (group) => _IngredientGroup(group: group),
+                      ...meal.ingredientGroups.map(
+                            (group) => _IngredientGroup(group: group),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 24),
-                if (recipe.instructions.isNotEmpty)
+                if (meal.instructions.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
@@ -144,9 +146,9 @@ class RecipeDetailScreen extends StatelessWidget {
                       children: [
                         const SectionTitle(title: 'Instructions'),
                         ...List.generate(
-                          recipe.instructions.length,
-                          (i) => InstructionStep(
-                              number: i + 1, text: recipe.instructions[i]),
+                          meal.instructions.length,
+                              (i) => InstructionStep(
+                              number: i + 1, text: meal.instructions[i]),
                         ),
                       ],
                     ),
@@ -160,23 +162,11 @@ class RecipeDetailScreen extends StatelessWidget {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: SizedBox(
-            height: 52,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 0,
-              ),
-              onPressed: () {},
-              child: const Text(
-                'Add to Today\'s Meal',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-            ),
+          // The only real UI change in this screen: the old ElevatedButton
+          // is now the CustomGradientButton you sent, same spot, same size.
+          child: CustomGradientButton(
+            text: "Add to Today's Meal",
+            onTap: () {},
           ),
         ),
       ),
@@ -220,7 +210,7 @@ class _IngredientGroup extends StatelessWidget {
                   color: AppColors.textPrimary)),
         ),
         ...group.items.map(
-          (item) => Padding(
+              (item) => Padding(
             padding: const EdgeInsets.only(bottom: 6, left: 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

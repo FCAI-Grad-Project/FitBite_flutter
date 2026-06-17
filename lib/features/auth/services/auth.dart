@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/api_constants.dart';
-import '../models/user_model.dart';
+import '../model/user_model.dart';
 
 class AuthService {
   final String baseUrl = ApiConstants.baseUrl;
-  
+
   String? _accessToken;
   UserModel? _currentUser;
 
@@ -165,7 +165,7 @@ class AuthService {
       await prefs.setString('refresh_token', data['refresh_token']);
       return true;
     }
-    
+
     await logout();
     return false;
   }
