@@ -5,6 +5,7 @@ import '../../Log/services/ingredient_service.dart';
 import '../../Log/services/log_service.dart';
 import '../models/nutrition_model.dart';
 import '../services/goals_service.dart';
+import 'date_picker_modal.dart';
 
 class SeeNutritionScreen extends StatefulWidget {
   final DateTime initialDate;
@@ -223,6 +224,17 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
     }
   }
 
+  Future<void> _pickDate() async {
+    await DatePickerModal.show(
+      context,
+      selectedDate: _date,
+      onDateSelected: (picked) {
+        setState(() => _date = picked);
+        _loadData();
+      },
+    );
+  }
+
   String _formatDate(DateTime d) {
     const months = [
       'January', 'February', 'March', 'April', 'May', 'June',
@@ -255,13 +267,20 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'See Nutrition',
+          'Nutrition Details',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: Color(0xFF1A1A1A),
           ),
         ),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.calendar_month, color: Color(0xFF8BC53F)),
+            onPressed: _pickDate,
+          ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF8BC53F)))

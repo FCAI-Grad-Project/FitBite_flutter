@@ -1198,6 +1198,14 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
+  String _appBarTitle() {
+    final now = DateTime.now();
+    final isToday = _date.year == now.year && _date.month == now.month && _date.day == now.day;
+    if (isToday) return "Today's Meals";
+    const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    return "${days[_date.weekday - 1]}'s Meals";
+  }
+
   String _formatDate(DateTime d) {
     const months = ['January','February','March','April','May','June',
         'July','August','September','October','November','December'];
@@ -1217,8 +1225,8 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
           icon: const Icon(Icons.arrow_back, color: Color(0xFF1A1A1A)),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text("Today's Meals",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+        title: Text(_appBarTitle(),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
         centerTitle: true,
         actions: [
           IconButton(
