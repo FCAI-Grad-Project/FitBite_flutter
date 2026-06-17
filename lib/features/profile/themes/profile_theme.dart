@@ -40,7 +40,7 @@ class ProfileColors {
   });
 
   static const light = ProfileColors(
-    bg: Color(0xFFF0EFE9),
+    bg: Colors.white,
     bgCard: Color(0xFFFFFFFF),
     bgSurface: Color(0xFFF5F4F0),
     bgTinted: Color(0xFFE8E7E1),

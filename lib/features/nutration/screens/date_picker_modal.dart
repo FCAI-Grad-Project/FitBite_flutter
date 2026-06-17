@@ -201,7 +201,14 @@ class _DatePickerModalState extends State<DatePickerModal> {
                   children: [
                     GestureDetector(
                       onTap: _prevMonth,
-                      child: const Icon(Icons.chevron_left, size: 28, color: Color(0xFF444444)),
+                      child: Container(
+                        width: 32, height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _green, width: 1.5),
+                        ),
+                        child: const Icon(Icons.chevron_left, size: 18, color: _green),
+                      ),
                     ),
                     Text(
                       '${_monthName(_viewMonth.month)} ${_viewMonth.year}',
@@ -209,7 +216,14 @@ class _DatePickerModalState extends State<DatePickerModal> {
                     ),
                     GestureDetector(
                       onTap: _nextMonth,
-                      child: const Icon(Icons.chevron_right, size: 28, color: Color(0xFF444444)),
+                      child: Container(
+                        width: 32, height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _green, width: 1.5),
+                        ),
+                        child: const Icon(Icons.chevron_right, size: 18, color: _green),
+                      ),
                     ),
                   ],
                 ),
@@ -253,20 +267,27 @@ class _DatePickerModalState extends State<DatePickerModal> {
                   },
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF6EAA2E), Color(0xFF8BC53F)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF1B5E08), Color(0xFF8BC53F)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
                       ),
                       borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF1B5E08).withValues(alpha: 0.35),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 20),
-                        const SizedBox(width: 10),
+                        const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 22),
+                        const SizedBox(width: 12),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -274,7 +295,7 @@ class _DatePickerModalState extends State<DatePickerModal> {
                                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
                             Text(
                               '${_dayName(_selected.weekday)}, ${_selected.day} ${_monthName(_selected.month)} ${_selected.year}',
-                              style: const TextStyle(fontSize: 12, color: Colors.white70),
+                              style: const TextStyle(fontSize: 12, color: Colors.white60),
                             ),
                           ],
                         ),

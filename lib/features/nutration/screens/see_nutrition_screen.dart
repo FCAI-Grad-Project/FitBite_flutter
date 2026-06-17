@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../Log/models/food_item.dart';
-import '../../Log/screens/daily_log_screen.dart';
 import '../../Log/services/ingredient_service.dart';
 import '../../Log/services/log_service.dart';
 import '../models/nutrition_model.dart';
@@ -246,7 +245,7 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F5),
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -649,10 +648,7 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
                 ),
               ),
               GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
-                ).then((_) => _loadData()),
+                onTap: _showWeeklyOverview,
                 child: const Row(
                   children: [
                     Text(
@@ -800,6 +796,18 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
     );
   }
 
+  void _showWeeklyOverview() {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (ctx) => _WeeklyOverviewDialog(
+        date: _date,
+        calGoal: _calGoal,
+        logService: _logService,
+      ),
+    );
+  }
+
   Widget _chip(String label, double grams, Color color) {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -890,4 +898,261 @@ class _ArcPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ArcPainter old) => old.progress != progress || old.color != color;
+}
+
+// ── Weekly Overview Dialog ────────────────────────────────────────────────────
+
+class _WeeklyOverviewDialog extends StatefulWidget {
+  final DateTime date;
+  final int calGoal;
+  final LogService logService;
+
+  const _WeeklyOverviewDialog({
+    required this.date,
+    required this.calGoal,
+    required this.logService,
+  });
+
+  @override
+  State<_WeeklyOverviewDialog> createState() => _WeeklyOverviewDialogState();
+}
+
+class _WeeklyOverviewDialogState extends State<_WeeklyOverviewDialog> {
+  static const _green = Color(0xFF8BC53F);
+  bool _loading = true;
+  List<int> _weekCals = List.filled(7, 0);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWeekData();
+  }
+
+  String _fmt(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _loadWeekData() async {
+    final monday = widget.date.subtract(Duration(days: widget.date.weekday - 1));
+    final sunday = monday.add(const Duration(days: 6));
+    try {
+      final logs = await widget.logService.getLogs(
+        startDate: monday,
+        endDate: sunday,
+        limit: 7,
+      );
+      final calsByDate = <String, int>{};
+      for (final log in logs) {
+        String? dateStr;
+        for (final key in ['date', 'log_date', 'recorded_at', 'day']) {
+          final v = log[key]?.toString();
+          if (v != null && v.length >= 10) { dateStr = v.substring(0, 10); break; }
+        }
+        if (dateStr == null) {
+          final raw = log['created_at']?.toString();
+          if (raw != null && raw.length >= 10) {
+            try { dateStr = _fmt(DateTime.parse(raw).toLocal()); } catch (_) {}
+          }
+        }
+        if (dateStr != null) {
+          final total = log['total_calories'] ?? log['calories'] ?? log['totalCalories'];
+          if (total is num && total > 0) calsByDate[dateStr] = total.toInt();
+        }
+      }
+      final weekCals = List.generate(
+        7, (i) => calsByDate[_fmt(monday.add(Duration(days: i)))] ?? 0,
+      );
+      if (mounted) setState(() { _weekCals = weekCals; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  int get _avgCals {
+    final nonZero = _weekCals.where((c) => c > 0).toList();
+    if (nonZero.isEmpty) return 0;
+    return nonZero.reduce((a, b) => a + b) ~/ nonZero.length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            Row(
+              children: [
+                Container(
+                  width: 36, height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3FFE4),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.bar_chart_rounded, color: _green, size: 22),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Weekly Overview',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: const Icon(Icons.close, color: Color(0xFF888888), size: 22),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Stat cards
+            Row(
+              children: [
+                Expanded(child: _statCard(
+                  icon: Icons.local_fire_department,
+                  label: 'Avg. Calories',
+                  value: _loading ? '—' : '$_avgCals kcal',
+                )),
+                const SizedBox(width: 12),
+                Expanded(child: _statCard(
+                  icon: Icons.bolt_rounded,
+                  label: 'Goal',
+                  value: '${widget.calGoal} kcal/day',
+                )),
+              ],
+            ),
+            const SizedBox(height: 20),
+            // Bar chart
+            SizedBox(
+              height: 200,
+              width: double.infinity,
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator(color: _green))
+                  : CustomPaint(
+                      painter: _BarChartPainter(weekCals: _weekCals),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statCard({required IconData icon, required String label, required String value}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FFF0),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFD5ECA6)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32, height: 32,
+            decoration: BoxDecoration(color: const Color(0xFFF3FFE4), borderRadius: BorderRadius.circular(8)),
+            child: Icon(icon, color: _green, size: 18),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
+                const SizedBox(height: 2),
+                Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Bar Chart Painter ─────────────────────────────────────────────────────────
+
+class _BarChartPainter extends CustomPainter {
+  final List<int> weekCals;
+
+  _BarChartPainter({required this.weekCals});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const leftMargin = 34.0;
+    const bottomMargin = 22.0;
+    const topPad = 18.0;
+
+    final chartW = size.width - leftMargin;
+    final chartH = size.height - bottomMargin - topPad;
+
+    final maxData = weekCals.isEmpty ? 0 : weekCals.reduce(math.max);
+    final maxY = math.max((((maxData / 500).ceil()) * 500).toDouble(), 2000.0);
+
+    final yLevels = <int>[];
+    for (int y = 0; y <= maxY.toInt(); y += 500) { yLevels.add(y); }
+
+    final gridPaint = Paint()..color = const Color(0xFFEEEEEE)..strokeWidth = 0.8;
+    const labelStyle = TextStyle(color: Color(0xFF888888), fontSize: 9);
+
+    // Grid lines + Y labels
+    for (final level in yLevels) {
+      final y = topPad + chartH * (1.0 - level / maxY);
+      canvas.drawLine(Offset(leftMargin, y), Offset(size.width, y), gridPaint);
+      final labelText = level >= 1000
+          ? (level % 1000 == 0 ? '${level ~/ 1000}K' : '${(level / 1000).toStringAsFixed(1)}K')
+          : '$level';
+      final tp = TextPainter(
+        text: TextSpan(text: labelText, style: labelStyle),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: leftMargin - 4);
+      tp.paint(canvas, Offset(leftMargin - tp.width - 4, y - tp.height / 2));
+    }
+
+    // Bars + value labels + X labels
+    final slotW = chartW / 7;
+    final barW = slotW * 0.52;
+
+    for (int i = 0; i < 7; i++) {
+      final cal = weekCals[i];
+      final cx = leftMargin + slotW * i + slotW / 2;
+
+      if (cal > 0) {
+        final barH = (cal / maxY * chartH).clamp(2.0, chartH);
+        final barTop = topPad + chartH - barH;
+        canvas.drawRRect(
+          RRect.fromRectAndCorners(
+            Rect.fromLTWH(cx - barW / 2, barTop, barW, barH),
+            topLeft: const Radius.circular(5),
+            topRight: const Radius.circular(5),
+          ),
+          Paint()..color = const Color(0xFF8BC53F),
+        );
+        // Value label above bar
+        final valTp = TextPainter(
+          text: TextSpan(
+            text: '$cal',
+            style: const TextStyle(color: Color(0xFF444444), fontSize: 9, fontWeight: FontWeight.w600),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        valTp.paint(canvas, Offset(cx - valTp.width / 2, barTop - valTp.height - 1));
+      }
+
+      // X label
+      final dayTp = TextPainter(
+        text: TextSpan(text: dayLabels[i], style: labelStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      dayTp.paint(canvas, Offset(cx - dayTp.width / 2, topPad + chartH + 6));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarChartPainter old) => old.weekCals != weekCals;
 }

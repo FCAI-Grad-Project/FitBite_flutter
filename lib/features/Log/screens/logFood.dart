@@ -282,7 +282,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
 
   @override
   Widget build(BuildContext context) {
-    const kBg = Color(0xFFF5F7F5);
+    const kBg = Colors.white;
 
     return Scaffold(
       backgroundColor: kBg,

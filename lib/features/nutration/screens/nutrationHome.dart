@@ -486,9 +486,10 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         if (dateStr != null) loggedDates.add(dateStr);
       }
-      // Consecutive streak
+      // Consecutive streak — not logging today is not a miss, only past days count
       int streak = 0;
-      var check = today;
+      final todayStr = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+      var check = loggedDates.contains(todayStr) ? today : today.subtract(const Duration(days: 1));
       while (true) {
         final s = '${check.year}-${check.month.toString().padLeft(2, '0')}-${check.day.toString().padLeft(2, '0')}';
         if (loggedDates.contains(s)) {
@@ -901,7 +902,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F5),
+      backgroundColor: Colors.white,
       extendBody: true,
       body: SafeArea(
         child: SingleChildScrollView(
@@ -1081,7 +1082,9 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE8EDE8)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2)),
+        ],
       ),
       child: Column(
         children: [
@@ -1350,7 +1353,7 @@ class _HomeScreenState extends State<HomeScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 14, offset: const Offset(0, 3)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -1412,36 +1415,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final hasFood = kcal > 0;
 
     void openDetail() {
-      final mealEntries = mealLogsList
-          .where((m) => m.name.isNotEmpty)
-          .map((m) => MealLogEntry(
-                logId: m.logId,
-                mealId: m.mealId,
-                mealType: m.mealType,
-                name: m.name,
-                baseCalories: m.baseCalories,
-                baseProtein: m.baseProtein,
-                baseCarbs: m.baseCarbs,
-                baseFat: m.baseFat,
-                portionMultiplier: m.portionMultiplier,
-              ))
-          .toList();
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => MealDetailScreen(
-            mealName: label,
-            imagePath: imagePath,
-            mealColor: color,
-            calGoal: _calGoal,
+          builder: (_) => TodaysMealsScreen(
             date: _date,
-            logService: _logService,
-            ingredientItems: List<FoodItem>.from(items),
-            mealEntries: mealEntries,
-            onAddMore: () {
-              Navigator.pop(context);
-              _navigateToAddFood(type, label, emoji);
-            },
+            calGoal: _calGoal,
+            initialMeal: type,
           ),
         ),
       ).then((_) => _loadLog());
@@ -1557,7 +1537,9 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE8EDE8)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1805,7 +1787,9 @@ class _AnimatedWaterCardState extends State<_AnimatedWaterCard>
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFFE8EDE8)),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2)),
+          ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),

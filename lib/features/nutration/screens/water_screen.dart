@@ -62,96 +62,203 @@ class _WaterScreenState extends State<WaterScreen>
     }
   }
 
-  void _showAddCustomDialog() async {
+  void _showAddCustomSheet() {
     final ctrl = TextEditingController();
-    final amount = await showDialog<int>(
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Custom Portion',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Amount',
-            border: OutlineInputBorder(),
-            suffixText: 'ml',
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0E0E0),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text('Add Custom Amount',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+              const SizedBox(height: 16),
+              TextField(
+                controller: ctrl,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'Amount in ml',
+                  suffixText: 'ml',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: _blue, width: 2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFDDDDDD)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Cancel',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF888888))),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final v = int.tryParse(ctrl.text);
+                      if (v != null && v > 0) {
+                        Navigator.pop(ctx);
+                        final before = _waterMl;
+                        setState(() => _waterMl += v);
+                        final newTotal = await widget.onAddToBackend?.call(v);
+                        if (mounted) {
+                          setState(() => _waterMl = newTotal ?? before);
+                          widget.onChanged(_waterMl, _settings);
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _blue,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Add',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ]),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child:
-                  const Text('Cancel', style: TextStyle(color: Colors.grey))),
-          TextButton(
-            onPressed: () {
-              final v = int.tryParse(ctrl.text);
-              if (v != null && v > 0) Navigator.pop(ctx, v);
-            },
-            child: const Text('Add',
-                style: TextStyle(fontWeight: FontWeight.w700, color: _blue)),
-          ),
-        ],
       ),
     );
-    if (amount != null && mounted) {
-      final before = _waterMl;
-      setState(() => _waterMl += amount);
-      final newTotal = await widget.onAddToBackend?.call(amount);
-      if (mounted) {
-        setState(() => _waterMl = newTotal ?? before);
-        widget.onChanged(_waterMl, _settings);
-      }
-    }
   }
 
-  void _showRemoveDialog() async {
-    final ctrl =
-        TextEditingController(text: _settings.cupSizeMl.toString());
-    final amount = await showDialog<int>(
+  void _showRemoveSheet() {
+    final ctrl = TextEditingController(text: _settings.cupSizeMl.toString());
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Remove Water',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Amount to remove',
-            border: OutlineInputBorder(),
-            suffixText: 'ml',
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0E0E0),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(children: [
+                Container(
+                  width: 44, height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEBEE),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.remove_circle_outline, color: Color(0xFFE53935), size: 24),
+                ),
+                const SizedBox(width: 12),
+                const Text('Remove Water',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+              ]),
+              const SizedBox(height: 16),
+              TextField(
+                controller: ctrl,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'Amount to remove',
+                  suffixText: 'ml',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE53935), width: 2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFDDDDDD)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Cancel',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF888888))),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final v = int.tryParse(ctrl.text);
+                      if (v != null && v > 0) {
+                        Navigator.pop(ctx);
+                        final before = _waterMl;
+                        setState(() => _waterMl = (_waterMl - v).clamp(0, 999999));
+                        final newTotal = await widget.onRemoveFromBackend?.call(v);
+                        if (mounted) {
+                          setState(() => _waterMl = newTotal ?? before);
+                          widget.onChanged(_waterMl, _settings);
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFE53935),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Remove',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ]),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child:
-                  const Text('Cancel', style: TextStyle(color: Colors.grey))),
-          TextButton(
-            onPressed: () {
-              final v = int.tryParse(ctrl.text);
-              if (v != null && v > 0) Navigator.pop(ctx, v);
-            },
-            child: const Text('Remove',
-                style: TextStyle(
-                    fontWeight: FontWeight.w700, color: Colors.red)),
-          ),
-        ],
       ),
     );
-    if (amount != null && mounted) {
-      final before = _waterMl;
-      setState(() => _waterMl = (_waterMl - amount).clamp(0, 999999));
-      final newTotal = await widget.onRemoveFromBackend?.call(amount);
-      if (mounted) {
-        setState(() => _waterMl = newTotal ?? before);
-        widget.onChanged(_waterMl, _settings);
-      }
-    }
   }
 
   void _openSettings() {
@@ -192,9 +299,9 @@ class _WaterScreenState extends State<WaterScreen>
           SafeArea(
             child: Column(
               children: [
+                // Header
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -203,11 +310,9 @@ class _WaterScreenState extends State<WaterScreen>
                         child: GestureDetector(
                           onTap: () => Navigator.pop(context),
                           child: Container(
-                            width: 36,
-                            height: 36,
+                            width: 36, height: 36,
                             decoration: const BoxDecoration(
-                                color: Color(0xFFF2F2F2),
-                                shape: BoxShape.circle),
+                                color: Color(0xFFF2F2F2), shape: BoxShape.circle),
                             child: const Icon(Icons.chevron_left,
                                 color: Color(0xFF1A1A1A), size: 24),
                           ),
@@ -215,98 +320,74 @@ class _WaterScreenState extends State<WaterScreen>
                       ),
                       const Text('Water',
                           style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1A1A1A))),
+                              fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: GestureDetector(
+                          onTap: _openSettings,
+                          child: Container(
+                            width: 36, height: 36,
+                            decoration: const BoxDecoration(
+                                color: Color(0xFFF2F2F2), shape: BoxShape.circle),
+                            child: const Icon(Icons.settings_outlined,
+                                color: Color(0xFF1A1A1A), size: 20),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 48),
+                // Water amount
                 RichText(
-                  text: TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '$_waterMl',
-                        style: const TextStyle(
-                          fontSize: 68,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF1A1A1A),
-                          letterSpacing: -2,
-                        ),
+                  text: TextSpan(children: [
+                    TextSpan(
+                      text: '$_waterMl',
+                      style: const TextStyle(
+                        fontSize: 68, fontWeight: FontWeight.w900,
+                        color: Color(0xFF1A1A1A), letterSpacing: -2,
                       ),
-                      const TextSpan(
-                        text: ' ml',
-                        style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1A1A1A)),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const TextSpan(
+                      text: ' ml',
+                      style: TextStyle(
+                          fontSize: 28, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
+                    ),
+                  ]),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Goal ${_settings.waterGoalMl}ml',
                   style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey,
-                      fontWeight: FontWeight.w500),
+                      fontSize: 14, color: Colors.grey, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 64),
+                // Action row: Remove | Cup | Custom
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    _actionBtn(Icons.settings_outlined, _openSettings),
-                    const SizedBox(width: 36),
+                    _actionBtn(Icons.remove, _showRemoveSheet,
+                        const Color(0xFFFFEBEE), const Color(0xFFE53935)),
+                    const SizedBox(width: 24),
                     GestureDetector(
                       onTap: _addCup,
                       child: Transform.translate(
                         offset: const Offset(0, -10),
                         child: Image.asset(
                           'assets/images/water.png',
-                          width: 88,
-                          height: 106,
+                          width: 88, height: 106,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 36),
-                    _actionBtn(Icons.edit_outlined, _showAddCustomDialog),
+                    const SizedBox(width: 24),
+                    _actionBtn(Icons.add, _showAddCustomSheet, _lightBlue, _blue),
                   ],
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${_settings.cupSizeMl}ml',
+                  '1 cup = ${_settings.cupSizeMl}ml',
                   style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey,
-                      fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 24),
-                GestureDetector(
-                  onTap: _showRemoveDialog,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF0F0),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                          color: const Color(0xFFFFCDD2), width: 1),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.remove_circle_outline,
-                            size: 17, color: Colors.redAccent),
-                        SizedBox(width: 6),
-                        Text('Remove water',
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.redAccent)),
-                      ],
-                    ),
-                  ),
+                      fontSize: 14, color: Colors.grey, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -316,15 +397,13 @@ class _WaterScreenState extends State<WaterScreen>
     );
   }
 
-  Widget _actionBtn(IconData icon, VoidCallback onTap) {
+  Widget _actionBtn(IconData icon, VoidCallback onTap, Color bg, Color iconColor) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 50,
-        height: 50,
-        decoration:
-            const BoxDecoration(color: _lightBlue, shape: BoxShape.circle),
-        child: Icon(icon, color: _blue, size: 24),
+        width: 50, height: 50,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: Icon(icon, color: iconColor, size: 24),
       ),
     );
   }

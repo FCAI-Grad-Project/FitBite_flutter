@@ -7,7 +7,7 @@ import '../services/favourite_service.dart';
 import 'CreateCustomMeal.dart';
 
 const _kPurple = Color(0xFF8E24AA);
-const _kBg     = Color(0xFFF5F7F5);
+const _kBg     = Colors.white;
 const _kText   = Color(0xFF1A1A1A);
 const _kBorder = Color(0xFFE8EDE8);
 const _kTeal   = Color(0xFF8BC53F);
