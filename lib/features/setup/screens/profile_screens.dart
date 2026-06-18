@@ -1,5 +1,4 @@
 // lib/features/setup/screens/profile_screens.dart
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'dart:io';
@@ -1156,7 +1155,7 @@ class ReviewDetailsScreen extends StatelessWidget {
                             color: Colors.transparent,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(30),
-                              onTap: () => cubit.submitProfile(context),
+                              onTap: () => cubit.submitProfile(),
                               child: const Center(child: Text('Looks Good', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white))),
                             ),
                           ),

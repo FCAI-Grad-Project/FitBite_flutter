@@ -1,6 +1,5 @@
 // lib/features/setup/cubits/profile_cubit.dart
 
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'profile_state.dart';
@@ -136,7 +135,7 @@ class ProfileCubit extends Cubit<ProfileState> {
   }
 
   // Submit all data
-  Future<void> submitProfile(BuildContext context) async {
+  Future<void> submitProfile() async {
     if (_username == null ||
         _dob == null ||
         _gender == null ||
