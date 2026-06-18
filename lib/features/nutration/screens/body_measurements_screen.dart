@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/body_service.dart';
-import '../../profile/services/profile_service.dart';
-import '../../profile/models/profile_model.dart';
+import '../../setup/service/profile_service.dart';
+import '../../setup/models/profile_models.dart';
 
 class BodyMeasurementsScreen extends StatefulWidget {
   final DateTime date;

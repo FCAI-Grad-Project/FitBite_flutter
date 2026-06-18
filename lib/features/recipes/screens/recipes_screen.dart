@@ -23,7 +23,7 @@ class RecipesScreen extends StatelessWidget {
     final breakfast = _byCategory('Breakfast');
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),

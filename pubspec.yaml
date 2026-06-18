@@ -16,6 +16,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   image_picker: ^1.0.7 # Added for camera/gallery access
   flutter_svg: ^2.0.10
+  flutter_bloc: ^8.1.6
+  equatable: ^2.0.5
 
 dev_dependencies:
   flutter_test:
@@ -31,6 +33,7 @@ flutter:
     - assets/images/meal_lunch.png
     - assets/images/meal_dinner.png
     - assets/images/meal_snacks.jpg
+    - assets/images/see_nutrations.png
     - assets/images/chef-hat-broken.svg
     - assets/images/calendar-meal-outline.svg
     - assets/images/chat_2_ai_line.svg

@@ -37,8 +37,8 @@ class DatePickerModal extends StatefulWidget {
 }
 
 class _DatePickerModalState extends State<DatePickerModal> {
-  static const _green = Color(0xFF66BB6A);
-  static const _darkGreen = Color(0xFF43A047);
+  static const _green = Color(0xFF8BC53F);
+  static const _darkGreen = Color(0xFF8BC53F);
 
   final _logService = LogService();
 
@@ -66,13 +66,29 @@ class _DatePickerModalState extends State<DatePickerModal> {
       final logs  = await _logService.getLogs(startDate: first, endDate: last, limit: 31);
       final dates = <String>{};
       for (final log in logs) {
-        for (final key in ['date', 'log_date', 'recorded_at', 'created_at', 'day']) {
+        // Only mark days with actual food content
+        final mealLogs = log['meal_logs'] ?? log['meals'];
+        final ingLogs  = log['ingredient_logs'] ?? log['ingredients'];
+        final hasMeals       = mealLogs is List && mealLogs.isNotEmpty;
+        final hasIngredients = ingLogs  is List && ingLogs.isNotEmpty;
+        final totalCal  = log['total_calories'] ?? log['calories'] ?? log['totalCalories'];
+        final hasCalories = totalCal is num && totalCal > 0;
+        final mealCount = log['meal_count'] ?? log['mealCount'];
+        final ingCount  = log['ingredient_count'] ?? log['ingredientCount'];
+        final hasCounts = (mealCount is num && mealCount > 0) || (ingCount is num && ingCount > 0);
+        final canVerify = mealLogs is List || ingLogs is List || totalCal != null || mealCount != null;
+        if (canVerify && !hasMeals && !hasIngredients && !hasCalories && !hasCounts) continue;
+
+        String? dateStr;
+        for (final key in ['date', 'log_date', 'recorded_at', 'day']) {
           final v = log[key]?.toString();
-          if (v != null && v.length >= 10) {
-            dates.add(v.substring(0, 10));
-            break;
-          }
+          if (v != null && v.length >= 10) { dateStr = v.substring(0, 10); break; }
         }
+        if (dateStr == null) {
+          final raw = log['created_at']?.toString();
+          if (raw != null && raw.length >= 10) dateStr = raw.substring(0, 10);
+        }
+        if (dateStr != null) dates.add(dateStr);
       }
       if (mounted) setState(() => _loggedDates = dates);
     } catch (_) {}
@@ -159,7 +175,7 @@ class _DatePickerModalState extends State<DatePickerModal> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E9),
+                          color: const Color(0xFFF3FFE4),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: const Text('Go to Today',
@@ -185,7 +201,14 @@ class _DatePickerModalState extends State<DatePickerModal> {
                   children: [
                     GestureDetector(
                       onTap: _prevMonth,
-                      child: const Icon(Icons.chevron_left, size: 28, color: Color(0xFF444444)),
+                      child: Container(
+                        width: 32, height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _green, width: 1.5),
+                        ),
+                        child: const Icon(Icons.chevron_left, size: 18, color: _green),
+                      ),
                     ),
                     Text(
                       '${_monthName(_viewMonth.month)} ${_viewMonth.year}',
@@ -193,7 +216,14 @@ class _DatePickerModalState extends State<DatePickerModal> {
                     ),
                     GestureDetector(
                       onTap: _nextMonth,
-                      child: const Icon(Icons.chevron_right, size: 28, color: Color(0xFF444444)),
+                      child: Container(
+                        width: 32, height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _green, width: 1.5),
+                        ),
+                        child: const Icon(Icons.chevron_right, size: 18, color: _green),
+                      ),
                     ),
                   ],
                 ),
@@ -237,20 +267,27 @@ class _DatePickerModalState extends State<DatePickerModal> {
                   },
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF1B5E20), Color(0xFF66BB6A)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF1B5E08), Color(0xFF8BC53F)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
                       ),
                       borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF1B5E08).withValues(alpha: 0.35),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 20),
-                        const SizedBox(width: 10),
+                        const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 22),
+                        const SizedBox(width: 12),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -258,7 +295,7 @@ class _DatePickerModalState extends State<DatePickerModal> {
                                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
                             Text(
                               '${_dayName(_selected.weekday)}, ${_selected.day} ${_monthName(_selected.month)} ${_selected.year}',
-                              style: const TextStyle(fontSize: 12, color: Colors.white70),
+                              style: const TextStyle(fontSize: 12, color: Colors.white60),
                             ),
                           ],
                         ),
