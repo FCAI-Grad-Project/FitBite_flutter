@@ -282,13 +282,12 @@ class _FoodLogScreenState extends State<FoodLogScreen>
 
   @override
   Widget build(BuildContext context) {
-    const kBg = Color(0xFFF5F7F5);
-
     return Scaffold(
-      backgroundColor: kBg,
+      backgroundColor: Colors.white,
       appBar: _AppBar(
         searchController: _searchController,
         onScanCamera: widget.onScanCamera,
+        mealTitle: widget.mealTitle,
       ),
       body: Column(
         children: [
@@ -427,7 +426,7 @@ class _MealsTabContentState extends State<_MealsTabContent> {
     const kPurple = Color(0xFF8E24AA);
 
     return Container(
-      color: const Color(0xFFF9F6FB),
+      color: Colors.white,
       child: Column(
         children: [
           // Action buttons
@@ -470,7 +469,7 @@ class _MealsTabContentState extends State<_MealsTabContent> {
                         : ListView.separated(
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                             itemCount: widget.meals.length + (widget.showSearchHint ? 1 : 0),
-                            separatorBuilder: (_, _) => const Divider(height: 1, indent: 58, endIndent: 0),
+                            separatorBuilder: (context, index) => const Divider(height: 1, indent: 58, endIndent: 0),
                             itemBuilder: (ctx, index) {
                               if (widget.showSearchHint && index == widget.meals.length) {
                                 return const Padding(
@@ -566,27 +565,9 @@ class _MealCardState extends State<_MealCard> {
     'SNACK':     Icons.cookie_outlined,
   };
 
-  late bool _isFav;
-  bool _favLoading = false;
-  final _favService = FavouriteService();
-
   String? _logMealId;
   bool _isLogging = false;
   final _logService = LogService();
-
-  @override
-  void initState() {
-    super.initState();
-    _isFav = widget.isFavourited;
-  }
-
-  @override
-  void didUpdateWidget(_MealCard old) {
-    super.didUpdateWidget(old);
-    if (old.isFavourited != widget.isFavourited) {
-      _isFav = widget.isFavourited;
-    }
-  }
 
   // ── Meal Logging ───────────────────────────────────────────────
 
@@ -640,32 +621,6 @@ class _MealCardState extends State<_MealCard> {
       }
     } finally {
       if (mounted) setState(() => _isLogging = false);
-    }
-  }
-
-
-
-  Future<void> _toggleFav() async {
-    if (_favLoading) return;
-    setState(() => _favLoading = true);
-    try {
-      final newState = await _favService.toggleFavourite(
-        widget.meal.id,
-        currentlyFavourited: _isFav,
-      );
-      if (mounted) {
-        setState(() => _isFav = newState);
-        widget.onFavChanged?.call(newState);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString().replaceAll('Exception: ', '')),
-          backgroundColor: Colors.red,
-        ));
-      }
-    } finally {
-      if (mounted) setState(() => _favLoading = false);
     }
   }
 
@@ -741,22 +696,22 @@ class _MealCardState extends State<_MealCard> {
             children: [
               // Add button
               _isLogging
-                  ? const SizedBox(width: 30, height: 30,
-                      child: Padding(padding: EdgeInsets.all(6),
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2DC5A2))))
+                  ? const SizedBox(width: 36, height: 36,
+                      child: Padding(padding: EdgeInsets.all(8),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF8BC53F))))
                   : GestureDetector(
                       onTap: _tapAdd,
                       child: Container(
-                        width: 30, height: 30,
+                        width: 36, height: 36,
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF2DC5A2), width: 1.5),
-                          color: _logMealId != null ? const Color(0xFF2DC5A2) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
+                          color: _logMealId != null ? const Color(0xFF8BC53F) : Colors.transparent,
                         ),
                         child: Icon(
                           _logMealId != null ? Icons.check : Icons.add,
-                          color: _logMealId != null ? Colors.white : const Color(0xFF2DC5A2),
-                          size: 17,
+                          color: _logMealId != null ? Colors.white : const Color(0xFF8BC53F),
+                          size: 20,
                         ),
                       ),
                     ),
@@ -910,114 +865,112 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
       );
     }
 
-    // Group favourite ingredients alphabetically
-    final ingGrouped = <String, List<FoodItem>>{};
-    for (final item in _favIngredients) {
-      final letter = item.name.isNotEmpty ? item.name[0].toUpperCase() : '#';
-      ingGrouped.putIfAbsent(letter, () => []).add(item);
-    }
-    final ingLetters = ingGrouped.keys.toList()..sort();
-
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
-        // ── Ingredient favourites (alphabetical) ─────────────────────────
+        // ── Favourite ingredients ──────────────────────────────────────────
         if (hasIngredients) ...[
           const Padding(
-            padding: EdgeInsets.only(top: 8, bottom: 4),
-            child: Text('Ingredients', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey, letterSpacing: 0.5)),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text('Your Favourites', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
           ),
-          for (final letter in ingLetters) ...[
-            _AlphaHeader(letter: letter),
-            for (final item in ingGrouped[letter]!)
-              _FoodRow(
-                item: item,
-                addButtonColor: const Color(0xFF2DC5A2),
-                onTap: () => detail.FoodDetailSheet.show(
-                  context: context,
-                  item: item,
-                  mealName: widget.mealTitle,
-                  accentColor: const Color(0xFF2DC5A2),
-                  onSaveToMeal: (_, _) {},
-                  onSaveWithMealType: (updatedItem, qty, _) =>
-                      _saveIngredientToMeal(updatedItem, qty),
-                  onStarToggled: _loadFavs,
-                ),
-                onAddTap: () {
-                  if (item.isAdded) {
-                    setState(() => item.isAdded = false);
-                  } else {
-                    _saveIngredientToMeal(item, item.quantity);
-                  }
-                },
+          for (int i = 0; i < _favIngredients.length; i++) ...[
+            _FavIngredientRow(
+              item: _favIngredients[i],
+              onTap: () => detail.FoodDetailSheet.show(
+                context: context,
+                item: _favIngredients[i],
+                mealName: widget.mealTitle,
+                accentColor: const Color(0xFF2DC5A2),
+                onSaveToMeal: (_, qty) {},
+                onSaveWithMealType: (updatedItem, qty, _) =>
+                    _saveIngredientToMeal(updatedItem, qty),
+                onStarToggled: _loadFavs,
               ),
+              onAddTap: () {
+                final item = _favIngredients[i];
+                if (item.isAdded) {
+                  setState(() => item.isAdded = false);
+                } else {
+                  _saveIngredientToMeal(item, item.quantity);
+                }
+              },
+              onUnfav: () async {
+                final item = _favIngredients[i];
+                try {
+                  await _favService.toggleIngredientFavourite(
+                    item.id,
+                    currentlyFavourited: true,
+                  );
+                  _loadFavs();
+                } catch (_) {}
+              },
+            ),
+            if (i < _favIngredients.length - 1)
+              const Divider(height: 1, indent: 74, endIndent: 16),
           ],
           if (hasMeals) const Divider(height: 24),
         ],
 
         // ── Meal favourites ────────────────────────────────────────────────
         if (hasMeals) ...[
-          if (hasIngredients)
+          if (!hasIngredients)
             const Padding(
-              padding: EdgeInsets.only(bottom: 10),
-              child: Text('Meals', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey, letterSpacing: 0.5)),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text('Your Favourites', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
             ),
-          ...List.generate(_favMeals.length, (index) {
-            final meal = _favMeals[index];
-            return Column(
-              children: [
-                if (index > 0) const Divider(height: 1, indent: 58),
-                _MealCard(
-                  meal: meal,
-                  logDate: widget.logDate,
-                  logMealType: _toApiMealType(widget.mealTitle),
-                  isFavourited: true,
-                  onFavChanged: (newState) {
-                    if (!newState) {
-                      setState(() => _favMeals.removeWhere((m) => m.id == meal.id));
-                    }
-                  },
-                  onEdit: () async {
-                    final result = await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => CreateMealScreen(meal: meal)),
-                    );
-                    if (result != null) _loadFavs();
-                  },
-                  onDelete: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (d) => AlertDialog(
-                        title: const Text('Delete Meal', style: TextStyle(fontWeight: FontWeight.w700)),
-                        content: Text('Delete "${meal.name}"? This cannot be undone.'),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-                          TextButton(
-                            onPressed: () => Navigator.pop(d, true),
-                            child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
-                          ),
-                        ],
+          for (int index = 0; index < _favMeals.length; index++) ...[
+            if (index > 0) const Divider(height: 1, indent: 74, endIndent: 0),
+            _MealCard(
+              meal: _favMeals[index],
+              logDate: widget.logDate,
+              logMealType: _toApiMealType(widget.mealTitle),
+              isFavourited: true,
+              onFavChanged: (newState) {
+                if (!newState) {
+                  setState(() => _favMeals.removeWhere((m) => m.id == _favMeals[index].id));
+                }
+              },
+              onEdit: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => CreateMealScreen(meal: _favMeals[index])),
+                );
+                if (result != null) _loadFavs();
+              },
+              onDelete: () async {
+                final meal = _favMeals[index];
+                final messenger = ScaffoldMessenger.of(context);
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (d) => AlertDialog(
+                    title: const Text('Delete Meal', style: TextStyle(fontWeight: FontWeight.w700)),
+                    content: Text('Delete "${meal.name}"? This cannot be undone.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+                      TextButton(
+                        onPressed: () => Navigator.pop(d, true),
+                        child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
                       ),
-                    );
-                    if (confirmed == true) {
-                      try {
-                        await MealService().deleteMeal(meal.id);
-                        _loadFavs();
-                      } catch (e) {
-                        if (mounted) {
-                          messenger.showSnackBar(SnackBar(
-                            content: Text(e.toString().replaceAll('Exception: ', '')),
-                            backgroundColor: Colors.red,
-                          ));
-                        }
-                      }
+                    ],
+                  ),
+                );
+                if (confirmed == true) {
+                  try {
+                    await MealService().deleteMeal(meal.id);
+                    _loadFavs();
+                  } catch (e) {
+                    if (mounted) {
+                      messenger.showSnackBar(SnackBar(
+                        content: Text(e.toString().replaceAll('Exception: ', '')),
+                        backgroundColor: Colors.red,
+                      ));
                     }
-                  },
-                ),
-              ],
-            );
-          }),
+                  }
+                }
+              },
+            ),
+          ],
         ],
       ],
     );
@@ -1073,8 +1026,6 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
   bool _loading = true;
   String? _error;
   final Set<String> _reloggedIds = {};
-
-  static const _months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
   static const _typeColors = {
     'BREAKFAST': Color(0xFFFF8C42),
@@ -1169,7 +1120,9 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
     final diff  = today.difference(d).inDays;
     if (diff == 0) return 'Today';
     if (diff == 1) return 'Yesterday';
-    return '${_months[date.month - 1]} ${date.day}';
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final weekday = weekdays[date.weekday - 1];
+    return '$weekday, ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';
   }
 
   String _toApiMealType(String title) {
@@ -1254,16 +1207,19 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
       onRefresh: _load,
       color: const Color(0xFF2DC5A2),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
           for (final entry in grouped.entries) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               child: Text(entry.key,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
             ),
-            for (final item in entry.value)
-              _buildHistoryCard(item),
+            for (int i = 0; i < entry.value.length; i++) ...[
+              _buildHistoryCard(entry.value[i]),
+              if (i < entry.value.length - 1)
+                const Divider(height: 1, indent: 74, endIndent: 16),
+            ],
           ],
         ],
       ),
@@ -1277,19 +1233,16 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
     final icon = item.isMeal
         ? (_typeIcons[item.mealType?.toUpperCase()] ?? Icons.restaurant_menu_rounded)
         : Icons.grain_rounded;
+    final qtyLabel = item.quantity != null
+        ? '${item.quantity!.toInt()} ${item.unit ?? 'g'}'
+        : null;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8EDE8)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
           Container(
-            width: 44, height: 44,
+            width: 46, height: 46,
             decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
             child: Icon(icon, size: 22, color: accent),
           ),
@@ -1298,65 +1251,34 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(item.name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-                    ),
-                    if (item.mealType != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(item.mealType!,
-                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: accent)),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.local_fire_department_rounded, size: 13, color: Color(0xFFFF6B35)),
-                    const SizedBox(width: 3),
-                    Text('${item.calories.toInt()} kcal',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFFF6B35))),
-                    const SizedBox(width: 10),
-                    Text('P ${item.protein.toStringAsFixed(1)}g',
-                        style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-                    const SizedBox(width: 6),
-                    Text('C ${item.carbs.toStringAsFixed(1)}g',
-                        style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-                    const SizedBox(width: 6),
-                    Text('F ${item.fat.toStringAsFixed(1)}g',
-                        style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-                  ],
-                ),
-                if (!item.isMeal && item.quantity != null) ...[
-                  const SizedBox(height: 2),
-                  Text('${item.quantity!.toInt()} ${item.unit ?? 'g'}',
-                      style: TextStyle(fontSize: 11, color: Colors.grey[500])),
-                ],
+                Text(item.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+                const SizedBox(height: 2),
+                if (item.mealType != null)
+                  Text(item.mealType!, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                if (qtyLabel != null)
+                  Text(qtyLabel, style: const TextStyle(fontSize: 12, color: Colors.grey)),
               ],
             ),
           ),
           const SizedBox(width: 8),
+          Text('${item.calories.toInt()} kcal',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+          const SizedBox(width: 12),
           GestureDetector(
             onTap: () => _relogItem(item),
             child: Container(
-              width: 30, height: 30,
+              width: 36, height: 36,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF2DC5A2), width: 1.5),
-                color: _reloggedIds.contains(item.originalId) ? const Color(0xFF2DC5A2) : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
+                color: _reloggedIds.contains(item.originalId) ? const Color(0xFF8BC53F) : Colors.transparent,
               ),
               child: Icon(
                 _reloggedIds.contains(item.originalId) ? Icons.check : Icons.add,
-                color: _reloggedIds.contains(item.originalId) ? Colors.white : const Color(0xFF2DC5A2),
-                size: 17,
+                color: _reloggedIds.contains(item.originalId) ? Colors.white : const Color(0xFF8BC53F),
+                size: 20,
               ),
             ),
           ),
@@ -1379,7 +1301,7 @@ class _ActionCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 140,
+        height: 130,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -1389,9 +1311,14 @@ class _ActionCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 32, color: color),
-            const SizedBox(height: 12),
-            Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color, height: 1.2)),
+            Container(
+              width: 52, height: 52,
+              decoration: BoxDecoration(color: Colors.grey.shade100, shape: BoxShape.circle),
+              child: Icon(icon, size: 26, color: Colors.grey.shade500),
+            ),
+            const SizedBox(height: 10),
+            Text(label, textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey.shade600, height: 1.3)),
           ],
         ),
       ),
@@ -1454,9 +1381,13 @@ class _FoodList extends StatelessWidget {
       return const Center(child: Text('No items found', style: TextStyle(color: Colors.grey)));
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      itemCount: items.length + (hasMore || isLoadingMore ? 1 : 0),
+    final totalCount = items.length + (hasMore || isLoadingMore ? 1 : 0);
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 16),
+      itemCount: totalCount,
+      separatorBuilder: (_, i) => i < items.length - 1
+          ? const Divider(height: 1, indent: 70, endIndent: 16)
+          : const SizedBox.shrink(),
       itemBuilder: (context, index) {
         if (index == items.length) {
           return Padding(
@@ -1480,17 +1411,91 @@ class _FoodList extends StatelessWidget {
   }
 }
 
-class _AlphaHeader extends StatelessWidget {
-  final String letter;
-  const _AlphaHeader({required this.letter});
+class _FavIngredientRow extends StatelessWidget {
+  final FoodItem item;
+  final VoidCallback onTap;
+  final VoidCallback onAddTap;
+  final VoidCallback onUnfav;
+
+  const _FavIngredientRow({
+    required this.item,
+    required this.onTap,
+    required this.onAddTap,
+    required this.onUnfav,
+  });
+
+  Widget _avatar() {
+    if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.network(item.imageUrl!, width: 46, height: 46, fit: BoxFit.cover,
+            errorBuilder: (context, error, stack) => _letterAvatar()),
+      );
+    }
+    if (item.emoji != null && item.emoji!.isNotEmpty) {
+      return Container(
+        width: 46, height: 46,
+        decoration: BoxDecoration(color: const Color(0xFFEFF7E3), borderRadius: BorderRadius.circular(10)),
+        child: Center(child: Text(item.emoji!, style: const TextStyle(fontSize: 24))),
+      );
+    }
+    return _letterAvatar();
+  }
+
+  Widget _letterAvatar() {
+    return Container(
+      width: 46, height: 46,
+      decoration: BoxDecoration(color: const Color(0xFFEFF7E3), borderRadius: BorderRadius.circular(10)),
+      child: Center(
+        child: Text(item.name.isNotEmpty ? item.name[0].toUpperCase() : '?',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF8BC53F))),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 18, 0, 4),
-      child: Text(
-        letter,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          GestureDetector(onTap: onTap, child: _avatar()),
+          const SizedBox(width: 12),
+          Expanded(
+            child: GestureDetector(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+                  const SizedBox(height: 2),
+                  Text('${item.kcalPer100.toInt()} kcal',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: onUnfav,
+            child: const Icon(Icons.star_rounded, size: 22, color: Color(0xFF8BC53F)),
+          ),
+          const SizedBox(width: 10),
+          GestureDetector(
+            onTap: onAddTap,
+            child: Container(
+              width: 36, height: 36,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
+                color: item.isAdded ? const Color(0xFF8BC53F) : Colors.transparent,
+              ),
+              child: Icon(item.isAdded ? Icons.check : Icons.add,
+                  size: 20, color: item.isAdded ? Colors.white : const Color(0xFF8BC53F)),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1499,17 +1504,53 @@ class _AlphaHeader extends StatelessWidget {
 class _FoodRow extends StatelessWidget {
   final FoodItem item;
   final Color addButtonColor;
-  final VoidCallback onTap;      // row body tap → open details
-  final VoidCallback onAddTap;   // button tap → toggle add/remove
+  final VoidCallback onTap;
+  final VoidCallback onAddTap;
   const _FoodRow({required this.item, required this.addButtonColor, required this.onTap, required this.onAddTap});
+
+  Widget _avatar() {
+    if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(
+          item.imageUrl!,
+          width: 46, height: 46,
+          fit: BoxFit.cover,
+          errorBuilder: (_, e, s) => _letterAvatar(),
+        ),
+      );
+    }
+    if (item.emoji != null && item.emoji!.isNotEmpty) {
+      return Container(
+        width: 46, height: 46,
+        decoration: const BoxDecoration(color: Color(0xFFEFF7E3), shape: BoxShape.circle),
+        child: Center(child: Text(item.emoji!, style: const TextStyle(fontSize: 22))),
+      );
+    }
+    return _letterAvatar();
+  }
+
+  Widget _letterAvatar() {
+    return Container(
+      width: 46, height: 46,
+      decoration: const BoxDecoration(color: Color(0xFFEFF7E3), shape: BoxShape.circle),
+      child: Center(
+        child: Text(
+          item.name.isNotEmpty ? item.name[0].toUpperCase() : '?',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF8BC53F)),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final unit = item.unit.contains('ml') ? 'ml' : 'g';
+    final unit = item.unit.contains('ml') ? 'mL' : 'g';
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
+          GestureDetector(onTap: onTap, child: _avatar()),
+          const SizedBox(width: 12),
           Expanded(
             child: GestureDetector(
               onTap: onTap,
@@ -1520,39 +1561,39 @@ class _FoodRow extends StatelessWidget {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    'per 100$unit',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
+                  if (item.typeName != null && item.typeName!.isNotEmpty)
+                    Text(item.typeName!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text('100 $unit', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           GestureDetector(
             onTap: onTap,
             child: Text(
               '${item.kcalPer100.toInt()} kcal',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A)),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
             ),
           ),
           const SizedBox(width: 12),
           GestureDetector(
             onTap: onAddTap,
             child: Container(
-              width: 30, height: 30,
+              width: 36, height: 36,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: addButtonColor, width: 1.5),
-                color: item.isAdded ? addButtonColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
+                color: item.isAdded ? const Color(0xFF8BC53F) : Colors.transparent,
               ),
               child: Icon(
                 item.isAdded ? Icons.check : Icons.add,
-                size: 17,
-                color: item.isAdded ? Colors.white : addButtonColor,
+                size: 20,
+                color: item.isAdded ? Colors.white : const Color(0xFF8BC53F),
               ),
             ),
           ),
@@ -1565,14 +1606,16 @@ class _FoodRow extends StatelessWidget {
 class _AppBar extends StatelessWidget implements PreferredSizeWidget {
   final TextEditingController searchController;
   final VoidCallback? onScanCamera;
-  const _AppBar({required this.searchController, this.onScanCamera});
+  final String mealTitle;
+  const _AppBar({required this.searchController, this.onScanCamera, this.mealTitle = 'Breakfast'});
 
   @override
   Size get preferredSize => const Size.fromHeight(60);
 
   @override
   Widget build(BuildContext context) {
-    const kTeal = Color(0xFF2DC5A2);
+    const kGreen = Color(0xFF8BC53F);
+    final displayTitle = mealTitle[0].toUpperCase() + mealTitle.substring(1).toLowerCase();
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 0,
@@ -1586,10 +1629,10 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFFF5F7F5),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: kTeal, width: 1.5),
+                border: Border.all(color: kGreen, width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: kTeal.withValues(alpha: 0.08),
+                    color: kGreen.withValues(alpha: 0.08),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
@@ -1599,9 +1642,9 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
                 controller: searchController,
                 style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A1A)),
                 decoration: InputDecoration(
-                  hintText: 'Search ingredients...',
-                  hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF2DC5A2)),
+                  hintText: 'What did you have for $displayTitle?',
+                  hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF8BC53F)),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
@@ -1623,14 +1666,14 @@ class _TabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kTeal = Color(0xFF2DC5A2);
+    const kGreen = Color(0xFF8BC53F);
     return Container(
       color: Colors.white,
       child: TabBar(
         controller: controller,
-        labelColor: kTeal,
+        labelColor: kGreen,
         unselectedLabelColor: Colors.grey,
-        indicatorColor: kTeal,
+        indicatorColor: kGreen,
         indicatorWeight: 3,
         labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
         tabs: tabs.map((t) => Tab(text: t)).toList(),
@@ -1657,26 +1700,47 @@ class _BottomBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$mealEmoji $mealTitle', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-                Text('$addedCount Added • ${totalKcal.toInt()} kcal', style: const TextStyle(fontSize: 13, color: Colors.grey, fontWeight: FontWeight.w600)),
-              ],
+          // Count circle
+          Container(
+            width: 46, height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF8BC53F), width: 2),
+            ),
+            child: Center(
+              child: Text(
+                '$addedCount',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
+              ),
             ),
           ),
-          ElevatedButton(
-            onPressed: onDone,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.black,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+          const SizedBox(width: 16),
+          // Done button with gradient
+          Expanded(
+            child: GestureDetector(
+              onTap: onDone,
+              child: Container(
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFB8F568), Color(0xFF72AA12)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(30),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF72AA12).withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: const Center(
+                  child: Text('Done', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ),
             ),
-            child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),

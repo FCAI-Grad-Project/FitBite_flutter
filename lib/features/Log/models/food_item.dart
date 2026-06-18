@@ -6,6 +6,9 @@ class FoodItem {
   final double proteinPer100;
   final double fatPer100;
   final String unit;
+  final String? emoji;
+  final String? imageUrl;
+  final String? typeName;
   bool isAdded;
   bool isStarred;
   double quantity;
@@ -19,6 +22,9 @@ class FoodItem {
     required this.proteinPer100,
     required this.fatPer100,
     required this.unit,
+    this.emoji,
+    this.imageUrl,
+    this.typeName,
     this.isAdded = false,
     this.isStarred = false,
     this.quantity = 100.0,
@@ -26,6 +32,7 @@ class FoodItem {
   });
 
   factory FoodItem.fromJson(Map<String, dynamic> json) {
+    final type = json['type'] as Map<String, dynamic>?;
     return FoodItem(
       id: (json['id'] ?? '').toString(),
       name: json['name'] ?? '',
@@ -34,6 +41,9 @@ class FoodItem {
       proteinPer100: (json['protein_per_100g'] ?? 0).toDouble(),
       fatPer100: (json['fat_per_100g'] ?? 0).toDouble(),
       unit: json['unit'] ?? '100g',
+      emoji: json['emoji'] as String?,
+      imageUrl: json['image_url'] as String?,
+      typeName: type?['name'] as String?,
       isAdded: json['is_added'] ?? false,
       isStarred: json['is_starred'] ?? false,
       quantity: (json['quantity'] ?? 100.0).toDouble(),

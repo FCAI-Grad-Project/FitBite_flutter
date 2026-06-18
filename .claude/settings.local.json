@@ -14,7 +14,10 @@
       "Bash(FIGMA_API_KEY=\"figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe\" npx -y figma-developer-mcp --stdio)",
       "mcp__figma__get_figma_data",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"https://api.figma.com/v1/files/EyPrCpxSTFIVMC2AVHVlW6\" -H \"X-Figma-Token: figd_qdvmsF4HYNHabiDIf3BPnRxgY-zmFqP9lhqJtlLe\" --max-time 10)",
-      "Bash(flutter pub *)"
+      "Bash(flutter pub *)",
+      "Bash(ipconfig)",
+      "Bash(findstr /i \"IPv4\")",
+      "Bash(xargs grep -l -i \"scaffold\\\\|homepage\\\\|home_page\\\\|home screen\")"
     ]
   }
 }

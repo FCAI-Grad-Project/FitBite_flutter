@@ -6,11 +6,11 @@ import '../services/log_service.dart';
 import '../services/favourite_service.dart';
 import 'CreateCustomMeal.dart';
 
-const _kPurple = Color(0xFF8E24AA);
+const _kGreen  = Color(0xFF8BC53F);
+const _kGreenD = Color(0xFF78B13F);
 const _kBg     = Color(0xFFF5F7F5);
 const _kText   = Color(0xFF1A1A1A);
 const _kBorder = Color(0xFFE8EDE8);
-const _kTeal   = Color(0xFF2DC5A2);
 
 class CustomMealsScreen extends StatefulWidget {
   final String mealTitle;
@@ -83,97 +83,89 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final displayTitle = widget.mealTitle[0].toUpperCase() +
+        widget.mealTitle.substring(1).toLowerCase();
     return Scaffold(
       backgroundColor: _kBg,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black54),
           onPressed: () => Navigator.maybePop(context),
         ),
-        title: Text(
-          widget.mealTitle,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF1565C0),
-          ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F7F5),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _kGreen, width: 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _kGreen.withValues(alpha: 0.08),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  style: const TextStyle(fontSize: 14, color: _kText),
+                  decoration: InputDecoration(
+                    hintText: 'What did you have for $displayTitle?',
+                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20, color: _kGreen),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.camera_alt_outlined, color: Colors.grey),
+            const SizedBox(width: 4),
+          ],
         ),
       ),
       body: Column(
         children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: _buildSearchBar(),
-          ),
-          Expanded(
-            child: Container(
-              color: const Color(0xFFF9F6FB),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _ActionCard(
-                            icon: Icons.restaurant_outlined,
-                            label: 'Create a\nCustom Meal',
-                            onTap: () async {
-                              final result = await Navigator.push(context,
-                                  MaterialPageRoute(builder: (_) => const CreateMealScreen()));
-                              if (result != null) _loadMeals();
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: _ActionCard(
-                            icon: Icons.soup_kitchen_outlined,
-                            label: 'Discover\nMeals',
-                          ),
-                        ),
-                      ],
-                    ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ActionCard(
+                    icon: Icons.restaurant_outlined,
+                    label: 'Create a\nCustom Meal',
+                    onTap: () async {
+                      final result = await Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const CreateMealScreen()));
+                      if (result != null) _loadMeals();
+                    },
                   ),
-                  Expanded(child: _buildMealList()),
-                ],
-              ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: _ActionCard(
+                    icon: Icons.soup_kitchen_outlined,
+                    label: 'Discover\nMeals',
+                  ),
+                ),
+              ],
             ),
           ),
+          Expanded(child: _buildMealList()),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSearchBar() {
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFF1565C0)),
-      ),
-      child: TextField(
-        controller: _searchController,
-        style: const TextStyle(fontSize: 14, color: _kText),
-        decoration: const InputDecoration(
-          hintText: 'Search for a meal',
-          hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
-          prefixIcon: Icon(Icons.search, color: Colors.grey, size: 20),
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(vertical: 12),
-        ),
       ),
     );
   }
 
   Widget _buildMealList() {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: _kPurple));
+      return const Center(child: CircularProgressIndicator(color: _kGreen));
     }
     if (_errorMessage != null) {
       return _ErrorState(message: _errorMessage!, onRetry: _loadMeals);
@@ -184,7 +176,7 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       itemCount: _meals.length + (_query.isEmpty ? 1 : 0),
-      separatorBuilder: (_, _) => const Divider(height: 1, indent: 58),
+      separatorBuilder: (_, i) => const Divider(height: 1, indent: 58),
       itemBuilder: (ctx, index) {
         if (_query.isEmpty && index == _meals.length) {
           return const Padding(
@@ -205,7 +197,7 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
           onEdit: () async {
             final result = await Navigator.push(ctx,
                 MaterialPageRoute(builder: (_) => CreateMealScreen(meal: meal)));
-            if (result != null) { _loadMeals(); }
+            if (result != null) _loadMeals();
           },
           onDelete: () async {
             final confirmed = await showDialog<bool>(
@@ -266,19 +258,6 @@ class _MealCard extends StatefulWidget {
 }
 
 class _MealCardState extends State<_MealCard> {
-  static const _typeColors = {
-    'BREAKFAST': Color(0xFFFF8C42),
-    'LUNCH':     _kTeal,
-    'DINNER':    Color(0xFF7E57C2),
-    'SNACK':     Color(0xFFEC407A),
-  };
-  static const _typeIcons = {
-    'BREAKFAST': Icons.wb_sunny_rounded,
-    'LUNCH':     Icons.restaurant_rounded,
-    'DINNER':    Icons.nights_stay_rounded,
-    'SNACK':     Icons.cookie_outlined,
-  };
-
   late bool _isFav;
   bool _favLoading = false;
   String? _logMealId;
@@ -308,17 +287,14 @@ class _MealCardState extends State<_MealCard> {
   Future<void> _logMeal(double portion) async {
     setState(() => _isLogging = true);
     try {
-      final date   = widget.logDate ?? DateTime.now();
       final result = await _logService.logMeal(
-        date:              date,
+        date:              widget.logDate ?? DateTime.now(),
         mealId:            widget.meal.id,
         mealType:          widget.meal.type,
         portionMultiplier: portion,
       );
       final id = (result['id'] ?? result['log_meal_id'])?.toString();
-      if (id != null) {
-        if (mounted) setState(() => _logMealId = id);
-      }
+      if (id != null && mounted) setState(() => _logMealId = id);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -334,8 +310,8 @@ class _MealCardState extends State<_MealCard> {
   Future<void> _removeMealLog() async {
     setState(() => _isLogging = true);
     try {
-      final date = widget.logDate ?? DateTime.now();
-      await _logService.deleteLoggedMeal(date: date, logMealId: _logMealId!);
+      await _logService.deleteLoggedMeal(
+          date: widget.logDate ?? DateTime.now(), logMealId: _logMealId!);
       if (mounted) setState(() => _logMealId = null);
     } catch (e) {
       if (mounted) {
@@ -375,44 +351,36 @@ class _MealCardState extends State<_MealCard> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = _typeColors[widget.meal.type.toUpperCase()] ?? _kPurple;
-    final icon   = _typeIcons[widget.meal.type.toUpperCase()] ?? Icons.restaurant_menu_rounded;
-    final count  = widget.meal.ingredients.length;
+    final name  = widget.meal.name;
+    final count = widget.meal.ingredients.length;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          // Letter avatar
           Container(
             width: 46, height: 46,
-            decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(icon, size: 22, color: accent),
+            decoration: const BoxDecoration(color: Color(0xFFEFF7E3), shape: BoxShape.circle),
+            child: Center(
+              child: Text(
+                name.isNotEmpty ? name[0].toUpperCase() : '?',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: _kGreen),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
+
+          // Name + meta
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(widget.meal.name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _kText)),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(widget.meal.type,
-                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: accent)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
+                Text(name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _kText)),
+                const SizedBox(height: 3),
                 Row(
                   children: [
                     const Icon(Icons.local_fire_department_rounded, size: 13, color: Color(0xFFFF6B35)),
@@ -420,29 +388,30 @@ class _MealCardState extends State<_MealCard> {
                     Text('${widget.meal.totalCalories.toInt()} kcal',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFFF6B35))),
                     const SizedBox(width: 10),
-                    Icon(Icons.kitchen_rounded, size: 13, color: accent),
+                    const Icon(Icons.kitchen_rounded, size: 13, color: _kGreen),
                     const SizedBox(width: 3),
                     Text('$count ${count == 1 ? "item" : "items"}',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accent)),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _kGreen)),
                     const SizedBox(width: 10),
                     Icon(Icons.timer_rounded, size: 13, color: Colors.grey[500]),
                     const SizedBox(width: 3),
                     Text('${widget.meal.estimatedTimeMin} min',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.grey[500])),
+                        style: TextStyle(fontSize: 12, color: Colors.grey[500])),
                   ],
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
+
+          // Fav + Add + Menu
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Favorite button
               _favLoading
                   ? const SizedBox(width: 28, height: 28,
                       child: Padding(padding: EdgeInsets.all(6),
-                        child: CircularProgressIndicator(strokeWidth: 2, color: _kPurple)))
+                        child: CircularProgressIndicator(strokeWidth: 2, color: _kGreen)))
                   : GestureDetector(
                       onTap: _toggleFav,
                       child: Icon(
@@ -452,29 +421,27 @@ class _MealCardState extends State<_MealCard> {
                       ),
                     ),
               const SizedBox(width: 6),
-              // Add to log button
               _isLogging
-                  ? const SizedBox(width: 30, height: 30,
-                      child: Padding(padding: EdgeInsets.all(6),
-                        child: CircularProgressIndicator(strokeWidth: 2, color: _kTeal)))
+                  ? const SizedBox(width: 34, height: 34,
+                      child: Padding(padding: EdgeInsets.all(7),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: _kGreenD)))
                   : GestureDetector(
                       onTap: _tapAdd,
                       child: Container(
-                        width: 30, height: 30,
+                        width: 34, height: 34,
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: _kTeal, width: 1.5),
-                          color: _logMealId != null ? _kTeal : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _kGreenD, width: 1.5),
+                          color: _logMealId != null ? _kGreenD : Colors.transparent,
                         ),
                         child: Icon(
                           _logMealId != null ? Icons.check : Icons.add,
-                          color: _logMealId != null ? Colors.white : _kTeal,
-                          size: 17,
+                          color: _logMealId != null ? Colors.white : _kGreenD,
+                          size: 18,
                         ),
                       ),
                     ),
               const SizedBox(width: 4),
-              // Edit / Delete menu
               SizedBox(
                 width: 32, height: 32,
                 child: PopupMenuButton<String>(
@@ -533,10 +500,10 @@ class _ActionCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 32, color: _kPurple),
+            Icon(icon, size: 32, color: _kGreen),
             const SizedBox(height: 10),
             Text(label, textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _kPurple, height: 1.2)),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _kGreen, height: 1.2)),
           ],
         ),
       ),
@@ -559,13 +526,14 @@ class _ErrorState extends StatelessWidget {
           children: [
             const Icon(Icons.wifi_off_rounded, size: 48, color: Colors.grey),
             const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+            Text(message, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey, fontSize: 13)),
             const SizedBox(height: 16),
             TextButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh, size: 18),
               label: const Text('Retry'),
-              style: TextButton.styleFrom(foregroundColor: _kTeal),
+              style: TextButton.styleFrom(foregroundColor: _kGreen),
             ),
           ],
         ),

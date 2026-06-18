@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/meal_model.dart';
 import '../models/food_item.dart';
@@ -334,9 +335,24 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
                   padding: EdgeInsets.all(14),
                   child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: kTeal)),
                 )
-              : TextButton(
-                  onPressed: _save,
-                  child: const Text('Save', style: TextStyle(color: kTeal, fontSize: 15, fontWeight: FontWeight.w700)),
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 12, 8),
+                  child: GestureDetector(
+                    onTap: _save,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFB8F568), Color(0xFF72AA12)],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text('Save',
+                          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
                 ),
         ],
       ),
@@ -377,32 +393,16 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
               ])),
             ]),
             const Divider(height: 24),
-            _label('PREP TIME (MIN)'),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(color: kTeal, borderRadius: BorderRadius.circular(20)),
-                child: Text('$_estimatedTime', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-              ),
-            ),
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                activeTrackColor: kTeal,
-                inactiveTrackColor: const Color(0xFFE0E0E0),
-                thumbColor: Colors.white,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
-                overlayColor: kTeal.withValues(alpha: 0.15),
-                trackHeight: 4,
-              ),
-              child: Slider(
-                value: _estimatedTime.toDouble(),
-                min: 0,
-                max: 120,
-                divisions: 24,
-                onChanged: (v) => setState(() => _estimatedTime = v.toInt()),
-              ),
+            RulerMeasurement(
+              icon: Icons.timer_outlined,
+              label: 'PREP TIME',
+              initialValue: _estimatedTime.toDouble(),
+              min: 0,
+              max: 120,
+              units: const ['min'],
+              selectedUnit: 'min',
+              onValueChanged: (v) => setState(() => _estimatedTime = v.toInt()),
+              onUnitChanged: (_) {},
             ),
             const Divider(height: 24),
             Row(children: [
@@ -496,7 +496,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
     );
   }
 
-  Widget _label(String text) => Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey));
+  Widget _label(String text) => Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.black87));
 
   Widget _field(TextEditingController ctrl, {String? hint, int maxLines = 1, TextInputType? keyboardType}) {
     return TextField(
@@ -637,7 +637,7 @@ class _IngredientPickerSheetState extends State<_IngredientPickerSheet> {
                         controller: ctrl,
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         itemCount: _items.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (context, index) => const Divider(height: 1),
                         itemBuilder: (_, i) {
                           final item = _items[i];
                           return ListTile(
@@ -784,12 +784,319 @@ class _NutriBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
     child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-      child: Column(children: [
-        Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: color)),
-        Text(label, style: TextStyle(fontSize: 10, color: color.withValues(alpha: 0.8), fontWeight: FontWeight.w600)),
-      ]),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFECF2EC)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+          const SizedBox(height: 5),
+          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.black87)),
+        ],
+      ),
     ),
   );
+}
+
+// ─────────────────────────────────────────────
+// RULER MEASUREMENT
+// ─────────────────────────────────────────────
+
+class RulerMeasurement extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final double initialValue;
+  final double min;
+  final double max;
+  final List<String> units;
+  final String selectedUnit;
+  final ValueChanged<double> onValueChanged;
+  final ValueChanged<String> onUnitChanged;
+
+  const RulerMeasurement({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.initialValue,
+    required this.min,
+    required this.max,
+    required this.units,
+    required this.selectedUnit,
+    required this.onValueChanged,
+    required this.onUnitChanged,
+  });
+
+  @override
+  State<RulerMeasurement> createState() => _RulerMeasurementState();
+}
+
+class _RulerMeasurementState extends State<RulerMeasurement> {
+  static const Color primaryGreen = Color(0xFF78B13F);
+  static const double pxPerUnit = 10.0;
+  static const double rulerH = 58.0;
+  static const double majorH = 32.0;
+  static const double minorH = 16.0;
+  static const double textAreaH = 13.0;
+  static const double gap = 2.0;
+
+  late double _currentValue;
+  late ScrollController _sc;
+  double _viewHalfWidth = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentValue = widget.initialValue.clamp(widget.min, widget.max);
+  }
+
+  void _initController(double halfWidth) {
+    if (_viewHalfWidth == halfWidth) return;
+    _viewHalfWidth = halfWidth;
+    final initialOffset = (_currentValue - widget.min) * pxPerUnit;
+    _sc = ScrollController(initialScrollOffset: initialOffset);
+    _sc.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final maxOffset = (widget.max - widget.min) * pxPerUnit;
+    final offset = _sc.offset.clamp(0.0, maxOffset);
+    final raw = widget.min + offset / pxPerUnit;
+    final snapped = raw.clamp(widget.min, widget.max).roundToDouble();
+    if (snapped != _currentValue) {
+      setState(() => _currentValue = snapped);
+      widget.onValueChanged(snapped);
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(widget.icon, color: primaryGreen, size: 26),
+            const SizedBox(width: 8),
+            Text(
+              widget.label,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+            const Spacer(),
+            _buildUnitToggle(),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Center(
+          child: RichText(
+            text: TextSpan(children: [
+              TextSpan(
+                text: '${_currentValue.toInt()}',
+                style: const TextStyle(
+                  fontSize: 42,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                  height: 1,
+                ),
+              ),
+              TextSpan(
+                text: widget.selectedUnit,
+                style: const TextStyle(
+                  fontSize: 18,
+                  color: primaryGreen,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 6),
+        LayoutBuilder(builder: (context, constraints) {
+          final viewWidth = constraints.maxWidth;
+          final halfWidth = viewWidth / 2;
+          _initController(halfWidth);
+
+          final totalUnits = (widget.max - widget.min).toInt();
+
+          return Container(
+            height: rulerH,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(6),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  offset: const Offset(0, 4),
+                  blurRadius: 10,
+                  spreadRadius: -2,
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Stack(
+                children: [
+                  SingleChildScrollView(
+                    controller: _sc,
+                    scrollDirection: Axis.horizontal,
+                    physics: const ClampingScrollPhysics(),
+                    child: SizedBox(
+                      width: totalUnits * pxPerUnit + viewWidth,
+                      height: rulerH,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: halfWidth),
+                        child: CustomPaint(
+                          size: Size(totalUnits * pxPerUnit, rulerH),
+                          painter: _RulerPainter(
+                            min: widget.min,
+                            max: widget.max,
+                            currentValue: _currentValue,
+                            pxPerUnit: pxPerUnit,
+                            primaryGreen: primaryGreen,
+                            majorH: majorH,
+                            minorH: minorH,
+                            totalHeight: rulerH,
+                            textAreaH: textAreaH,
+                            gap: gap,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: halfWidth - 1,
+                    top: rulerH - majorH - textAreaH - gap,
+                    child: Container(
+                      width: 2,
+                      height: majorH,
+                      decoration: BoxDecoration(
+                        color: primaryGreen,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildUnitToggle() {
+    if (widget.units.length <= 1) return const SizedBox.shrink();
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F0F0),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: widget.units.map((u) {
+          final isActive = widget.selectedUnit == u;
+          return GestureDetector(
+            onTap: () => widget.onUnitChanged(u),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: isActive ? primaryGreen : Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                u,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isActive ? Colors.white : Colors.grey,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _RulerPainter extends CustomPainter {
+  final double min, max, currentValue, pxPerUnit;
+  final Color primaryGreen;
+  final double majorH, minorH, totalHeight, textAreaH, gap;
+
+  _RulerPainter({
+    required this.min,
+    required this.max,
+    required this.currentValue,
+    required this.pxPerUnit,
+    required this.primaryGreen,
+    required this.majorH,
+    required this.minorH,
+    required this.totalHeight,
+    required this.textAreaH,
+    required this.gap,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final majorPaint = Paint()
+      ..color = const Color(0xFFAAAAAA)
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+
+    final minorPaint = Paint()
+      ..color = const Color(0xFFD0D0D0)
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round;
+
+    final totalUnits = (max - min).toInt();
+    final tickBaseY = totalHeight - textAreaH - gap;
+
+    for (int i = 0; i <= totalUnits; i++) {
+      final value = min + i;
+      final isMajor = (value % 5 == 0);
+      final x = i * pxPerUnit;
+      final tickHt = isMajor ? majorH : minorH;
+      final paint = isMajor ? majorPaint : minorPaint;
+
+      canvas.drawLine(
+        Offset(x, tickBaseY),
+        Offset(x, tickBaseY - tickHt),
+        paint,
+      );
+
+      if (isMajor) {
+        final isSelected = value == currentValue;
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '${value.toInt()}',
+            style: TextStyle(
+              fontSize: 10,
+              color: isSelected ? primaryGreen : const Color(0xFF999999),
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        );
+        tp.layout();
+        tp.paint(canvas, Offset(x - tp.width / 2, tickBaseY + gap));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RulerPainter old) => old.currentValue != currentValue;
 }

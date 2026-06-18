@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../models/onboarding_model.dart';
-import '../themes/onboarding_theme.dart';
 import '../widgets/onboarding_widgets.dart';
 import 'onboarding_screens.dart';
 

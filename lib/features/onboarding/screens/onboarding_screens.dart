@@ -208,7 +208,6 @@ class _PhysicalProfileScreenState extends State<PhysicalProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final currentYear = DateTime.now().year;
 
     return Column(
