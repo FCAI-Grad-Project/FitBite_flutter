@@ -113,3 +113,31 @@ class UserAllergyModel {
     severity: json['severity'] as String,
   );
 }
+
+class UserProfileData {
+  final String name;
+  final String? imageUrl;
+  final double weight;
+  final double height;
+  final double waistCm;
+
+  const UserProfileData({
+    required this.name,
+    this.imageUrl,
+    required this.weight,
+    required this.height,
+    required this.waistCm,
+  });
+
+  factory UserProfileData.fromJson(Map<String, dynamic> json) {
+    final data = json['data'] ?? json;
+    final profile = data['profile'] ?? data;
+    return UserProfileData(
+      name: (data['name'] ?? profile['name'] ?? '').toString(),
+      imageUrl: data['image_url'] as String? ?? profile['image_url'] as String?,
+      weight: (profile['weight'] ?? 0).toDouble(),
+      height: (profile['height'] ?? 0).toDouble(),
+      waistCm: (profile['waist_cm'] ?? 0).toDouble(),
+    );
+  }
+}

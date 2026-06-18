@@ -476,9 +476,8 @@
 // }
 import 'package:flutter/material.dart';
 import '../widgets/indector.dart';
-import '../widgets/onbording_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:project2_level/features/auth/screens/login.dart';
+import '../../auth/screens/login.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});

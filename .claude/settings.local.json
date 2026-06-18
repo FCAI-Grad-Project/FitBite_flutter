@@ -34,7 +34,9 @@
       "Bash(grep -v \"//\\\\|0xFF1A\\\\|0xFFFF\\\\|0xFFF\\\\|0xFFE\\\\|0xFFD\\\\|0xFFC\\\\|0xFFB\\\\|0xFFA\\\\|0xFF9\\\\|0xFF8\\\\|0xFF7\\\\|0xFF6\\\\|0xFF5\\\\|0xFF4\\\\|0xFF3\\\\|0xFF2\\\\|0xFF1\")",
       "Bash(ls \"d:/FCAI/Fourth Year/Graduation Project/\")",
       "Read(//d/FCAI/Fourth Year/Graduation Project/**)",
-      "Bash(npx prisma *)"
+      "Bash(npx prisma *)",
+      "Bash(git fetch *)",
+      "Bash(git pull *)"
     ]
   }
 }

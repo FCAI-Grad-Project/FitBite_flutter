@@ -16,8 +16,8 @@ import 'meal_detail_screen.dart';
 import 'body_measurements_screen.dart';
 import 'edit_goal_screen.dart';
 import 'date_picker_modal.dart';
-import '../../profile/services/profile_service.dart';
-import '../../profile/screens/user_profile_screen.dart';
+import '../../setup/service/profile_service.dart';
+import '../../setup/screens/profile_screens.dart';
 import '../../recipes/screens/recipes_screen.dart';
 import '../../auth/screens/login.dart';
 import '../../auth/services/auth.dart';
@@ -1031,7 +1031,7 @@ class _HomeScreenState extends State<HomeScreen> {
         PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'profile') {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const UserProfilePage()));
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewDetailsScreen()));
             } else if (value == 'logout') {
               _logout();
             }

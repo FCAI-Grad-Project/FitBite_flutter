@@ -47,6 +47,17 @@ class ProfileService {
     return ProfileSetupResult.fromJson(body);
   }
 
+  Future<UserProfileData> getMe() async {
+    final token = await _getToken();
+    if (token.isEmpty) throw Exception('User not authenticated');
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/users/me'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    final body = _handleResponse(response);
+    return UserProfileData.fromJson(body as Map<String, dynamic>);
+  }
+
   dynamic _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return jsonDecode(response.body);
