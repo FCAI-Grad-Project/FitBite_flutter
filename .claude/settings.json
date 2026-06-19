@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "deny": [
-      "Read(google-services.json)",
-      "Read(.env)"
-    ]
-  },
-  "enableAllProjectMcpServers": true
-}

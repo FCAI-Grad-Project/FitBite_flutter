@@ -563,3 +563,79 @@ class QuestionLabel extends StatelessWidget {
     );
   }
 }
+
+// ─── Dots Indicator ──────────────────────────────────────────────────────────
+
+class DotsIndicator extends StatelessWidget {
+  final int currentIndex;
+  final int count;
+
+  const DotsIndicator({required this.currentIndex, required this.count, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(count, (i) {
+        final isActive = i == currentIndex;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          width: isActive ? 20 : 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: isActive ? const Color(0xFF426900) : const Color(0xFFCCCCCC),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+// ─── Custom Gradient Button ───────────────────────────────────────────────────
+
+class CustomGradientButton extends StatelessWidget {
+  final String text;
+  final VoidCallback onTap;
+
+  const CustomGradientButton({required this.text, required this.onTap, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 52,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFB8F568), Color(0xFF72AA12)],
+        ),
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF72AA12).withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(30),
+          onTap: onTap,
+          child: Center(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
