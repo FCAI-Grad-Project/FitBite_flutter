@@ -387,6 +387,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (response.accessToken != null) {
           await prefs.setString('access_token', response.accessToken!);
         }
+        await prefs.setBool('onboarding_seen', true);
 
         // ✅ بنسأل السيرفر لو البروفايل موجود
         final token = response.accessToken ?? '';
@@ -432,9 +433,6 @@ class _LoginScreenState extends State<LoginScreen> {
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
         final profile = body['data']?['profile'];
-        print('========== 👤 Login Profile Check ==========');
-        print('profile: $profile');
-        print('============================================');
         return profile != null;
       }
       return false;

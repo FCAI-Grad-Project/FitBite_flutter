@@ -47,8 +47,10 @@ class _SignupScreenState extends State<SignupScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                VerifyEmailScreen(email: _emailController.text.trim()),
+            builder: (_) => VerifyEmailScreen(
+              email: _emailController.text.trim(),
+              password: _passwordController.text,
+            ),
           ),
         );
       } else {

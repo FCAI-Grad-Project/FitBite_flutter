@@ -12,7 +12,7 @@ class AuthService {
 
   // ── Authentication ──────────────────────────────────────────
 
-  Future<AuthResponse> login(String email, String password, {bool rememberMe = false}) async {
+  Future<AuthResponse> login(String email, String password) async {
     final url = Uri.parse("$baseUrl/api/auth/login");
 
     final response = await http.post(
@@ -33,7 +33,7 @@ class AuthService {
         await prefs.setString('access_token', authResponse.accessToken!);
 
         final refreshToken = responseData['data']?['refresh_token'];
-        if (rememberMe && refreshToken != null) {
+        if (refreshToken != null) {
           await prefs.setString('refresh_token', refreshToken);
         }
       }

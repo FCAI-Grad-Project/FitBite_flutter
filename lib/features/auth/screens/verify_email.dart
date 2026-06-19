@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth.dart';
 import 'login.dart';
+import '../../../features/setup/screens/profile_screens.dart';
 
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
+  final String password;
 
-  const VerifyEmailScreen({super.key, required this.email});
+  const VerifyEmailScreen({super.key, required this.email, required this.password});
 
   @override
   State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
@@ -68,18 +71,28 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       await _authService.verifyEmail(code);
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Email verified! You can now log in.'),
-          backgroundColor: Color(0xFF72AA12),
-        ),
-      );
+      // Auto-login after verification so user doesn't have to type credentials again
+      final response = await _authService.login(widget.email, widget.password);
+      if (!mounted) return;
 
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (_) => false,
-      );
+      if (response.success && response.accessToken != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('access_token', response.accessToken!);
+        if (!mounted) return;
+
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const ProfileSetup1Screen()),
+          (_) => false,
+        );
+      } else {
+        // Fallback: send to login if auto-login fails
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (_) => false,
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

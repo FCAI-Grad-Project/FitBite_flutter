@@ -67,7 +67,7 @@
 //             SizedBox(height: 100), // غيري الرقم ده
 //             Center(
 //               child: Image.asset(
-//                 'lib/assets/Splash Logo.png',
+//                 'assets/images/Splash Logo.png',
 //                 width: 220,
 //               ),
 //             ),
@@ -95,7 +95,7 @@
 //
 //               // Logo
 //               Image.asset(
-//                 'lib/assets/FitBite Logo.png',
+//                 'assets/images/FitBite Logo.png',
 //                 height: 120,
 //               ),
 //
@@ -252,7 +252,7 @@
 //           // الخلفية من فيجما
 //           Positioned.fill(
 //             child: Image.asset(
-//               'lib/assets/Vector.png',
+//               'assets/images/Vector.png',
 //               fit: BoxFit.cover,
 //             ),
 //           ),
@@ -283,7 +283,7 @@
 //                   child: Padding(
 //                     padding: const EdgeInsets.symmetric(horizontal: 40),
 //                     child: Image.asset(
-//                       'lib/assets/Koshary plate.png',
+//                       'assets/images/Koshary plate.png',
 //                       fit: BoxFit.contain,
 //                     ),
 //                   ),
@@ -365,7 +365,7 @@
 //           // الخلفية من فيجما
 //           Positioned.fill(
 //             child: Image.asset(
-//               'lib/assets/Vector.png',
+//               'assets/images/Vector.png',
 //               fit: BoxFit.cover,
 //             ),
 //           ),
@@ -409,7 +409,7 @@
 //                       child: ClipRRect(
 //                         borderRadius: BorderRadius.circular(16),
 //                         child: Image.asset(
-//                           'lib/assets/Recommendation Card.png',
+//                           'assets/images/Recommendation Card.png',
 //                           fit: BoxFit.contain,
 //                         ),
 //                       ),
@@ -539,7 +539,7 @@ class _SplashScreenState extends State<SplashScreen>
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
               Image.asset(
-                'lib/assets/Splash Logo.png',
+                'assets/images/Splash Logo.png',
                 width: 300,
               ),
             ],
@@ -569,7 +569,7 @@ class OnboardingScreen1 extends StatelessWidget {
 
               // Logo أكبر
               Image.asset(
-                'lib/assets/FitBite Logo.png',
+                'assets/images/FitBite Logo.png',
                 height: 140,
               ),
 
@@ -724,7 +724,7 @@ class OnboardingScreen2 extends StatelessWidget {
             width: size.width * 1.2,
             height: size.height * 0.65,
             child: Image.asset(
-              'lib/assets/Vector.png',
+              'assets/images/Vector.png',
               fit: BoxFit.fill,
             ),
           ),
@@ -755,7 +755,7 @@ class OnboardingScreen2 extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Image.asset(
-                      'lib/assets/Koshary plate.png',
+                      'assets/images/Koshary plate.png',
                       fit: BoxFit.contain,
                     ),
                   ),
@@ -846,7 +846,7 @@ class OnboardingScreen3 extends StatelessWidget {
             width: size.width * 1.2,
             height: size.height * 0.65,
             child: Image.asset(
-              'lib/assets/Vector.png',
+              'assets/images/Vector.png',
               fit: BoxFit.fill,
             ),
           ),
@@ -890,7 +890,7 @@ class OnboardingScreen3 extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
                         child: Image.asset(
-                          'lib/assets/Recommendation Card.png',
+                          'assets/images/Recommendation Card.png',
                           fit: BoxFit.contain,
                         ),
                       ),

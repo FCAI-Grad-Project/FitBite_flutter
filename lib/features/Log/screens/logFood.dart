@@ -41,7 +41,6 @@ class _FoodLogScreenState extends State<FoodLogScreen>
   final TextEditingController _searchController = TextEditingController();
   final IngredientService _ingredientService = IngredientService();
   final MealService _mealService = MealService();
-  final LogService _logService = LogService();
 
   List<FoodItem> _apiItems = [];
   late List<FoodItem> _displayedItems;
@@ -217,69 +216,6 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     );
   }
 
-  String _toApiMealType(String title) {
-    switch (title.toLowerCase()) {
-      case 'breakfast': return 'BREAKFAST';
-      case 'lunch':     return 'LUNCH';
-      case 'dinner':    return 'DINNER';
-      case 'snack':
-      case 'snacks':    return 'SNACK';
-      default:          return 'BREAKFAST';
-    }
-  }
-
-  Future<void> _toggleAddIngredient(FoodItem item) async {
-    final existing = _displayedItems.indexWhere((f) => f.id == item.id);
-    final isAdded = existing != -1 ? _displayedItems[existing].isAdded : item.isAdded;
-
-    if (isAdded) {
-      // Uncheck — keep saved in log (don't call delete API)
-      setState(() {
-        if (existing != -1) _displayedItems[existing].isAdded = false;
-      });
-      return;
-    }
-
-    // Not added — log to API immediately
-    setState(() {
-      if (existing != -1) {
-        _displayedItems[existing].isAdded = true;
-      } else {
-        item.isAdded = true;
-        _displayedItems.add(item);
-      }
-    });
-
-    try {
-      final targetItem = existing != -1 ? _displayedItems[existing] : item;
-      final result = await _logService.logIngredient(
-        date: widget.logDate ?? DateTime.now(),
-        ingredientId: targetItem.id,
-        quantity: targetItem.quantity,
-        unit: targetItem.unit,
-        mealType: _toApiMealType(widget.mealTitle),
-      );
-      final logId = result['id']?.toString();
-      if (logId != null && mounted) {
-        setState(() {
-          final idx = _displayedItems.indexWhere((f) => f.id == targetItem.id);
-          if (idx != -1) _displayedItems[idx].logId = logId;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          final idx = _displayedItems.indexWhere((f) => f.id == item.id);
-          if (idx != -1) _displayedItems[idx].isAdded = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Failed to save: ${e.toString().replaceAll('Exception: ', '')}'),
-          backgroundColor: Colors.red,
-        ));
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -301,7 +237,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)))
                   : _errorMessage != null
                     ? _ErrorState(message: _errorMessage!, onRetry: _loadIngredients)
-                    : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onItemTap: _openFoodDetails, onAddPressed: _toggleAddIngredient, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
+                    : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onItemTap: _openFoodDetails, onAddPressed: _openFoodDetails, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
 
                 // 'My Food' Tab
                 _MyFoodTabContent(
@@ -576,8 +512,29 @@ class _MealCardState extends State<_MealCard> {
     if (_logMealId != null) {
       _removeMealLog();
     } else {
-      _logMeal(1.0);
+      _showMealLogSheet();
     }
+  }
+
+  void _showMealLogSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => _MealLogSheet(
+        name: widget.meal.name,
+        calories: widget.meal.totalCalories,
+        proteinGrams: widget.meal.proteinGrams,
+        carbGrams: widget.meal.carbGrams,
+        fatGrams: widget.meal.fatGrams,
+        ingredientCount: widget.meal.ingredients.length,
+        estimatedTimeMin: widget.meal.estimatedTimeMin,
+        onLog: (portion) {
+          Navigator.pop(sheetCtx);
+          _logMeal(portion);
+        },
+      ),
+    );
   }
 
   Future<void> _logMeal(double portion) async {
@@ -591,8 +548,13 @@ class _MealCardState extends State<_MealCard> {
         portionMultiplier: portion,
       );
       final id = (result['id'] ?? result['log_meal_id'])?.toString();
-      if (id != null) {
-        if (mounted) setState(() => _logMealId = id);
+      if (id != null && mounted) {
+        setState(() => _logMealId = id);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Meal logged successfully!'),
+          backgroundColor: Color(0xFF2DC5A2),
+          duration: Duration(seconds: 2),
+        ));
       }
     } catch (e) {
       if (mounted) {
@@ -887,23 +849,48 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
                     _saveIngredientToMeal(updatedItem, qty),
                 onStarToggled: _loadFavs,
               ),
-              onAddTap: () {
-                final item = _favIngredients[i];
-                if (item.isAdded) {
-                  setState(() => item.isAdded = false);
-                } else {
-                  _saveIngredientToMeal(item, item.quantity);
-                }
-              },
+              onAddTap: () => detail.FoodDetailSheet.show(
+                context: context,
+                item: _favIngredients[i],
+                mealName: widget.mealTitle,
+                accentColor: const Color(0xFF2DC5A2),
+                onSaveToMeal: (item, qty) {},
+                onSaveWithMealType: (updatedItem, qty, _) =>
+                    _saveIngredientToMeal(updatedItem, qty),
+                onStarToggled: _loadFavs,
+              ),
               onUnfav: () async {
                 final item = _favIngredients[i];
-                try {
-                  await _favService.toggleIngredientFavourite(
-                    item.id,
-                    currentlyFavourited: true,
-                  );
-                  _loadFavs();
-                } catch (_) {}
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    title: const Text('Remove Favourite',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    content: Text('Remove "${item.name}" from your favourites?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel',
+                            style: TextStyle(color: Color(0xFF8BC53F), fontWeight: FontWeight.w600)),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Remove',
+                            style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true) {
+                  try {
+                    await _favService.toggleIngredientFavourite(
+                      item.id,
+                      currentlyFavourited: true,
+                    );
+                    _loadFavs();
+                  } catch (_) {}
+                }
               },
             ),
             if (i < _favIngredients.length - 1)
@@ -1022,6 +1009,7 @@ class _MyFoodTabContent extends StatefulWidget {
 
 class _MyFoodTabContentState extends State<_MyFoodTabContent> {
   final _logService = LogService();
+  final _ingredientService = IngredientService();
   List<_HistoryItem> _items = [];
   bool _loading = true;
   String? _error;
@@ -1136,42 +1124,94 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
     }
   }
 
-  Future<void> _relogItem(_HistoryItem item) async {
+  Future<void> _openHistoryDetails(_HistoryItem item) async {
     if (item.originalId.isEmpty) return;
-    setState(() => _reloggedIds.add(item.originalId));
-    try {
-      final date = widget.logDate ?? DateTime.now();
-      if (item.isMeal) {
-        await _logService.logMeal(
-          date:              date,
-          mealId:            item.originalId,
-          mealType:          item.mealType ?? 'BREAKFAST',
-          portionMultiplier: 1.0,
+
+    if (!item.isMeal) {
+      // Fetch full ingredient or reconstruct from history data
+      FoodItem foodItem;
+      try {
+        foodItem = await _ingredientService.getIngredientById(item.originalId);
+      } catch (_) {
+        final qty = item.quantity ?? 100;
+        final factor = qty > 0 ? 100.0 / qty : 1.0;
+        foodItem = FoodItem(
+          id: item.originalId,
+          name: item.name,
+          kcalPer100: item.calories * factor,
+          proteinPer100: item.protein * factor,
+          carbsPer100: item.carbs * factor,
+          fatPer100: item.fat * factor,
+          unit: item.unit ?? 'g',
+          quantity: qty,
         );
-      } else {
-        await _logService.logIngredient(
-          date:         date,
-          ingredientId: item.originalId,
-          quantity:     item.quantity ?? 100,
-          unit:         item.unit ?? 'g',
-          mealType:     _toApiMealType(widget.mealTitle),
-        );
       }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Added to log'),
-          backgroundColor: Color(0xFF2DC5A2),
-          duration: Duration(seconds: 2),
-        ));
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _reloggedIds.remove(item.originalId));
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Failed: ${e.toString().replaceAll('Exception: ', '')}'),
-          backgroundColor: Colors.red,
-        ));
-      }
+      if (!mounted) return;
+      detail.FoodDetailSheet.show(
+        context: context,
+        item: foodItem,
+        mealName: widget.mealTitle,
+        accentColor: const Color(0xFF2DC5A2),
+        onSaveToMeal: (item, qty) {},
+        onSaveWithMealType: (updatedItem, qty, _) async {
+          await _logService.logIngredient(
+            date: widget.logDate ?? DateTime.now(),
+            ingredientId: updatedItem.id,
+            quantity: qty,
+            unit: updatedItem.unit,
+            mealType: _toApiMealType(widget.mealTitle),
+          );
+          if (mounted) {
+            setState(() => _reloggedIds.add(item.originalId));
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Added to log'),
+              backgroundColor: Color(0xFF2DC5A2),
+              duration: Duration(seconds: 2),
+            ));
+          }
+        },
+      );
+    } else {
+      // Meal history — show portion sheet
+      if (!mounted) return;
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetCtx) => _MealLogSheet(
+          name: item.name,
+          calories: item.calories,
+          proteinGrams: item.protein,
+          carbGrams: item.carbs,
+          fatGrams: item.fat,
+          onLog: (portion) async {
+            Navigator.pop(sheetCtx);
+            try {
+              await _logService.logMeal(
+                date: widget.logDate ?? DateTime.now(),
+                mealId: item.originalId,
+                mealType: item.mealType ?? _toApiMealType(widget.mealTitle),
+                portionMultiplier: portion,
+              );
+              if (mounted) {
+                setState(() => _reloggedIds.add(item.originalId));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Meal logged successfully!'),
+                  backgroundColor: Color(0xFF2DC5A2),
+                  duration: Duration(seconds: 2),
+                ));
+              }
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(e.toString().replaceAll('Exception: ', '')),
+                  backgroundColor: Colors.red,
+                ));
+              }
+            }
+          },
+        ),
+      );
     }
   }
 
@@ -1267,7 +1307,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
           const SizedBox(width: 12),
           GestureDetector(
-            onTap: () => _relogItem(item),
+            onTap: () => _openHistoryDetails(item),
             child: Container(
               width: 36, height: 36,
               decoration: BoxDecoration(
@@ -1746,4 +1786,250 @@ class _BottomBar extends StatelessWidget {
       ),
     );
   }
+}
+
+// ── Meal Log Sheet ─────────────────────────────────────────────────────────────
+
+class _MealLogSheet extends StatefulWidget {
+  final String name;
+  final double calories;
+  final double proteinGrams;
+  final double carbGrams;
+  final double fatGrams;
+  final int? ingredientCount;
+  final int? estimatedTimeMin;
+  final void Function(double portion) onLog;
+
+  const _MealLogSheet({
+    required this.name,
+    required this.calories,
+    required this.proteinGrams,
+    required this.carbGrams,
+    required this.fatGrams,
+    required this.onLog,
+    this.ingredientCount,
+    this.estimatedTimeMin,
+  });
+
+  @override
+  State<_MealLogSheet> createState() => _MealLogSheetState();
+}
+
+class _MealLogSheetState extends State<_MealLogSheet> {
+  double _portion = 1.0;
+
+  static const _kGreen = Color(0xFF8BC53F);
+  static const _kBg    = Color(0xFFF5F7F5);
+
+  @override
+  Widget build(BuildContext context) {
+    final cal     = widget.calories     * _portion;
+    final protein = widget.proteinGrams * _portion;
+    final carbs   = widget.carbGrams    * _portion;
+    final fat     = widget.fatGrams     * _portion;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: _kBg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    width: 36, height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.white, shape: BoxShape.circle,
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: Color(0xFF1A1A1A)),
+                  ),
+                ),
+                const Expanded(
+                  child: Text('Meal Details', textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+                ),
+                const SizedBox(width: 36),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Info card
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: const Color(0xFFEFF7E3), borderRadius: BorderRadius.circular(18)),
+              child: Row(
+                children: [
+                  Container(
+                    width: 60, height: 60,
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                    child: Center(
+                      child: Text(
+                        widget.name.isNotEmpty ? widget.name[0].toUpperCase() : '?',
+                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _kGreen),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.name,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+                        if (widget.ingredientCount != null || widget.estimatedTimeMin != null) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            [
+                              if (widget.ingredientCount != null) '${widget.ingredientCount} ingredients',
+                              if (widget.estimatedTimeMin != null) '${widget.estimatedTimeMin} min',
+                            ].join(' · '),
+                            style: const TextStyle(fontSize: 13, color: Color(0xFF888888)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('${cal.toInt()}',
+                          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: _kGreen)),
+                      const Text('kcal', style: TextStyle(fontSize: 12, color: Color(0xFF888888))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Macro row
+            Row(
+              children: [
+                _SheetMacroBox(label: 'PROTEIN', value: protein.toStringAsFixed(1), unit: 'g',
+                    bg: const Color(0xFFEDE7F6), textColor: const Color(0xFF7E57C2)),
+                const SizedBox(width: 10),
+                _SheetMacroBox(label: 'FAT', value: fat.toStringAsFixed(1), unit: 'g',
+                    bg: const Color(0xFFFFF3E0), textColor: const Color(0xFFFF8C42)),
+                const SizedBox(width: 10),
+                _SheetMacroBox(label: 'CARBS', value: carbs.toStringAsFixed(1), unit: 'g',
+                    bg: const Color(0xFFFFFDE7), textColor: const Color(0xFFFFB300)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Portion picker
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('PORTION SIZE',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _kGreen, letterSpacing: 0.8)),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      for (final p in [0.5, 1.0, 1.5, 2.0])
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: GestureDetector(
+                              onTap: () => setState(() => _portion = p),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: _portion == p ? _kGreen : Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text('${p}x',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                                        color: _portion == p ? Colors.white : Colors.grey[700])),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Log button
+            GestureDetector(
+              onTap: () => widget.onLog(_portion),
+              child: Container(
+                width: double.infinity,
+                height: 54,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF8BC53F), Color(0xFF5E8A1E)],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                  borderRadius: BorderRadius.circular(30),
+                  boxShadow: [BoxShadow(color: _kGreen.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
+                ),
+                child: Center(
+                  child: Text('Log Meal · ${cal.toInt()} kcal',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetMacroBox extends StatelessWidget {
+  final String label, value, unit;
+  final Color bg, textColor;
+
+  const _SheetMacroBox({
+    required this.label, required this.value, required this.unit,
+    required this.bg, required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(label,
+              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: textColor, letterSpacing: 0.5)),
+          const SizedBox(height: 4),
+          RichText(
+            text: TextSpan(children: [
+              TextSpan(text: value,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: textColor)),
+              TextSpan(text: unit,
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+                      color: textColor.withValues(alpha: 0.75))),
+            ]),
+          ),
+        ],
+      ),
+    ),
+  );
 }
