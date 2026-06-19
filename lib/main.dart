@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login.dart';
+import 'features/auth/services/auth.dart';
 import 'features/onboarding/screens/intro_screens.dart';
 
 import 'features/recipes/screens/recipes_screen.dart';
@@ -85,9 +86,30 @@ class _StartupScreenState extends State<_StartupScreen> {
       if (!mounted) return;
 
       if (profileExists == null) {
-        // Token is invalid or expired — clear it and send to login
-        await prefs.remove('access_token');
-        _goToLogin();
+        // Token expired — try refreshing before logging out
+        final refreshed = await AuthService().tryTokenRefresh();
+        if (!mounted) return;
+
+        if (!refreshed) {
+          await prefs.remove('access_token');
+          _goToLogin();
+          return;
+        }
+
+        // Refresh succeeded — check profile with the new token
+        final newToken = prefs.getString('access_token') ?? '';
+        final profileExistsAfterRefresh =
+            await ProfileService().checkProfileExists(newToken);
+        if (!mounted) return;
+
+        if (profileExistsAfterRefresh == true) {
+          _goToHome();
+        } else if (profileExistsAfterRefresh == false) {
+          _goToProfileSetup();
+        } else {
+          await prefs.remove('access_token');
+          _goToLogin();
+        }
       } else if (profileExists) {
         _goToHome();
       } else {
