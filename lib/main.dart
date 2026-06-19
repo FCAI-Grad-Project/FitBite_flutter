@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login.dart';
-import 'features/onbording/screens/onbording.dart';
+import 'features/onboarding/screens/intro_screens.dart';
 
 import 'features/recipes/screens/recipes_screen.dart';
 import 'features/nutration/screens/nutrationHome.dart';
