@@ -4,7 +4,7 @@ import '../themes/onboarding_theme.dart';
 import '../widgets/onboarding_widgets.dart';
 
 // ─── S1: Primary Goal ─────────────────────────────────────────────────────────
-
+  
 class GoalScreen extends StatelessWidget {
   final String? selected;
   final ValueChanged<String> onSelect;
@@ -999,7 +999,7 @@ class DoneScreen extends StatelessWidget {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: cs.primary.withOpacity(0.1),
+              color: cs.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: const Center(
