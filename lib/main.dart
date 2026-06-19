@@ -74,17 +74,29 @@ class _StartupScreenState extends State<_StartupScreen> {
     }
 
     final accessToken = prefs.getString('access_token');
-    if (!mounted) return;
+    if (accessToken == null || accessToken.isEmpty) {
+      if (!mounted) return;
+      _goToLogin();
+      return;
+    }
 
-    if (accessToken != null && accessToken.isNotEmpty) {
-      final profileCompleted = prefs.getBool('profile_completed') ?? false;
-      if (profileCompleted) {
+    try {
+      final profileExists = await ProfileService().checkProfileExists(accessToken);
+      if (!mounted) return;
+
+      if (profileExists == null) {
+        // Token is invalid or expired — clear it and send to login
+        await prefs.remove('access_token');
+        _goToLogin();
+      } else if (profileExists) {
         _goToHome();
       } else {
         _goToProfileSetup();
       }
-    } else {
-      _goToLogin();
+    } catch (_) {
+      // Network error — go to home optimistically since we have a valid token
+      if (!mounted) return;
+      _goToHome();
     }
   }
 

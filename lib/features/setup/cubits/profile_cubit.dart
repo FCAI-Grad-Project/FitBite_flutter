@@ -1,7 +1,6 @@
 // lib/features/setup/cubits/profile_cubit.dart
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'profile_state.dart';
 import '../service/profile_service.dart';
 import '../models/profile_models.dart';
@@ -190,11 +189,6 @@ class ProfileCubit extends Cubit<ProfileState> {
 
       print('📤 Sending Profile Data: ${profileDto.toJson()}');
       await _profileService.setupProfile(profileDto);
-
-      // ✅ 3. الاتنين نجحوا → حفظ profile_completed = true
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('profile_completed', true);
-      print('========== ✅ تم حفظ profile_completed = true ✅ ==========');
 
       emit(const ProfileSetupSuccess('Profile created successfully!'));
 

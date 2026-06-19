@@ -78,6 +78,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       if (response.success && response.accessToken != null) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('access_token', response.accessToken!);
+        await prefs.setBool('onboarding_seen', true);
         if (!mounted) return;
 
         Navigator.pushAndRemoveUntil(

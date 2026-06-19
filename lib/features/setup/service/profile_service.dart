@@ -58,6 +58,28 @@ class ProfileService {
     return UserProfileData.fromJson(body as Map<String, dynamic>);
   }
 
+  /// Returns true if the user has a profile, false if not, null if the token is invalid.
+  /// Throws on network errors — let the caller decide the fallback.
+  Future<bool?> checkProfileExists(String token) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/api/users/me'),
+        headers: {'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body);
+        final profile = body['data']?['profile'];
+        return profile != null;
+      } else if (response.statusCode == 401) {
+        return null; // token expired or invalid
+      }
+      return false;
+    } catch (_) {
+      rethrow;
+    }
+  }
+
   dynamic _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return jsonDecode(response.body);

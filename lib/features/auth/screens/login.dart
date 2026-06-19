@@ -334,9 +334,7 @@
 //     );
 //   }
 // }
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../validator/auth.dart';
 import '../services/auth.dart';
@@ -344,7 +342,7 @@ import 'signup.dart';
 import 'forget_pass.dart';
 import '../../nutration/screens/nutrationHome.dart';
 import '../../../features/setup/screens/profile_screens.dart';
-import '../../../core/constants/api_constants.dart';
+import '../../../features/setup/service/profile_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -389,13 +387,12 @@ class _LoginScreenState extends State<LoginScreen> {
         }
         await prefs.setBool('onboarding_seen', true);
 
-        // ✅ بنسأل السيرفر لو البروفايل موجود
         final token = response.accessToken ?? '';
-        final profileExists = await _checkProfileFromServer(token);
+        final profileExists = await ProfileService().checkProfileExists(token);
 
         if (!mounted) return;
 
-        if (profileExists) {
+        if (profileExists == true) {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (_) => const HomeScreen()),
@@ -419,25 +416,6 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  // ✅ بيشوف من السيرفر لو البروفايل موجود
-  Future<bool> _checkProfileFromServer(String token) async {
-    try {
-      final response = await http.get(
-        Uri.parse('${ApiConstants.baseUrl}/api/users/me'),
-        headers: {'Authorization': 'Bearer $token'},
-      ).timeout(const Duration(seconds: 5));
-
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body);
-        final profile = body['data']?['profile'];
-        return profile != null;
-      }
-      return false;
-    } catch (_) {
-      return false;
     }
   }
 
