@@ -52,6 +52,9 @@ class _FoodLogScreenState extends State<FoodLogScreen>
   String? _errorMessage;
   Timer? _debounce;
 
+  late String _mealTitle;
+  final List<FoodItem> _loggedEntries = [];
+
   List<Meal> _meals = [];
   bool _mealsLoading = false;
   String? _mealsError;
@@ -59,6 +62,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
   @override
   void initState() {
     super.initState();
+    _mealTitle = widget.mealTitle;
     _tabController = TabController(length: widget.tabs.length, vsync: this);
     _tabController.addListener(() => setState(() {}));
     _displayedItems = List.from(widget.items);
@@ -167,11 +171,9 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     return _displayedItems.where((f) => f.name.toLowerCase().contains(_query.toLowerCase())).toList();
   }
 
-  int get _addedCount => _displayedItems.where((f) => f.isAdded).length;
-  
-  double get _totalKcal => _displayedItems
-      .where((f) => f.isAdded)
-      .fold(0.0, (sum, f) => sum + f.scaledKcal(f.quantity));
+  int get _addedCount => _loggedEntries.length;
+
+  double get _totalKcal => _loggedEntries.fold(0.0, (sum, f) => sum + f.scaledKcal(f.quantity));
 
   Future<void> _openFoodDetails(FoodItem item) async {
     FoodItem fullItem = item;
@@ -190,17 +192,27 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     detail.FoodDetailSheet.show(
       context: context,
       item: fullItem,
-      mealName: widget.mealTitle,
+      mealName: _mealTitle,
       accentColor: widget.addButtonColor,
       onSaveToMeal: (updatedItem, quantity) {
         setState(() {
-          final index = _displayedItems.indexWhere((f) => f.id == updatedItem.id);
-          if (index != -1) {
-            updatedItem.logId = _displayedItems[index].logId;
-            _displayedItems[index] = updatedItem;
-          } else {
-            _displayedItems.add(updatedItem);
-          }
+          _loggedEntries.add(FoodItem(
+            id: updatedItem.id,
+            name: updatedItem.name,
+            kcalPer100: updatedItem.kcalPer100,
+            carbsPer100: updatedItem.carbsPer100,
+            proteinPer100: updatedItem.proteinPer100,
+            fatPer100: updatedItem.fatPer100,
+            unit: updatedItem.unit,
+            emoji: updatedItem.emoji,
+            imageUrl: updatedItem.imageUrl,
+            typeName: updatedItem.typeName,
+            quantity: updatedItem.quantity,
+            logId: updatedItem.logId,
+            isAdded: true,
+          ));
+          final idx = _displayedItems.indexWhere((f) => f.id == updatedItem.id);
+          if (idx == -1) _displayedItems.add(updatedItem);
         });
       },
       onStarToggled: () => setState(() {}),
@@ -216,17 +228,93 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     );
   }
 
+  void _showLoggedItemsSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _LoggedItemsSheet(
+        mealTitle: _mealTitle,
+        entries: List.from(_loggedEntries),
+        onItemTap: (item, index) async {
+          Navigator.pop(context);
+          await _openFoodDetailsForUpdate(item, index);
+        },
+        onRemove: (index) {
+          setState(() => _loggedEntries.removeAt(index));
+          Navigator.pop(context);
+          if (_loggedEntries.isNotEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => _showLoggedItemsSheet());
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _openFoodDetailsForUpdate(FoodItem item, int entryIndex) async {
+    FoodItem fullItem = item;
+    try {
+      fullItem = await _ingredientService.getIngredientById(item.id);
+      fullItem.isAdded = true;
+      fullItem.isStarred = item.isStarred;
+      fullItem.quantity = item.quantity;
+      fullItem.logId = item.logId;
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    detail.FoodDetailSheet.show(
+      context: context,
+      item: fullItem,
+      mealName: _mealTitle,
+      accentColor: widget.addButtonColor,
+      onSaveToMeal: (updatedItem, quantity) {
+        setState(() {
+          if (entryIndex < _loggedEntries.length) {
+            _loggedEntries[entryIndex] = FoodItem(
+              id: updatedItem.id,
+              name: updatedItem.name,
+              kcalPer100: updatedItem.kcalPer100,
+              carbsPer100: updatedItem.carbsPer100,
+              proteinPer100: updatedItem.proteinPer100,
+              fatPer100: updatedItem.fatPer100,
+              unit: updatedItem.unit,
+              emoji: updatedItem.emoji,
+              imageUrl: updatedItem.imageUrl,
+              typeName: updatedItem.typeName,
+              quantity: updatedItem.quantity,
+              logId: updatedItem.logId,
+              isAdded: true,
+            );
+          }
+        });
+      },
+      onStarToggled: () => setState(() {}),
+      onRemoveFromLog: () {
+        setState(() {
+          if (entryIndex < _loggedEntries.length) {
+            _loggedEntries.removeAt(entryIndex);
+          }
+        });
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: _AppBar(
-        searchController: _searchController,
+        mealTitle: _mealTitle,
         onScanCamera: widget.onScanCamera,
-        mealTitle: widget.mealTitle,
+        onMealTypeChanged: (t) => setState(() => _mealTitle = t),
       ),
       body: Column(
         children: [
+          _SearchBarWidget(
+            controller: _searchController,
+            mealTitle: _mealTitle,
+          ),
           _TabBar(controller: _tabController, tabs: widget.tabs),
           Expanded(
             child: TabBarView(
@@ -242,7 +330,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                 // 'My Food' Tab
                 _MyFoodTabContent(
                   logDate: widget.logDate,
-                  mealTitle: widget.mealTitle,
+                  mealTitle: _mealTitle,
                 ),
 
                 // 'Meals' Tab
@@ -254,22 +342,23 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                   onRefresh: _loadMeals,
                   showSearchHint: _query.isEmpty,
                   logDate: widget.logDate,
-                  mealTitle: widget.mealTitle,
+                  mealTitle: _mealTitle,
                 ),
 
                 // 'Favourites' Tab
                 _FavouritesTabContent(
-                  mealTitle: widget.mealTitle,
+                  mealTitle: _mealTitle,
                   logDate: widget.logDate,
                   onIngredientLogged: (item, qty) {
                     setState(() {
-                      final index = _displayedItems.indexWhere((f) => f.id == item.id);
-                      if (index != -1) {
-                        item.logId = _displayedItems[index].logId;
-                        _displayedItems[index] = item;
-                      } else {
-                        _displayedItems.add(item);
-                      }
+                      _loggedEntries.add(FoodItem(
+                        id: item.id, name: item.name,
+                        kcalPer100: item.kcalPer100, carbsPer100: item.carbsPer100,
+                        proteinPer100: item.proteinPer100, fatPer100: item.fatPer100,
+                        unit: item.unit, emoji: item.emoji, imageUrl: item.imageUrl,
+                        typeName: item.typeName,
+                        quantity: qty, logId: item.logId, isAdded: true,
+                      ));
                     });
                   },
                 ),
@@ -278,13 +367,12 @@ class _FoodLogScreenState extends State<FoodLogScreen>
           ),
           _BottomBar(
             mealEmoji: widget.mealEmoji,
-            mealTitle: widget.mealTitle,
+            mealTitle: _mealTitle,
             addedCount: _addedCount,
             totalKcal: _totalKcal,
+            onShowItems: _loggedEntries.isNotEmpty ? _showLoggedItemsSheet : null,
             onDone: () {
-              // Include all items that are logged (have logId) so they are never deleted by _syncLog
-              final done = _displayedItems.where((f) => f.logId != null || f.isAdded).toList();
-              widget.onDone?.call(done);
+              widget.onDone?.call(_loggedEntries);
               Navigator.pop(context);
             },
           ),
@@ -863,21 +951,14 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
                 final item = _favIngredients[i];
                 final confirmed = await showDialog<bool>(
                   context: context,
-                  builder: (ctx) => AlertDialog(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    title: const Text('Remove Favourite',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  builder: (d) => AlertDialog(
+                    title: const Text('Remove from favourites', style: TextStyle(fontWeight: FontWeight.w700)),
                     content: Text('Remove "${item.name}" from your favourites?'),
                     actions: [
+                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
                       TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Cancel',
-                            style: TextStyle(color: Color(0xFF8BC53F), fontWeight: FontWeight.w600)),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text('Remove',
-                            style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+                        onPressed: () => Navigator.pop(d, true),
+                        child: const Text('Remove', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
                       ),
                     ],
                   ),
@@ -1628,13 +1709,9 @@ class _FoodRow extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
-                color: item.isAdded ? const Color(0xFF8BC53F) : Colors.transparent,
+                color: Colors.transparent,
               ),
-              child: Icon(
-                item.isAdded ? Icons.check : Icons.add,
-                size: 20,
-                color: item.isAdded ? Colors.white : const Color(0xFF8BC53F),
-              ),
+              child: const Icon(Icons.add, size: 20, color: Color(0xFF8BC53F)),
             ),
           ),
         ],
@@ -1644,57 +1721,83 @@ class _FoodRow extends StatelessWidget {
 }
 
 class _AppBar extends StatelessWidget implements PreferredSizeWidget {
-  final TextEditingController searchController;
-  final VoidCallback? onScanCamera;
   final String mealTitle;
-  const _AppBar({required this.searchController, this.onScanCamera, this.mealTitle = 'Breakfast'});
+  final VoidCallback? onScanCamera;
+  final void Function(String)? onMealTypeChanged;
+
+  const _AppBar({required this.mealTitle, this.onScanCamera, this.onMealTypeChanged});
+
+  static const _kTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+  static const _kIcons = [Icons.wb_sunny_rounded, Icons.restaurant_rounded, Icons.nights_stay_rounded, Icons.cookie_outlined];
+  static const _kColors = [Color(0xFFFF8C42), Color(0xFF2DC5A2), Color(0xFF7E57C2), Color(0xFFEC407A)];
 
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => const Size.fromHeight(56);
+
+  void _pickMealType(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Container(width: 40, height: 4,
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(height: 12),
+            const Text('Log to Meal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            for (int i = 0; i < _kTypes.length; i++)
+              ListTile(
+                leading: Container(
+                  width: 36, height: 36,
+                  decoration: BoxDecoration(color: _kColors[i].withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Icon(_kIcons[i], color: _kColors[i], size: 20),
+                ),
+                title: Text(_kTypes[i], style: const TextStyle(fontWeight: FontWeight.w600)),
+                trailing: mealTitle.toLowerCase() == _kTypes[i].toLowerCase()
+                    ? const Icon(Icons.check_rounded, color: Color(0xFF8BC53F))
+                    : null,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onMealTypeChanged?.call(_kTypes[i]);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    const kGreen = Color(0xFF8BC53F);
-    final displayTitle = mealTitle[0].toUpperCase() + mealTitle.substring(1).toLowerCase();
+    final display = mealTitle[0].toUpperCase() + mealTitle.substring(1).toLowerCase();
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 0,
-      automaticallyImplyLeading: false,
-      title: Row(
-        children: [
-          IconButton(icon: const Icon(Icons.arrow_back, color: Colors.black54), onPressed: () => Navigator.pop(context)),
-          Expanded(
-            child: Container(
-              height: 44,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F7F5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: kGreen, width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: kGreen.withValues(alpha: 0.08),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: TextField(
-                controller: searchController,
-                style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A1A)),
-                decoration: InputDecoration(
-                  hintText: 'What did you have for $displayTitle?',
-                  hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF8BC53F)),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(icon: const Icon(Icons.camera_alt_outlined, color: Colors.grey), onPressed: onScanCamera),
-        ],
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back, color: Colors.black54),
+        onPressed: () => Navigator.pop(context),
       ),
+      title: GestureDetector(
+        onTap: () => _pickMealType(context),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(display,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+            const SizedBox(width: 2),
+            const Icon(Icons.arrow_drop_down_rounded, color: Colors.black54, size: 22),
+          ],
+        ),
+      ),
+      centerTitle: true,
+      actions: [
+        IconButton(icon: const Icon(Icons.camera_alt_outlined, color: Colors.grey), onPressed: onScanCamera),
+      ],
     );
   }
 }
@@ -1727,7 +1830,16 @@ class _BottomBar extends StatelessWidget {
   final int addedCount;
   final double totalKcal;
   final VoidCallback onDone;
-  const _BottomBar({required this.mealEmoji, required this.mealTitle, required this.addedCount, required this.totalKcal, required this.onDone});
+  final VoidCallback? onShowItems;
+
+  const _BottomBar({
+    required this.mealEmoji,
+    required this.mealTitle,
+    required this.addedCount,
+    required this.totalKcal,
+    required this.onDone,
+    this.onShowItems,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1740,22 +1852,32 @@ class _BottomBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Count circle
-          Container(
-            width: 46, height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF8BC53F), width: 2),
-            ),
-            child: Center(
-              child: Text(
-                '$addedCount',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
+          GestureDetector(
+            onTap: addedCount > 0 ? onShowItems : null,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F7F5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE0E0E0)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('$addedCount Added',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+                  const Text(' | ', style: TextStyle(fontSize: 13, color: Colors.grey)),
+                  Text('${totalKcal.toInt()} kcal',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8BC53F))),
+                  if (addedCount > 0) ...[
+                    const SizedBox(width: 2),
+                    const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.grey),
+                  ],
+                ],
               ),
             ),
           ),
-          const SizedBox(width: 16),
-          // Done button with gradient
+          const SizedBox(width: 12),
           Expanded(
             child: GestureDetector(
               onTap: onDone,
@@ -1768,13 +1890,7 @@ class _BottomBar extends StatelessWidget {
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(30),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF72AA12).withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+                  boxShadow: [BoxShadow(color: const Color(0xFF72AA12).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
                 ),
                 child: const Center(
                   child: Text('Done', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
@@ -1994,6 +2110,136 @@ class _MealLogSheetState extends State<_MealLogSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Search Bar ────────────────────────────────────────────────────────────────
+
+class _SearchBarWidget extends StatelessWidget {
+  final TextEditingController controller;
+  final String mealTitle;
+
+  const _SearchBarWidget({required this.controller, required this.mealTitle});
+
+  @override
+  Widget build(BuildContext context) {
+    const kGreen = Color(0xFF8BC53F);
+    final display = mealTitle[0].toUpperCase() + mealTitle.substring(1).toLowerCase();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Container(
+        height: 44,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F7F5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: kGreen, width: 1.5),
+          boxShadow: [BoxShadow(color: kGreen.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))],
+        ),
+        child: TextField(
+          controller: controller,
+          style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A1A)),
+          decoration: InputDecoration(
+            hintText: 'What did you have for $display?',
+            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+            prefixIcon: const Icon(Icons.search_rounded, size: 20, color: kGreen),
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Logged Items Sheet ────────────────────────────────────────────────────────
+
+class _LoggedItemsSheet extends StatelessWidget {
+  final String mealTitle;
+  final List<FoodItem> entries;
+  final void Function(FoodItem item, int index) onItemTap;
+  final void Function(int index) onRemove;
+
+  const _LoggedItemsSheet({
+    required this.mealTitle,
+    required this.entries,
+    required this.onItemTap,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final display = mealTitle[0].toUpperCase() + mealTitle.substring(1).toLowerCase();
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 8),
+          Container(
+            width: 40, height: 4,
+            decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Text(display,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+                const Spacer(),
+                Text('${entries.length} item${entries.length == 1 ? '' : 's'}',
+                    style: const TextStyle(fontSize: 13, color: Colors.grey)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.5),
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              itemCount: entries.length,
+              separatorBuilder: (ctx2, i2) => const Divider(height: 1),
+              itemBuilder: (ctx, i) {
+                final item = entries[i];
+                final kcal = item.scaledKcal(item.quantity);
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                  leading: Container(
+                    width: 42, height: 42,
+                    decoration: BoxDecoration(color: const Color(0xFFEFF7E3), borderRadius: BorderRadius.circular(10)),
+                    child: Center(
+                      child: item.emoji != null && item.emoji!.isNotEmpty
+                          ? Text(item.emoji!, style: const TextStyle(fontSize: 22))
+                          : Text(
+                              item.name.isNotEmpty ? item.name[0].toUpperCase() : '?',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF8BC53F)),
+                            ),
+                    ),
+                  ),
+                  title: Text(item.name,
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    '${kcal.toInt()} kcal · ${item.quantity.toInt()} ${item.unit}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                    onPressed: () => onRemove(i),
+                  ),
+                  onTap: () => onItemTap(item, i),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
       ),
     );
   }

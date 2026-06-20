@@ -153,23 +153,7 @@ class ProfileCubit extends Cubit<ProfileState> {
     emit(const ProfileSubmitting());
 
     try {
-      // ✅ 1. الحساسيات الأول
-      for (String allergyId in _allergyIds) {
-        try {
-          await _allergyService.addAllergy(allergyId, 'MEDIUM');
-          print('✅ Allergy added: ${AllergyService.getAllergyNameById(allergyId)}');
-        } catch (e) {
-          print('❌ Allergy failed: ${AllergyService.getAllergyNameById(allergyId)} - $e');
-          emit(AllergyAddError(
-            allergyName: AllergyService.getAllergyNameById(allergyId),
-            error: e.toString(),
-          ));
-          emit(ProfileSetupError('Failed to save allergy: ${AllergyService.getAllergyNameById(allergyId)}'));
-          return;
-        }
-      }
-
-      // ✅ 2. البروفايل بعد ما الحساسيات نجحت
+      // 1. Create the profile first so allergies can be linked to it
       final profileDto = ProfileSetupDto(
         name: _username!,
         gender: _parseGender(_gender!),
@@ -189,6 +173,17 @@ class ProfileCubit extends Cubit<ProfileState> {
 
       print('📤 Sending Profile Data: ${profileDto.toJson()}');
       await _profileService.setupProfile(profileDto);
+
+      // 2. Add allergies after the profile exists
+      for (String allergyId in _allergyIds) {
+        try {
+          await _allergyService.addAllergy(allergyId, 'MEDIUM');
+        } catch (e) {
+          print('❌ Allergy failed: ${AllergyService.getAllergyNameById(allergyId)} - $e');
+          emit(ProfileSetupError('Failed to save allergy: ${AllergyService.getAllergyNameById(allergyId)}'));
+          return;
+        }
+      }
 
       emit(const ProfileSetupSuccess('Profile created successfully!'));
 
