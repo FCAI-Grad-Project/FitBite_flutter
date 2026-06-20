@@ -156,20 +156,19 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
 
       final ingredients = rawIngs.map(_LoggedIngredient.fromJson).toList();
 
-      // Fetch missing ingredient details (name/macros not returned inline by the API)
+      // Fetch missing ingredient details in parallel
       final ingredientService = IngredientService();
-      for (final ing in ingredients) {
-        if ((ing.name.isEmpty || ing.calPer100 == 0) && ing.ingredientId.isNotEmpty) {
-          try {
-            final fetched = await ingredientService.getIngredientById(ing.ingredientId);
-            ing.name       = fetched.name;
-            ing.calPer100  = fetched.kcalPer100;
-            ing.protPer100 = fetched.proteinPer100;
-            ing.carbPer100 = fetched.carbsPer100;
-            ing.fatPer100  = fetched.fatPer100;
-          } catch (_) {}
-        }
-      }
+      final needsFetch = ingredients.where((ing) => (ing.name.isEmpty || ing.calPer100 == 0) && ing.ingredientId.isNotEmpty).toList();
+      await Future.wait(needsFetch.map((ing) async {
+        try {
+          final fetched = await ingredientService.getIngredientById(ing.ingredientId);
+          ing.name       = fetched.name;
+          ing.calPer100  = fetched.kcalPer100;
+          ing.protPer100 = fetched.proteinPer100;
+          ing.carbPer100 = fetched.carbsPer100;
+          ing.fatPer100  = fetched.fatPer100;
+        } catch (_) {}
+      }));
 
       if (mounted) {
         setState(() {
