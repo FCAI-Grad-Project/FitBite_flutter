@@ -1015,7 +1015,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         builder: (_) => log_screen.FoodLogScreen(
           mealTitle: label, mealEmoji: emoji, logDate: _date,
           items: List.from(_ingredients[type]!),
-          onDone: (added) {
+          onDone: (added, _) {
             setState(() => _ingredients[type] = added);
             _syncLog(type, old, added);
           },

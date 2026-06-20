@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/log_service.dart';
 import '../services/ingredient_service.dart';
+import '../services/meal_service.dart';
 import 'logFood.dart';
 
 // ─── Colors ──────────────────────────────────────────────────────────────────
@@ -31,9 +32,9 @@ class _LoggedMeal {
   final String name;
   final String mealType;
   double portionMultiplier;
-  final double baseProtein;
-  final double baseCarbs;
-  final double baseFat;
+  double baseProtein;
+  double baseCarbs;
+  double baseFat;
 
   _LoggedMeal({
     required this.id,
@@ -167,6 +168,18 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           ing.protPer100 = fetched.proteinPer100;
           ing.carbPer100 = fetched.carbsPer100;
           ing.fatPer100  = fetched.fatPer100;
+        } catch (_) {}
+      }));
+
+      // Fetch missing meal details in parallel (same pattern as ingredients)
+      final mealService = MealService();
+      final needsMealFetch = meals.where((m) => m.baseProtein == 0 && m.baseCarbs == 0 && m.baseFat == 0 && m.mealId.isNotEmpty).toList();
+      await Future.wait(needsMealFetch.map((m) async {
+        try {
+          final fetched = await mealService.getMealById(m.mealId);
+          m.baseProtein = fetched.proteinGrams;
+          m.baseCarbs   = fetched.carbGrams;
+          m.baseFat     = fetched.fatGrams;
         } catch (_) {}
       }));
 
@@ -343,7 +356,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
       centerTitle: true,
       actions: [
         IconButton(
-          icon: const Icon(Icons.refresh_rounded, color: Colors.grey),
+          icon: const Icon(Icons.refresh_rounded, color: Color(0xFF8BC53F)),
           onPressed: _load,
         ),
       ],
@@ -425,11 +438,11 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => FoodLogScreen(
-          mealTitle: 'Log Food',
+          mealTitle: 'Breakfast',
           mealEmoji: '🍽',
           items: const [],
           logDate: _date,
-          onDone: (_) => _load(),
+          onDone: (_, __) => _load(),
         ),
       ),
     );

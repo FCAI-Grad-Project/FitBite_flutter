@@ -14,7 +14,7 @@ class FoodLogScreen extends StatefulWidget {
   final String mealEmoji;
   final List<FoodItem> items; // Initial items from previous session/home
   final List<String> tabs;
-  final void Function(List<FoodItem>)? onDone;
+  final void Function(List<FoodItem>, String mealType)? onDone;
   final VoidCallback? onScanCamera;
   final Color addButtonColor;
   final DateTime? logDate;
@@ -88,7 +88,8 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         search: _query,
         limit: _query.isEmpty ? 20 : 50,
       );
-      setState(() => _meals = meals);
+      final seenIds = <String>{};
+      setState(() => _meals = meals.where((m) => seenIds.add(m.id)).toList());
     } catch (e) {
       debugPrint("Error loading meals: $e");
       setState(() => _mealsError = e.toString().replaceAll('Exception: ', ''));
@@ -173,6 +174,23 @@ class _FoodLogScreenState extends State<FoodLogScreen>
   }
 
   int get _addedCount => _loggedEntries.length;
+
+  void _onExternalItemLogged(String name, double kcal) {
+    setState(() {
+      _loggedEntries.add(FoodItem(
+        id: 'ext_${DateTime.now().millisecondsSinceEpoch}',
+        name: name,
+        kcalPer100: kcal,
+        carbsPer100: 0,
+        proteinPer100: 0,
+        fatPer100: 0,
+        unit: 'g',
+        quantity: 100,
+        isAdded: true,
+        logId: 'external', // already logged by its own handler — skip in _syncLog
+      ));
+    });
+  }
 
   double get _totalKcal => _loggedEntries.fold(0.0, (sum, f) => sum + f.scaledKcal(f.quantity));
 
@@ -311,7 +329,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
               children: [
                 // 'All' Tab
                 _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)))
+                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF8BC53F)))
                   : _errorMessage != null
                     ? _ErrorState(message: _errorMessage!, onRetry: _loadIngredients)
                     : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onItemTap: _openFoodDetails, onAddPressed: _openFoodDetails, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
@@ -320,6 +338,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                 _MyFoodTabContent(
                   logDate: widget.logDate,
                   mealTitle: _mealTitle,
+                  onItemLogged: _onExternalItemLogged,
                 ),
 
                 // 'Meals' Tab
@@ -332,12 +351,14 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                   showSearchHint: _query.isEmpty,
                   logDate: widget.logDate,
                   mealTitle: _mealTitle,
+                  onMealLogged: _onExternalItemLogged,
                 ),
 
                 // 'Favourites' Tab
                 _FavouritesTabContent(
                   mealTitle: _mealTitle,
                   logDate: widget.logDate,
+                  onMealLogged: _onExternalItemLogged,
                   onIngredientLogged: (item, qty) {
                     setState(() {
                       _loggedEntries.add(FoodItem(
@@ -361,7 +382,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
             totalKcal: _totalKcal,
             onShowItems: _loggedEntries.isNotEmpty ? _showLoggedItemsSheet : null,
             onDone: () {
-              widget.onDone?.call(_loggedEntries);
+              widget.onDone?.call(_loggedEntries, _mealTitle);
               Navigator.pop(context);
             },
           ),
@@ -380,6 +401,7 @@ class _MealsTabContent extends StatefulWidget {
   final bool showSearchHint;
   final DateTime? logDate;
   final String mealTitle;
+  final void Function(String name, double kcal)? onMealLogged;
 
   const _MealsTabContent({
     required this.meals,
@@ -390,6 +412,7 @@ class _MealsTabContent extends StatefulWidget {
     this.showSearchHint = false,
     this.logDate,
     this.mealTitle = 'Breakfast',
+    this.onMealLogged,
   });
 
   @override
@@ -474,7 +497,7 @@ class _MealsTabContentState extends State<_MealsTabContent> {
           // Meals list
           Expanded(
             child: widget.isLoading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF8E24AA)))
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF8BC53F)))
                 : widget.errorMessage != null
                     ? _ErrorState(message: widget.errorMessage!, onRetry: widget.onRetry)
                     : widget.meals.isEmpty
@@ -497,6 +520,7 @@ class _MealsTabContentState extends State<_MealsTabContent> {
                                 logMealType: _toApiMealType(widget.mealTitle),
                                 isFavourited: _favIds.contains(meal.id),
                                 onFavChanged: (newState) => _onFavChanged(meal.id, newState),
+                                onLogged: (name, kcal) => widget.onMealLogged?.call(name, kcal),
                                 onEdit: () async {
                                   final result = await Navigator.push(ctx, MaterialPageRoute(builder: (_) => CreateMealScreen(meal: meal)));
                                   if (result != null) widget.onRefresh();
@@ -548,6 +572,7 @@ class _MealCard extends StatefulWidget {
   final void Function(bool newState)? onFavChanged;
   final DateTime? logDate;
   final String logMealType;
+  final void Function(String name, double kcal)? onLogged;
 
   const _MealCard({
     required this.meal,
@@ -557,6 +582,7 @@ class _MealCard extends StatefulWidget {
     this.onFavChanged,
     this.logDate,
     this.logMealType = 'BREAKFAST',
+    this.onLogged,
   });
 
   @override
@@ -627,11 +653,7 @@ class _MealCardState extends State<_MealCard> {
       final id = (result['id'] ?? result['log_meal_id'])?.toString();
       if (id != null && mounted) {
         setState(() => _logMealId = id);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Meal logged successfully!'),
-          backgroundColor: Color(0xFF2DC5A2),
-          duration: Duration(seconds: 2),
-        ));
+        widget.onLogged?.call(widget.meal.name, widget.meal.totalCalories);
       }
     } catch (e) {
       if (mounted) {
@@ -745,13 +767,9 @@ class _MealCardState extends State<_MealCard> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
-                          color: _logMealId != null ? const Color(0xFF8BC53F) : Colors.transparent,
+                          color: Colors.transparent,
                         ),
-                        child: Icon(
-                          _logMealId != null ? Icons.check : Icons.add,
-                          color: _logMealId != null ? Colors.white : const Color(0xFF8BC53F),
-                          size: 20,
-                        ),
+                        child: const Icon(Icons.add, color: Color(0xFF8BC53F), size: 20),
                       ),
                     ),
               const SizedBox(width: 4),
@@ -794,10 +812,11 @@ class _MealCardState extends State<_MealCard> {
 
 class _FavouritesTabContent extends StatefulWidget {
   final void Function(FoodItem item, double qty)? onIngredientLogged;
+  final void Function(String name, double kcal)? onMealLogged;
   final String mealTitle;
   final DateTime? logDate;
 
-  const _FavouritesTabContent({this.onIngredientLogged, this.mealTitle = 'Meal', this.logDate});
+  const _FavouritesTabContent({this.onIngredientLogged, this.onMealLogged, this.mealTitle = 'Meal', this.logDate});
 
   @override
   State<_FavouritesTabContent> createState() => _FavouritesTabContentState();
@@ -849,9 +868,9 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
   Future<void> _loadFavs() async {
     setState(() => _loading = true);
     try {
-      // Get IDs from both favourites APIs in parallel
-      final mealIds = await _favService.getFavouriteMealIds();
-      final ingIds  = await _favService.getIngredientFavouriteIds();
+      // Get IDs from both favourites APIs in parallel, deduplicate
+      final mealIds = (await _favService.getFavouriteMealIds()).toSet().toList();
+      final ingIds  = (await _favService.getIngredientFavouriteIds()).toSet().toList();
 
       // Fetch all in parallel
       final mealResults = await Future.wait(
@@ -876,7 +895,7 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)));
+      return const Center(child: CircularProgressIndicator(color: Color(0xFF8BC53F)));
     }
 
     final hasIngredients = _favIngredients.isNotEmpty;
@@ -979,6 +998,7 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
               logDate: widget.logDate,
               logMealType: _toApiMealType(widget.mealTitle),
               isFavourited: true,
+              onLogged: (name, kcal) => widget.onMealLogged?.call(name, kcal),
               onFavChanged: (newState) {
                 if (!newState) {
                   setState(() => _favMeals.removeWhere((m) => m.id == _favMeals[index].id));
@@ -1069,7 +1089,8 @@ class _HistoryItem {
 class _MyFoodTabContent extends StatefulWidget {
   final DateTime? logDate;
   final String mealTitle;
-  const _MyFoodTabContent({this.logDate, this.mealTitle = 'Meal'});
+  final void Function(String name, double kcal)? onItemLogged;
+  const _MyFoodTabContent({this.logDate, this.mealTitle = 'Meal', this.onItemLogged});
 
   @override
   State<_MyFoodTabContent> createState() => _MyFoodTabContentState();
@@ -1162,7 +1183,10 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
       }
 
       items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      if (mounted) setState(() => _items = items);
+      // Deduplicate by originalId — keep the most recent entry per item
+      final seen = <String>{};
+      final distinct = items.where((i) => seen.add(i.originalId)).toList();
+      if (mounted) setState(() => _items = distinct);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString().replaceAll('Exception: ', ''));
     } finally {
@@ -1232,11 +1256,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
           );
           if (mounted) {
             setState(() => _reloggedIds.add(item.originalId));
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Added to log'),
-              backgroundColor: Color(0xFF2DC5A2),
-              duration: Duration(seconds: 2),
-            ));
+            widget.onItemLogged?.call(item.name, item.calories);
           }
         },
       );
@@ -1264,11 +1284,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
               );
               if (mounted) {
                 setState(() => _reloggedIds.add(item.originalId));
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Meal logged successfully!'),
-                  backgroundColor: Color(0xFF2DC5A2),
-                  duration: Duration(seconds: 2),
-                ));
+                widget.onItemLogged?.call(item.name, item.calories);
               }
             } catch (e) {
               if (mounted) {
@@ -1286,7 +1302,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: Color(0xFF2DC5A2)));
+    if (_loading) return const Center(child: CircularProgressIndicator(color: Color(0xFF8BC53F)));
     if (_error != null) return _ErrorState(message: _error!, onRetry: _load);
     if (_items.isEmpty) {
       return Center(
@@ -1314,7 +1330,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
 
     return RefreshIndicator(
       onRefresh: _load,
-      color: const Color(0xFF2DC5A2),
+      color: const Color(0xFF8BC53F),
       child: ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: [
@@ -1387,13 +1403,9 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
-                color: _reloggedIds.contains(item.originalId) ? const Color(0xFF8BC53F) : Colors.transparent,
+                color: Colors.transparent,
               ),
-              child: Icon(
-                _reloggedIds.contains(item.originalId) ? Icons.check : Icons.add,
-                color: _reloggedIds.contains(item.originalId) ? Colors.white : const Color(0xFF8BC53F),
-                size: 20,
-              ),
+              child: const Icon(Icons.add, color: Color(0xFF8BC53F), size: 20),
             ),
           ),
         ],
@@ -1602,10 +1614,9 @@ class _FavIngredientRow extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
-                color: item.isAdded ? const Color(0xFF8BC53F) : Colors.transparent,
+                color: Colors.transparent,
               ),
-              child: Icon(item.isAdded ? Icons.check : Icons.add,
-                  size: 20, color: item.isAdded ? Colors.white : const Color(0xFF8BC53F)),
+              child: const Icon(Icons.add, size: 20, color: Color(0xFF8BC53F)),
             ),
           ),
         ],

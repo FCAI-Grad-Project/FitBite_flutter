@@ -205,7 +205,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
           mealEmoji: '🥗',
           items: const [],
           addButtonColor: kTeal,
-          onDone: (items) => picked = items,
+          onDone: (items, _) => picked = items,
         ),
       ),
     );

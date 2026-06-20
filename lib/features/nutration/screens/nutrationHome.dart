@@ -890,9 +890,17 @@ class _HomeScreenState extends State<HomeScreen> {
           mealEmoji: emoji,
           logDate: _date,
           items: List.from(_mealItems[type]!),
-          onDone: (addedItems) {
-            setState(() => _mealItems[type] = addedItems);
-            _syncLog(type, oldItems, addedItems);
+          onDone: (addedItems, mealType) {
+            final finalType = _parseMealType(mealType);
+            if (finalType == type) {
+              setState(() => _mealItems[type] = addedItems);
+              _syncLog(type, oldItems, addedItems);
+            } else {
+              // User changed meal type in AppBar — log items under the new type
+              // Use empty old list so no existing items of the new type are deleted
+              setState(() => _mealItems[finalType] = addedItems);
+              _syncLog(finalType, const [], addedItems);
+            }
           },
         ),
       ),
