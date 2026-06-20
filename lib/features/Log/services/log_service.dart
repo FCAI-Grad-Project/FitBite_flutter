@@ -114,9 +114,13 @@ class LogService {
       debugPrint("logIngredient ${response.statusCode}: ${response.body}");
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
+      final msg = (res['message'] as String?) ?? '';
+      if (msg.toLowerCase().contains('100g') || msg.toLowerCase().contains('portion')) {
+        throw Exception('This ingredient cannot be logged — nutrition data is incomplete.');
+      }
       final errors = res['errors'];
       final detail = errors != null ? errors.toString() : response.body;
-      throw Exception("${res['message'] ?? 'HTTP ${response.statusCode}'} | $detail");
+      throw Exception("${msg.isNotEmpty ? msg : 'HTTP ${response.statusCode}'} | $detail");
     } catch (e) {
       debugPrint("Error logging ingredient: $e");
       throw Exception(e.toString());

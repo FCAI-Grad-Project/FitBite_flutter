@@ -9,6 +9,7 @@ import '../services/meal_service.dart';
 import '../services/ingredient_service.dart';
 import '../services/favourite_service.dart';
 import 'food_details_sheet.dart' as detail;
+import 'logFood.dart';
 
 // Internal model for form ingredients
 class _IngredientEntry {
@@ -195,22 +196,40 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
   }
 
   Future<void> _addIngredient() async {
-    final entry = await showModalBottomSheet<_IngredientEntry>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _IngredientPickerSheet(),
+    List<FoodItem>? picked;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FoodLogScreen(
+          mealTitle: 'Ingredients',
+          mealEmoji: '🥗',
+          items: const [],
+          addButtonColor: kTeal,
+          onDone: (items) => picked = items,
+        ),
+      ),
     );
-    if (entry != null) {
-      setState(() {
-        final idx = _ingredients.indexWhere((i) => i.id == entry.id);
+    if (picked == null || !mounted) return;
+    setState(() {
+      for (final item in picked!) {
+        if (!item.isAdded) continue;
+        final idx = _ingredients.indexWhere((i) => i.id == item.id);
         if (idx != -1) {
-          _ingredients[idx].quantity += entry.quantity;
+          _ingredients[idx].quantity += item.quantity > 0 ? item.quantity : 100;
         } else {
-          _ingredients.add(entry);
+          _ingredients.add(_IngredientEntry(
+            id: item.id,
+            name: item.name,
+            quantity: item.quantity > 0 ? item.quantity : 100,
+            unit: item.unit,
+            kcalPer100: item.kcalPer100,
+            proteinPer100: item.proteinPer100,
+            carbsPer100: item.carbsPer100,
+            fatPer100: item.fatPer100,
+          ));
         }
-      });
-    }
+      }
+    });
   }
 
   void _removeIngredient(int index) {
@@ -486,6 +505,8 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
                 hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
                 filled: true,
                 fillColor: const Color(0xFFF8F8F8),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: kTeal, width: 1.5)),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
                 contentPadding: const EdgeInsets.all(14),
               ),

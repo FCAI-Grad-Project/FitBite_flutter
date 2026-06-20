@@ -56,7 +56,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       case 1: return 'LIGHTLY_ACTIVE';
       case 2: return 'MODERATELY_ACTIVE';
       case 3: return 'VERY_ACTIVE';
-      case 4: return 'ATHLETE';
+      case 4: return 'EXTRA_ACTIVE';
       default: return 'MODERATELY_ACTIVE';
     }
   }
@@ -213,7 +213,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       case 1: return ActivityLevel.LIGHTLY_ACTIVE;
       case 2: return ActivityLevel.MODERATELY_ACTIVE;
       case 3: return ActivityLevel.VERY_ACTIVE;
-      case 4: return ActivityLevel.ATHLETE;
+      case 4: return ActivityLevel.EXTRA_ACTIVE;
       default: return ActivityLevel.MODERATELY_ACTIVE;
     }
   }

@@ -1,7 +1,7 @@
 // lib/features/setup/models/profile_models.dart
 
 enum Gender { MALE, FEMALE, OTHER }
-enum ActivityLevel { SEDENTARY, LIGHTLY_ACTIVE, MODERATELY_ACTIVE, VERY_ACTIVE, ATHLETE }
+enum ActivityLevel { SEDENTARY, LIGHTLY_ACTIVE, MODERATELY_ACTIVE, VERY_ACTIVE, EXTRA_ACTIVE }
 enum ProgressPace { SLOW, BALANCED, FAST }
 enum CookingSkill { BEGINNER, INTERMEDIATE, ADVANCED }
 enum BodyType { ECTOMORPH, MESOMORPH, ENDOMORPH }

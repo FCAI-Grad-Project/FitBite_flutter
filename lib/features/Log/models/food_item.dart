@@ -33,6 +33,10 @@ class FoodItem {
 
   factory FoodItem.fromJson(Map<String, dynamic> json) {
     final type = json['type'] as Map<String, dynamic>?;
+    final rawUnit = (json['unit'] as String? ?? 'g');
+    // Strip numeric prefixes like "100g" → "g", "100ml" → "ml"
+    final strippedUnit = rawUnit.replaceAll(RegExp(r'^\d+'), '');
+    final unit = strippedUnit.isNotEmpty ? strippedUnit : 'g';
     return FoodItem(
       id: (json['id'] ?? '').toString(),
       name: json['name'] ?? '',
@@ -40,7 +44,7 @@ class FoodItem {
       carbsPer100: (json['carbs_per_100g'] ?? 0).toDouble(),
       proteinPer100: (json['protein_per_100g'] ?? 0).toDouble(),
       fatPer100: (json['fat_per_100g'] ?? 0).toDouble(),
-      unit: json['unit'] ?? '100g',
+      unit: unit,
       emoji: json['emoji'] as String?,
       imageUrl: json['image_url'] as String?,
       typeName: type?['name'] as String?,

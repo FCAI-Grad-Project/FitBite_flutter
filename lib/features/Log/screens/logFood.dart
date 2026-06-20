@@ -25,7 +25,7 @@ class FoodLogScreen extends StatefulWidget {
     required this.mealEmoji,
     required this.items,
     this.logDate,
-    this.tabs = const ['All', 'My Food', 'Meals', 'Favourites'],
+    this.tabs = const ['Ingredients', 'My Food', 'Meals', 'Favourites'],
     this.onDone,
     this.onScanCamera,
     this.addButtonColor = const Color(0xFF2DC5A2),
@@ -60,7 +60,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: widget.tabs.length, vsync: this);
-    _tabController.addListener(() => setState(() {}));
+    _tabController.addListener(_onTabChanged);
     _displayedItems = List.from(widget.items);
     _loadIngredients();
     _loadMeals();
@@ -134,9 +134,14 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     }
   }
 
+  void _onTabChanged() {
+    if (!_tabController.indexIsChanging) setState(() {});
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -144,12 +149,8 @@ class _FoodLogScreenState extends State<FoodLogScreen>
 
   // Sync API items with local 'isAdded' and 'isStarred' states
   List<FoodItem> get _syncedApiItems {
-    return _apiItems.map((apiItem) {
-      return _displayedItems.firstWhere(
-        (local) => local.id == apiItem.id,
-        orElse: () => apiItem,
-      );
-    }).toList();
+    final localMap = {for (final i in _displayedItems) i.id: i};
+    return _apiItems.map((apiItem) => localMap[apiItem.id] ?? apiItem).toList();
   }
 
   List<FoodItem> get _currentList {
@@ -173,23 +174,12 @@ class _FoodLogScreenState extends State<FoodLogScreen>
       .where((f) => f.isAdded)
       .fold(0.0, (sum, f) => sum + f.scaledKcal(f.quantity));
 
-  Future<void> _openFoodDetails(FoodItem item) async {
-    FoodItem fullItem = item;
-    try {
-      fullItem = await _ingredientService.getIngredientById(item.id);
-      fullItem.isAdded = item.isAdded;
-      fullItem.isStarred = item.isStarred;
-      fullItem.quantity = item.quantity;
-      fullItem.logId = item.logId; // preserve so _syncLog doesn't re-log it
-    } catch (_) {
-      // fallback to list data if single fetch fails
-    }
-
+  void _openFoodDetails(FoodItem item) {
     if (!mounted) return;
 
     detail.FoodDetailSheet.show(
       context: context,
-      item: fullItem,
+      item: item,
       mealName: widget.mealTitle,
       accentColor: widget.addButtonColor,
       onSaveToMeal: (updatedItem, quantity) {
@@ -206,10 +196,9 @@ class _FoodLogScreenState extends State<FoodLogScreen>
       onStarToggled: () => setState(() {}),
       onRemoveFromLog: () {
         setState(() {
-          final index = _displayedItems.indexWhere((f) => f.id == fullItem.id);
+          final index = _displayedItems.indexWhere((f) => f.id == item.id);
           if (index != -1) {
             _displayedItems[index].isAdded = false;
-            // Keep logId — item stays saved in log
           }
         });
       },
@@ -776,17 +765,13 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
       final mealIds = await _favService.getFavouriteMealIds();
       final ingIds  = await _favService.getIngredientFavouriteIds();
 
-      // Fetch sequentially to avoid rate-limit bursts
-      final mealResults = <Meal?>[];
-      for (final id in mealIds) {
-        try { mealResults.add(await _mealService.getMealById(id)); }
-        catch (_) { mealResults.add(null); }
-      }
-      final ingResults = <FoodItem?>[];
-      for (final id in ingIds) {
-        try { ingResults.add(await _ingredientService.getIngredientById(id)); }
-        catch (_) { ingResults.add(null); }
-      }
+      // Fetch all in parallel
+      final mealResults = await Future.wait(
+        mealIds.map((id) => _mealService.getMealById(id).then<Meal?>((m) => m).catchError((_) => null)),
+      );
+      final ingResults = await Future.wait(
+        ingIds.map((id) => _ingredientService.getIngredientById(id).then<FoodItem?>((i) => i).catchError((_) => null)),
+      );
 
       if (mounted) {
         setState(() {
@@ -980,6 +965,7 @@ class _HistoryItem {
   final double fat;
   final double? quantity;
   final String? unit;
+  final String? emoji;
 
   const _HistoryItem({
     required this.id,
@@ -995,6 +981,7 @@ class _HistoryItem {
     required this.fat,
     this.quantity,
     this.unit,
+    this.emoji,
   });
 }
 
@@ -1089,6 +1076,7 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
           fat:        (ing['fat_per_100g']      ?? 0).toDouble() * factor,
           quantity:   qty,
           unit:       h['unit']?.toString(),
+          emoji:      ing['emoji']?.toString(),
         ));
       }
 
@@ -1281,11 +1269,16 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          Container(
-            width: 46, height: 46,
-            decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(icon, size: 22, color: accent),
-          ),
+          item.emoji != null && item.emoji!.isNotEmpty
+              ? SizedBox(
+                  width: 46, height: 46,
+                  child: Center(child: Text(item.emoji!, style: const TextStyle(fontSize: 30))),
+                )
+              : Container(
+                  width: 46, height: 46,
+                  decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Icon(icon, size: 22, color: accent),
+                ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1473,10 +1466,9 @@ class _FavIngredientRow extends StatelessWidget {
       );
     }
     if (item.emoji != null && item.emoji!.isNotEmpty) {
-      return Container(
+      return SizedBox(
         width: 46, height: 46,
-        decoration: BoxDecoration(color: const Color(0xFFEFF7E3), borderRadius: BorderRadius.circular(10)),
-        child: Center(child: Text(item.emoji!, style: const TextStyle(fontSize: 24))),
+        child: Center(child: Text(item.emoji!, style: const TextStyle(fontSize: 30))),
       );
     }
     return _letterAvatar();
@@ -1560,10 +1552,9 @@ class _FoodRow extends StatelessWidget {
       );
     }
     if (item.emoji != null && item.emoji!.isNotEmpty) {
-      return Container(
+      return SizedBox(
         width: 46, height: 46,
-        decoration: const BoxDecoration(color: Color(0xFFEFF7E3), shape: BoxShape.circle),
-        child: Center(child: Text(item.emoji!, style: const TextStyle(fontSize: 22))),
+        child: Center(child: Text(item.emoji!, style: const TextStyle(fontSize: 30))),
       );
     }
     return _letterAvatar();

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 import '../models/meal_model.dart';
@@ -110,12 +111,28 @@ class MealService {
     final token = await ApiClient.getAccessToken();
     final uri = Uri.parse("$baseUrl/api/meals/$mealId/photo");
     try {
+      final ext = photo.path.split('.').last.toLowerCase();
+      final mime = ext == 'png' ? 'png' : ext == 'gif' ? 'gif' : 'jpeg';
       final request = http.MultipartRequest('POST', uri)
         ..headers['Authorization'] = 'Bearer $token'
-        ..files.add(await http.MultipartFile.fromPath('file', photo.path));
+        ..files.add(await http.MultipartFile.fromPath(
+          'file',
+          photo.path,
+          contentType: MediaType('image', mime),
+        ));
       final streamed = await request.send();
+      final body = await streamed.stream.bytesToString();
+      debugPrint("Photo upload status: ${streamed.statusCode}");
+      debugPrint("Photo upload body: $body");
       if (!_isSuccess(streamed.statusCode)) {
-        throw Exception("Photo upload failed: HTTP ${streamed.statusCode}");
+        String msg = "Photo upload failed: HTTP ${streamed.statusCode}";
+        try {
+          final decoded = jsonDecode(body);
+          msg = decoded['message'] ?? decoded['error'] ?? msg;
+        } catch (_) {
+          if (body.isNotEmpty) msg = body;
+        }
+        throw Exception(msg);
       }
     } catch (e) {
       debugPrint("Error uploading photo for meal $mealId: $e");
