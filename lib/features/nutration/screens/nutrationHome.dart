@@ -18,13 +18,14 @@ import 'body_measurements_screen.dart';
 import 'edit_goal_screen.dart';
 import 'date_picker_modal.dart';
 import '../../setup/service/profile_service.dart';
-import '../../setup/screens/profile_screens.dart';
+import '../../setup/screens/setup1.dart';
 import '../../recipes/screens/recipes_screen.dart';
 import '../services/water_service.dart';
 import '../services/body_service.dart';
 import '../services/user_settings_service.dart';
 import '../services/goals_service.dart';
 import '../services/photo_log_service.dart';
+import 'package:app/features/profile/screens/profile1.dart';
 
 class _LoggedMeal {
   final String logId;
@@ -646,18 +647,41 @@ class _HomeScreenState extends State<HomeScreen> {
     final newWeight = double.parse((_weightKg + delta).toStringAsFixed(1));
     if (newWeight <= 0) return;
     setState(() => _weightKg = newWeight);
-    // Debounce: only save after 600ms of no further taps
     _weightDebounce?.cancel();
     _weightDebounce = Timer(const Duration(milliseconds: 600), () async {
-      await BodyService().saveBodyLog(
+      if (_heightCm <= 0 || _waistCm <= 0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Complete your measurements in Body Measurements first'),
+              backgroundColor: Color(0xFF8BC53F),
+            ),
+          );
+        }
+        return;
+      }
+      final saved = await BodyService().saveBodyLog(
         _date, _weightKg, _heightCm, _waistCm,
         existingId: _bodyLogId,
       );
+      if (saved != null) _bodyLogId = saved.id;
       _loadBodyData();
     });
   }
 
-  void _openBodyScreen() {
+  Future<void> _openBodyScreen() async {
+    if (_weightDebounce?.isActive == true) {
+      _weightDebounce!.cancel();
+      if (_heightCm > 0 && _waistCm > 0) {
+        final saved = await BodyService().saveBodyLog(
+          _date, _weightKg, _heightCm, _waistCm,
+          existingId: _bodyLogId,
+        );
+        if (saved != null) _bodyLogId = saved.id;
+        await _loadBodyData();
+      }
+    }
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -943,33 +967,45 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: Colors.white,
       extendBody: true,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 16),
-              _header(),
-              const SizedBox(height: 14),
-              GestureDetector(onTap: _showStreakOverlay, child: _streakCard()),
-              const SizedBox(height: 16),
-              if (_logLoading)
-                const LinearProgressIndicator(color: Color(0xFF8BC53F), backgroundColor: Color(0xFFE0F7F3)),
-              _calorieCard(),
-              const SizedBox(height: 16),
-              _mealsSection(),
-              const SizedBox(height: 16),
-              _AnimatedWaterCard(
-                waterMl: _waterMl,
-                goalMl: _userSettings.waterGoalMl,
-                cupSizeMl: _userSettings.cupSizeMl,
-                onTap: _openWaterScreen,
-                onAddCup: _addCup,
-              ),
-              const SizedBox(height: 16),
-              _goalProgressCard(),
-              const SizedBox(height: 100),
-            ],
+        child: RefreshIndicator(
+          color: const Color(0xFF8BC53F),
+          onRefresh: () async {
+            await Future.wait([
+              _loadLog(),
+              _loadWaterData(),
+              _loadProfileData(),
+              _computeStreak(),
+            ]);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16),
+                _header(),
+                const SizedBox(height: 14),
+                GestureDetector(onTap: _showStreakOverlay, child: _streakCard()),
+                const SizedBox(height: 16),
+                if (_logLoading)
+                  const LinearProgressIndicator(color: Color(0xFF8BC53F), backgroundColor: Color(0xFFE0F7F3)),
+                _calorieCard(),
+                const SizedBox(height: 16),
+                _mealsSection(),
+                const SizedBox(height: 16),
+                _AnimatedWaterCard(
+                  waterMl: _waterMl,
+                  goalMl: _userSettings.waterGoalMl,
+                  cupSizeMl: _userSettings.cupSizeMl,
+                  onTap: _openWaterScreen,
+                  onAddCup: _addCup,
+                ),
+                const SizedBox(height: 16),
+                _goalProgressCard(),
+                const SizedBox(height: 100),
+              ],
+            ),
           ),
         ),
       ),
@@ -1057,7 +1093,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(width: 4),
         GestureDetector(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewDetailsScreen())),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePage())),
           child: Container(
             width: 40, height: 40,
             decoration: BoxDecoration(

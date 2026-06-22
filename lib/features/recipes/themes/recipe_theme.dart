@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Brand
-  static const primary = Color(0xFF00BFA5);      // teal-green
-  static const primaryLight = Color(0xFFE0F7F4);
-  static const accent = Color(0xFF26A69A);
+  // Brand — green range matching the CustomGradientButton (B8F568 → 72AA12)
+  static const primary = Color(0xFF72AA12);      // darker green from the gradient
+  static const primaryLight = Color(0xFFEFF7DC); // pale tint of the light green
+  static const accent = Color(0xFF9CCC3D);        // mid green between the two
 
   // Backgrounds
   static const background = Color(0xFFF5F5F5);
@@ -61,9 +61,9 @@ class AppTextStyles {
 
 class AppTheme {
   static ThemeData get theme => ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: AppColors.primary,
-        scaffoldBackgroundColor: AppColors.background,
-        fontFamily: 'SF Pro Display', // fallback to system sans-serif
-      );
+    useMaterial3: true,
+    colorSchemeSeed: AppColors.primary,
+    scaffoldBackgroundColor: AppColors.background,
+    fontFamily: 'SF Pro Display', // fallback to system sans-serif
+  );
 }
