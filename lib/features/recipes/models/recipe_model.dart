@@ -1,5 +1,327 @@
-// ─── recipe_model.dart ─────────────────────────────────────────────────────────────
-// Single source of truth for all recipe data & models
+// ─── meal_response_model.dart ──────────────────────────────────────────────
+// Models match the backend response 1:1 (GET /api/meals).
+// Convenience getters at the bottom of `Meal` (title, prepTime, calories,
+// protein, carbs, fat, imageUrl, nutrition, ingredientGroups, instructions,
+// difficulty) exist ONLY so the existing UI widgets (built around the old
+// `Recipe` model) keep working without any visual change.
+
+String _fmtQty(num q) =>
+    q == q.roundToDouble() ? q.toInt().toString() : q.toString();
+
+DateTime? _parseDate(dynamic v) =>
+    v == null ? null : DateTime.tryParse(v as String);
+
+// ─── Top level response ────────────────────────────────────────────────────
+
+class MealsResponse {
+  final bool success;
+  final int statusCode;
+  final MealsData data;
+  final String timestamp;
+
+  const MealsResponse({
+    required this.success,
+    required this.statusCode,
+    required this.data,
+    required this.timestamp,
+  });
+
+  factory MealsResponse.fromJson(Map<String, dynamic> json) => MealsResponse(
+    success: json['success'] as bool? ?? false,
+    statusCode: json['statusCode'] as int? ?? 0,
+    data: MealsData.fromJson(json['data'] as Map<String, dynamic>),
+    timestamp: json['timestamp'] as String? ?? '',
+  );
+}
+
+class MealsData {
+  final List<Meal> meals;
+  final MetaInfo meta;
+
+  const MealsData({required this.meals, required this.meta});
+
+  factory MealsData.fromJson(Map<String, dynamic> json) => MealsData(
+    meals: (json['meals'] as List<dynamic>? ?? [])
+        .map((e) => Meal.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    meta: MetaInfo.fromJson(json['meta'] as Map<String, dynamic>),
+  );
+}
+
+class MetaInfo {
+  final int total;
+  final int page;
+  final int limit;
+  final int totalPages;
+  final bool hasNext;
+  final bool hasPrev;
+
+  const MetaInfo({
+    required this.total,
+    required this.page,
+    required this.limit,
+    required this.totalPages,
+    required this.hasNext,
+    required this.hasPrev,
+  });
+
+  factory MetaInfo.fromJson(Map<String, dynamic> json) => MetaInfo(
+    total: json['total'] as int? ?? 0,
+    page: json['page'] as int? ?? 1,
+    limit: json['limit'] as int? ?? 10,
+    totalPages: json['total_pages'] as int? ?? 1,
+    hasNext: json['has_next'] as bool? ?? false,
+    hasPrev: json['has_prev'] as bool? ?? false,
+  );
+}
+
+// ─── Meal ───────────────────────────────────────────────────────────────────
+
+class Meal {
+  final String id;
+  final String name;
+  final String? description;
+  final String type; // "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK"
+  final int proteinGrams;
+  final int carbGrams;
+  final int fatGrams;
+  final int servingSize;
+  final String servingUnit;
+  final int estimatedTimeToPrepareMin;
+  final String? recipeInstructions;
+  final String createdBy;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final List<String> tags;
+  final List<MealIngredient> ingredients;
+  final MealVisibility? visibility;
+  final int favoritesCount;
+  final String? imageUrl;
+
+  const Meal({
+    required this.id,
+    required this.name,
+    this.description,
+    required this.type,
+    required this.proteinGrams,
+    required this.carbGrams,
+    required this.fatGrams,
+    required this.servingSize,
+    required this.servingUnit,
+    required this.estimatedTimeToPrepareMin,
+    this.recipeInstructions,
+    required this.createdBy,
+    this.createdAt,
+    this.updatedAt,
+    this.tags = const [],
+    this.ingredients = const [],
+    this.visibility,
+    this.favoritesCount = 0,
+    this.imageUrl,
+  });
+
+  factory Meal.fromJson(Map<String, dynamic> json) => Meal(
+    id: json['id'] as String,
+    name: json['name'] as String? ?? '',
+    description: json['description'] as String?,
+    type: json['type'] as String? ?? 'SNACK',
+    proteinGrams: json['protein_grams'] as int? ?? 0,
+    carbGrams: json['carb_grams'] as int? ?? 0,
+    fatGrams: json['fat_grams'] as int? ?? 0,
+    servingSize: json['serving_size'] as int? ?? 0,
+    servingUnit: json['serving_unit'] as String? ?? '',
+    estimatedTimeToPrepareMin:
+    json['estimated_time_to_prepare_min'] as int? ?? 0,
+    recipeInstructions: json['recipe_instructions'] as String?,
+    createdBy: json['created_by'] as String? ?? '',
+    createdAt: _parseDate(json['created_at']),
+    updatedAt: _parseDate(json['updated_at']),
+    tags: (json['tags'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toList(),
+    ingredients: (json['ingredients'] as List<dynamic>? ?? [])
+        .map((e) => MealIngredient.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    visibility: json['visibility'] == null
+        ? null
+        : MealVisibility.fromJson(
+        json['visibility'] as Map<String, dynamic>),
+    favoritesCount:
+    (json['_count'] as Map<String, dynamic>?)?['favorites']
+    as int? ??
+        0,
+    imageUrl: json['image_url'] as String?,
+  );
+
+  // ── Convenience getters used by the existing UI widgets ──────────────
+  // (kept so SmallRecipeCard / FeaturedRecipeCard / detail screen don't
+  // need any visual rewrite — only the data source changed).
+
+  String get title => name;
+
+  int get prepTime => estimatedTimeToPrepareMin;
+
+  // Backend doesn't send total calories per meal directly, only macro
+  // grams for the whole meal -> derive it (protein/carbs = 4 kcal/g, fat = 9).
+  int get calories =>
+      (proteinGrams * 4 + carbGrams * 4 + fatGrams * 9).round();
+
+  int? get highlightKcal => calories;
+
+  int get protein => proteinGrams;
+  int get carbs => carbGrams;
+  int get fat => fatGrams;
+
+  String get imageUrlSafe => imageUrl ?? '';
+
+  // No difficulty field on the backend - falling back to a neutral label
+  // so the existing _MetaChip keeps rendering exactly as before.
+  String get difficulty => 'N/A';
+
+  NutritionInfo get nutrition => NutritionInfo(
+    calories: calories,
+    carbs: carbGrams,
+    protein: proteinGrams,
+    fat: fatGrams,
+    fiber: null,
+  );
+
+  List<IngredientGroup> get ingredientGroups => ingredients.isEmpty
+      ? const []
+      : [
+    IngredientGroup(
+      groupName: 'Ingredients',
+      items: ingredients
+          .map((i) =>
+      '${i.ingredient.name} (${_fmtQty(i.quantity)}${i.unit})')
+          .toList(),
+    ),
+  ];
+
+  List<String> get instructions {
+    final raw = recipeInstructions?.trim();
+    if (raw == null || raw.isEmpty) return const [];
+    return raw
+        .split('. ')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .map((s) => s.endsWith('.') ? s : '$s.')
+        .toList();
+  }
+}
+
+class MealIngredient {
+  final String mealId;
+  final String ingredientId;
+  final num quantity;
+  final String unit;
+  final double caloriesContribution;
+  final double proteinContribution;
+  final double carbContribution;
+  final double fatContribution;
+  final Ingredient ingredient;
+
+  const MealIngredient({
+    required this.mealId,
+    required this.ingredientId,
+    required this.quantity,
+    required this.unit,
+    required this.caloriesContribution,
+    required this.proteinContribution,
+    required this.carbContribution,
+    required this.fatContribution,
+    required this.ingredient,
+  });
+
+  factory MealIngredient.fromJson(Map<String, dynamic> json) =>
+      MealIngredient(
+        mealId: json['meal_id'] as String? ?? '',
+        ingredientId: json['ingredient_id'] as String? ?? '',
+        quantity: json['quantity'] as num? ?? 0,
+        unit: json['unit'] as String? ?? '',
+        caloriesContribution:
+        (json['calories_contribution'] as num? ?? 0).toDouble(),
+        proteinContribution:
+        (json['protein_contribution'] as num? ?? 0).toDouble(),
+        carbContribution:
+        (json['carb_contribution'] as num? ?? 0).toDouble(),
+        fatContribution: (json['fat_contribution'] as num? ?? 0).toDouble(),
+        ingredient:
+        Ingredient.fromJson(json['ingredient'] as Map<String, dynamic>),
+      );
+}
+
+class Ingredient {
+  final String id;
+  final String name;
+  final String? emoji;
+  final String? imageKey;
+  final String? barcode;
+  final String? brand;
+  final double proteinPer100g;
+  final double fatPer100g;
+  final double carbsPer100g;
+  final double caloriesPer100g;
+  final double? fiberPer100g;
+  final String ingredientTypeId;
+  final String createdBy;
+
+  const Ingredient({
+    required this.id,
+    required this.name,
+    this.emoji,
+    this.imageKey,
+    this.barcode,
+    this.brand,
+    required this.proteinPer100g,
+    required this.fatPer100g,
+    required this.carbsPer100g,
+    required this.caloriesPer100g,
+    this.fiberPer100g,
+    required this.ingredientTypeId,
+    required this.createdBy,
+  });
+
+  factory Ingredient.fromJson(Map<String, dynamic> json) => Ingredient(
+    id: json['id'] as String,
+    name: json['name'] as String? ?? '',
+    emoji: json['emoji'] as String?,
+    imageKey: json['image_key'] as String?,
+    barcode: json['barcode'] as String?,
+    brand: json['brand'] as String?,
+    proteinPer100g: (json['protein_per_100g'] as num? ?? 0).toDouble(),
+    fatPer100g: (json['fat_per_100g'] as num? ?? 0).toDouble(),
+    carbsPer100g: (json['carbs_per_100g'] as num? ?? 0).toDouble(),
+    caloriesPer100g: (json['calories_per_100g'] as num? ?? 0).toDouble(),
+    fiberPer100g: (json['fiber_per_100g'] as num?)?.toDouble(),
+    ingredientTypeId: json['ingredient_type_id'] as String? ?? '',
+    createdBy: json['created_by'] as String? ?? '',
+  );
+}
+
+class MealVisibility {
+  final String mealId;
+  final bool isPublic;
+  final bool isApproved;
+  final DateTime? updatedAt;
+
+  const MealVisibility({
+    required this.mealId,
+    required this.isPublic,
+    required this.isApproved,
+    this.updatedAt,
+  });
+
+  factory MealVisibility.fromJson(Map<String, dynamic> json) =>
+      MealVisibility(
+        mealId: json['meal_id'] as String? ?? '',
+        isPublic: json['is_public'] as bool? ?? false,
+        isApproved: json['is_approved'] as bool? ?? false,
+        updatedAt: _parseDate(json['updated_at']),
+      );
+}
+
+// ─── Small helper types reused by the existing detail screen UI ───────────
 
 class NutritionInfo {
   final int calories;
@@ -18,252 +340,8 @@ class NutritionInfo {
 }
 
 class IngredientGroup {
-  final String groupName; // e.g. "Base", "Flavor Boost", "Toppings (Optional)"
+  final String groupName;
   final List<String> items;
 
   const IngredientGroup({required this.groupName, required this.items});
 }
-
-class Recipe {
-  final String id;
-  final String title;
-  final String category;       // 'Recommended' | 'Breakfast' | …
-  final String imageUrl;
-  final String description;
-  final String difficulty;     // 'Easy' | 'Medium' | 'Hard'
-  final int prepTime;          // minutes
-
-  // Macros (top-level for quick access)
-  final int calories;
-  final int protein;
-  final int carbs;
-  final int fat;
-
-  // Detail page
-  final NutritionInfo nutrition;
-  final List<IngredientGroup> ingredientGroups;
-  final List<String> instructions;
-
-  // Optional badge shown on featured card (null = no badge)
-  final int? highlightKcal;
-
-  const Recipe({
-    required this.id,
-    required this.title,
-    required this.category,
-    required this.imageUrl,
-    required this.description,
-    required this.difficulty,
-    required this.prepTime,
-    required this.calories,
-    required this.protein,
-    required this.carbs,
-    required this.fat,
-    required this.nutrition,
-    this.ingredientGroups = const [],
-    this.instructions = const [],
-    this.highlightKcal,
-  });
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
-// SAMPLE DATA
-// ══════════════════════════════════════════════════════════════════════════════
-
-final List<Recipe> sampleRecipes = [
-  // ── Recommended ────────────────────────────────────────────────────────────
-  Recipe(
-    id: '1',
-    title: 'Medium Koshary Bowl',
-    category: 'Recommended',
-    imageUrl:
-        'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600',
-    description:
-        'A hearty Egyptian street-food bowl loaded with lentils, rice, pasta, and a punchy tomato-vinegar sauce.',
-    difficulty: 'Easy',
-    prepTime: 15,
-    calories: 420,
-    protein: 20,
-    carbs: 70,
-    fat: 22,
-    highlightKcal: 420,
-    nutrition:
-        NutritionInfo(calories: 420, carbs: 70, protein: 20, fat: 22, fiber: 8),
-    ingredientGroups: [
-      IngredientGroup(groupName: 'Base', items: [
-        '1 cup short-grain rice',
-        '½ cup brown lentils',
-        '1 cup elbow macaroni',
-        '1 cup chickpeas (cooked)',
-      ]),
-      IngredientGroup(groupName: 'Tomato Sauce', items: [
-        '2 cups crushed tomatoes',
-        '3 garlic cloves, minced',
-        '2 tbsp red wine vinegar',
-        '1 tsp cumin',
-        'Salt & pepper to taste',
-      ]),
-      IngredientGroup(groupName: 'Crispy Onions', items: [
-        '2 large onions, thinly sliced',
-        '3 tbsp vegetable oil',
-      ]),
-    ],
-    instructions: [
-      'Cook rice and lentils together with 2 cups water and a pinch of salt until tender.',
-      'Boil macaroni separately until al dente; drain and set aside.',
-      'Sauté garlic in a splash of oil, add crushed tomatoes, vinegar, and cumin. Simmer 10 min.',
-      'Fry onion slices in oil over medium-high heat until deep golden and crispy; drain on paper.',
-      'Layer rice-lentil mix, macaroni, and chickpeas in bowls.',
-      'Ladle tomato sauce over the top and finish with crispy onions.',
-    ],
-  ),
-
-  Recipe(
-    id: '2',
-    title: 'Tofu & Greens',
-    category: 'Recommended',
-    imageUrl:
-        'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600',
-    description: 'Pan-seared tofu with seasonal greens in a ginger-soy glaze.',
-    difficulty: 'Easy',
-    prepTime: 20,
-    calories: 310,
-    protein: 14,
-    carbs: 28,
-    fat: 12,
-    highlightKcal: 310,
-    nutrition: NutritionInfo(
-        calories: 310, carbs: 28, protein: 14, fat: 12, fiber: 5),
-    ingredientGroups: [
-      IngredientGroup(groupName: 'Main', items: [
-        '200g firm tofu, cubed',
-        '2 cups mixed greens (bok choy, spinach)',
-        '2 tbsp soy sauce',
-        '1 tsp sesame oil',
-        '1 tsp fresh ginger, grated',
-      ]),
-    ],
-    instructions: [
-      'Press tofu for 15 minutes then cube.',
-      'Pan-fry tofu in oil until golden on all sides.',
-      'Add greens and toss until wilted.',
-      'Drizzle with soy sauce, sesame oil, and ginger. Serve immediately.',
-    ],
-  ),
-
-  // ── Breakfast ──────────────────────────────────────────────────────────────
-  Recipe(
-    id: '3',
-    title: 'Overnight Oatmeal',
-    category: 'Breakfast',
-    imageUrl:
-        'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=600',
-    description:
-        'A nutritious, no-cook breakfast made with rolled oats soaked overnight in your choice of milk. Perfect for busy mornings and customizable with your favorite toppings.',
-    difficulty: 'Easy',
-    prepTime: 5,
-    calories: 407,
-    protein: 12,
-    carbs: 48,
-    fat: 8,
-    nutrition:
-        NutritionInfo(calories: 407, carbs: 48, protein: 12, fat: 8, fiber: 6),
-    ingredientGroups: [
-      IngredientGroup(groupName: 'Base', items: [
-        '½ cup rolled oats',
-        '½ cup almond milk (or milk of choice)',
-        '¼ cup Greek yogurt',
-        '1 tbsp chia seeds',
-        '1 tbsp maple syrup or honey',
-      ]),
-      IngredientGroup(groupName: 'Flavor Boost', items: [
-        '½ tsp vanilla extract',
-        'Pinch of cinnamon',
-        'Pinch of salt',
-      ]),
-      IngredientGroup(groupName: 'Toppings (Optional)', items: [
-        'Fresh berries',
-        'Sliced banana',
-        'Chopped nuts or almonds',
-        'Shredded coconut',
-        'Dark chocolate chips',
-      ]),
-    ],
-    instructions: [
-      'In a jar or container, combine rolled oats, milk, Greek yogurt, and chia seeds.',
-      'Add maple syrup, vanilla extract, cinnamon, and a pinch of salt. Stir well to combine.',
-      'Make sure all oats are submerged in the liquid. Add more milk if needed.',
-      'Cover the container with a lid and refrigerate overnight (or at least 4 hours).',
-      'In the morning, give the oats a good stir. Add a splash of milk if too thick.',
-      'Top with your favorite fresh fruits, nuts, and other toppings.',
-      'Enjoy cold or warm it up in the microwave for 30-60 seconds if preferred.',
-    ],
-  ),
-
-  Recipe(
-    id: '4',
-    title: 'Cheesy Egg Toast',
-    category: 'Breakfast',
-    imageUrl:
-        'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=600',
-    description: 'Fluffy scrambled eggs on sourdough toast with melted cheese.',
-    difficulty: 'Easy',
-    prepTime: 6,
-    calories: 407,
-    protein: 18,
-    carbs: 32,
-    fat: 20,
-    nutrition:
-        NutritionInfo(calories: 407, carbs: 32, protein: 18, fat: 20, fiber: 2),
-    ingredientGroups: [
-      IngredientGroup(groupName: 'Main', items: [
-        '2 large eggs',
-        '2 slices sourdough bread',
-        '2 slices cheddar cheese',
-        '1 tbsp butter',
-        'Salt & pepper',
-      ]),
-    ],
-    instructions: [
-      'Toast bread until golden.',
-      'Whisk eggs with salt and pepper.',
-      'Melt butter in a pan, add eggs and scramble over low heat.',
-      'Place cheese on toast, add eggs, and serve immediately.',
-    ],
-  ),
-
-  Recipe(
-    id: '5',
-    title: 'Pancakes',
-    category: 'Breakfast',
-    imageUrl:
-        'https://images.unsplash.com/photo-1528207776546-365bb710ee93?w=600',
-    description: 'Classic fluffy buttermilk pancakes with maple syrup.',
-    difficulty: 'Easy',
-    prepTime: 5,
-    calories: 500,
-    protein: 10,
-    carbs: 75,
-    fat: 18,
-    nutrition:
-        NutritionInfo(calories: 500, carbs: 75, protein: 10, fat: 18, fiber: 2),
-    ingredientGroups: [
-      IngredientGroup(groupName: 'Batter', items: [
-        '1 cup all-purpose flour',
-        '1 tbsp sugar',
-        '1 tsp baking powder',
-        '½ tsp baking soda',
-        '¾ cup buttermilk',
-        '1 egg',
-        '2 tbsp melted butter',
-      ]),
-    ],
-    instructions: [
-      'Mix dry ingredients in a bowl.',
-      'Whisk wet ingredients separately, then fold into dry until just combined (lumps OK).',
-      'Heat a non-stick pan over medium heat; pour ¼ cup batter per pancake.',
-      'Cook until bubbles form, flip, and cook 1 more minute.',
-      'Serve stacked with maple syrup.',
-    ],
-  ),
-];

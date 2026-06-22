@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-
+import 'package:app/features/progress/screens/progress_screen.dart';
 class CustomBottomNav extends StatelessWidget {
   final int currentIndex;
   final Function(int) onTap;
@@ -31,102 +31,112 @@ class CustomBottomNav extends StatelessWidget {
       child: SizedBox(
         height: totalHeight,
         child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          // Floating pill card
-          Positioned(
-            bottom: _outerBottomPad + sysPad,
-            left: 14,
-            right: 14,
-            height: _pillHeight,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(40),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.09),
-                    blurRadius: 24,
-                    spreadRadius: 0,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _navItem(
-                    iconBuilder: (color) =>
-                        Icon(Icons.home_rounded, color: color, size: 24),
-                    label: 'Dashboard',
-                    index: 0,
-                  ),
-                  _navItem(
-                    iconBuilder: (color) => SvgPicture.asset(
-                      'assets/images/chef-hat-broken.svg',
-                      width: 24,
-                      height: 24,
-                      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                    ),
-                    label: 'Recipes',
-                    index: 1,
-                  ),
-                  const SizedBox(width: _btnSize),
-                  _navItem(
-                    iconBuilder: (color) => SvgPicture.asset(
-                      'assets/images/calendar-meal-outline.svg',
-                      width: 24,
-                      height: 24,
-                      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                    ),
-                    label: 'Meal Plan',
-                    index: 2,
-                  ),
-                  _navItem(
-                    iconBuilder: (color) => SvgPicture.asset(
-                      'assets/images/chat_2_ai_line.svg',
-                      width: 24,
-                      height: 24,
-                      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                    ),
-                    label: 'Chat',
-                    index: 3,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // "+" button with #F3FFE4 ring border
-          Positioned(
-            top: 0,
-            child: GestureDetector(
-              onTap: onAddTap,
+          alignment: Alignment.topCenter,
+          children: [
+            Positioned(
+              bottom: _outerBottomPad + sysPad,
+              left: 14,
+              right: 14,
+              height: _pillHeight,
               child: Container(
-                width: _btnSize,
-                height: _btnSize,
                 decoration: BoxDecoration(
-                  color: kGreen,
-                  shape: BoxShape.circle,
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(40),
                   boxShadow: [
-                    const BoxShadow(
-                      color: _kRing,
-                      blurRadius: 0,
-                      spreadRadius: 3,
-                    ),
                     BoxShadow(
-                      color: kGreen.withValues(alpha: 0.35),
-                      blurRadius: 14,
+                      color: Colors.black.withValues(alpha: 0.09),
+                      blurRadius: 24,
                       spreadRadius: 0,
-                      offset: const Offset(0, 5),
+                      offset: const Offset(0, 6),
                     ),
                   ],
                 ),
-                child: const Icon(Icons.add, color: Colors.white, size: 28),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _navItem(
+                      iconBuilder: (color) =>
+                          Icon(Icons.home_rounded, color: color, size: 24),
+                      label: 'Dashboard',
+                      index: 0,
+                    ),
+                    _navItem(
+                      iconBuilder: (color) => SvgPicture.asset(
+                        'assets/images/chef-hat-broken.svg',
+                        width: 24,
+                        height: 24,
+                        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                      ),
+                      label: 'Recipes',
+                      index: 1,
+                    ),
+                    const SizedBox(width: _btnSize),
+                    _navItem(
+                      iconBuilder: (color) => SvgPicture.asset(
+                        'assets/images/calendar-meal-outline.svg',
+                        width: 24,
+                        height: 24,
+                        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                      ),
+                      label: 'Meal Plan',
+                      index: 2,
+                    ),
+                    _navItem(
+                      iconBuilder: (color) => SvgPicture.asset(
+                        'assets/images/chat_2_ai_line.svg',
+                        width: 24,
+                        height: 24,
+                        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                      ),
+                      label: 'Chat',
+                      index: 3,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+            // "+" button — ينقل لـ ViewProgressPage
+            Positioned(
+              top: 0,
+              child: GestureDetector(
+                onTap: () {
+                  if (onAddTap != null) {
+                    onAddTap!();
+                  } else if (context.mounted) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ViewProgressPage(),
+                      ),
+                    );
+                  }
+                },
+                child: Container(
+                  width: _btnSize,
+                  height: _btnSize,
+                  decoration: BoxDecoration(
+                    color: kGreen,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      const BoxShadow(
+                        color: _kRing,
+                        blurRadius: 0,
+                        spreadRadius: 3,
+                      ),
+                      BoxShadow(
+                        color: kGreen.withValues(alpha: 0.35),
+                        blurRadius: 14,
+                        spreadRadius: 0,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 28),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

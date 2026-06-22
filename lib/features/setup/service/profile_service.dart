@@ -1,4 +1,7 @@
 // lib/features/setup/service/services.dart
+// lib/features/setup/service/services.dart
+
+
 
 import 'dart:convert';
 import 'dart:io';
@@ -6,8 +9,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/profile_models.dart';
+import 'package:http_parser/http_parser.dart';
 
-// ============= PROFILE SERVICE =============
 class ProfileService {
   final String baseUrl = ApiConstants.baseUrl;
 
@@ -47,6 +50,14 @@ class ProfileService {
     return ProfileSetupResult.fromJson(body);
   }
 
+  dynamic _handleResponse(http.Response response) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return jsonDecode(response.body);
+    } else {
+      final error = jsonDecode(response.body);
+      throw Exception(error['message'] ?? error['error'] ?? 'Failed to setup profile');
+    }
+  }
   Future<UserProfileData> getMe() async {
     final token = await _getToken();
     if (token.isEmpty) throw Exception('User not authenticated');
@@ -80,17 +91,12 @@ class ProfileService {
     }
   }
 
-  dynamic _handleResponse(http.Response response) {
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return jsonDecode(response.body);
-    } else {
-      final error = jsonDecode(response.body);
-      throw Exception(error['message'] ?? error['error'] ?? 'Failed to setup profile');
-    }
-  }
+
+
 }
 
-// ============= AVATAR SERVICE =============
+
+
 class AvatarService {
   final String baseUrl = ApiConstants.baseUrl;
 
@@ -115,7 +121,11 @@ class AvatarService {
       Uri.parse('$baseUrl/api/users/me/avatar'),
     )
       ..headers['Authorization'] = 'Bearer $token'
-      ..files.add(await http.MultipartFile.fromPath('image', imageFile.path));
+      ..files.add(await http.MultipartFile.fromPath(
+        'image',
+        imageFile.path,
+        contentType: MediaType('image', 'jpeg'), // ✅ force JPEG
+      ));
 
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
@@ -127,6 +137,9 @@ class AvatarService {
 
     final body = _handleResponse(response);
     final data = body['data'] as Map<String, dynamic>;
+
+    print('✅ Avatar uploaded successfully! URL: ${data['image_url']}');
+
     return data['image_url'] as String;
   }
 
@@ -140,21 +153,20 @@ class AvatarService {
   }
 }
 
-// ============= ALLERGY SERVICE =============
 class AllergyService {
   final String baseUrl = ApiConstants.baseUrl;
 
-  // ✅ IDs الصح من الـ DB
   static const List<Map<String, String>> commonAllergies = [
-    {'id': 'cmq8jn4b5000d44s36hh9921y', 'name': 'Gluten', 'description': 'Wheat, barley, rye, and related grains'},
-    {'id': 'cmq8jn4b4000c44s3j5wh5677', 'name': 'Dairy', 'description': 'Milk and dairy products'},
-    {'id': 'cmq8jn4b4000b44s3j5gd21b8', 'name': 'Eggs', 'description': 'Hen eggs and egg-derived products'},
-    {'id': 'cmq8jn4b6000e44s3augc2vuc', 'name': 'Nuts', 'description': 'Tree nuts including almonds, walnuts, cashews'},
-    {'id': 'cmq8jn4b7000f44s3hh5djzw9', 'name': 'Peanuts', 'description': 'Peanuts and peanut products'},
-    {'id': 'cmq8jn4b7000g44s3bqquab6hb', 'name': 'Shellfish', 'description': 'Shrimp, crab, lobster, and mollusks'},
-    {'id': 'cmq8jn4b8000h44s3q8swumc7', 'name': 'Fish', 'description': 'Finned fish such as salmon, tuna, cod'},
-    {'id': 'cmq8jn4bi000i44s3cna13abt', 'name': 'Soy', 'description': 'Soybeans and soy-derived products'},
+    {'id': 'cmqpcvqfe000b4eqwhkvgi502', 'name': 'Gluten', 'description': 'Wheat, barley, rye, and related grains'},
+    {'id': 'cmqpcvqfe000c4eqwexb9fy3n', 'name': 'Eggs', 'description': 'Hen eggs and egg-derived products'},
+    {'id': 'cmqpcvqff000d4eqw4lcad2tq', 'name': 'Dairy', 'description': 'Milk and dairy products'},
+    {'id': 'cmqpcvqff000e4eqwzesruyx7', 'name': 'Nuts', 'description': 'Tree nuts including almonds, walnuts, cashews'},
+    {'id': 'cmqpcvqff000f4eqwofnvkkii', 'name': 'Peanuts', 'description': 'Peanuts and peanut products'},
+    {'id': 'cmqpcvfg000g4eqwjyeu6yt4', 'name': 'Shellfish', 'description': 'Shrimp, crab, lobster, and mollusks'},
+    {'id': 'cmqpcvfg000h4eqwfnc4b4e2', 'name': 'Fish', 'description': 'Finned fish such as salmon, tuna, cod'},
+    {'id': 'cmqpcvfn000i4eqwy2rikvac', 'name': 'Soy', 'description': 'Soybeans and soy-derived products'},
   ];
+
   static String? getAllergyIdByName(String name) {
     final allergy = commonAllergies.firstWhere(
           (a) => a['name']?.toLowerCase() == name.toLowerCase(),
@@ -183,18 +195,17 @@ class AllergyService {
     }
 
     final severityUpper = severity.toUpperCase();
+    final allergyName = getAllergyNameById(allergyId);
 
     final requestBody = jsonEncode({
       'allergy_id': allergyId,
       'severity': severityUpper,
     });
 
-    print('========== 🔍 ALLERGY DEBUG ==========');
-    print('1. allergyId المستلم: $allergyId');
-    print('2. severity الأصلي: $severity');
-    print('3. severity بعد التحويل: $severityUpper');
-    print('4. Request Body كامل: $requestBody');
-    print('======================================');
+    print('========== 📤 ALLERGY ADD REQUEST ==========');
+    print('Allergy: $allergyName (ID: $allergyId)');
+    print('Severity: $severityUpper');
+    print('=============================================');
 
     final response = await http.post(
       Uri.parse('$baseUrl/api/users/me/allergies'),
@@ -205,17 +216,20 @@ class AllergyService {
       body: requestBody,
     );
 
-    print('========== 📥 ADD ALLERGY RESPONSE ==========');
+    print('========== 📥 ALLERGY ADD RESPONSE ==========');
     print('Status Code: ${response.statusCode}');
     print('Response Body: ${response.body}');
-    print('============================================');
+    print('=============================================');
 
-    _handleResponse(response);
+    _handleResponse(response, allergyName);
   }
 
-  void _handleResponse(http.Response response) {
-    if (response.statusCode < 200 || response.statusCode >= 300) {
+  void _handleResponse(http.Response response, [String allergyName = '']) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      print('✅ Allergy added successfully: $allergyName');
+    } else {
       final error = jsonDecode(response.body);
+      print('❌ Failed to add allergy: $allergyName');
       throw Exception(error['message'] ?? 'Failed to add allergy');
     }
   }

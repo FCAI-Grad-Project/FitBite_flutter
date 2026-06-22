@@ -424,9 +424,12 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
                                 height: 1.1,
                               ),
                             ),
-                            const Text(
-                              'kcal remaining',
-                              style: TextStyle(fontSize: 10, color: Color(0xFF888888)),
+                            Text(
+                              isBalanced ? 'kcal remaining' : 'kcal over',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: isBalanced ? const Color(0xFF888888) : const Color(0xFFFF5252),
+                              ),
                             ),
                           ],
                         ),
@@ -996,6 +999,7 @@ class _WeeklyOverviewDialogState extends State<_WeeklyOverviewDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
       child: Padding(
         padding: const EdgeInsets.all(20),

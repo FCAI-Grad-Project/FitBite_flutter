@@ -1,3 +1,4 @@
+import 'package:app/features/profile/services/profile_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,13 +6,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login.dart';
 import 'features/auth/services/auth.dart';
-import 'features/onboarding/screens/intro_screens.dart';
+import 'features/onbording/screens/onbording1.dart';
 
 import 'features/recipes/screens/recipes_screen.dart';
 import 'features/nutration/screens/nutrationHome.dart';
-import 'features/setup/screens/profile_screens.dart';
+import 'features/setup/screens/setup1.dart';
 import 'features/setup/cubits/profile_cubit.dart';
 import 'features/setup/service/profile_service.dart';
+import 'features/profile/cubits/profile_cubit.dart';
+import 'features/profile/cubits/allergy_cubit.dart';
+import 'features/recipes/cubits/recipe_cubit.dart';
+import 'features/profile/services/profile_service.dart';
+import 'features/recipes/service/recipe_service.dart';
+
+
 
 void main() {
   runApp(const FitBiteApp());
@@ -24,11 +32,35 @@ class FitBiteApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        // 1️⃣ ProfileCubit
         BlocProvider<ProfileCubit>(
           create: (context) => ProfileCubit(
             allergyService: AllergyService(),
             profileService: ProfileService(),
             avatarService: AvatarService(),
+          ),
+        ),
+
+        // 2️⃣ ProfileCubit2
+        BlocProvider<ProfileCubit2>(
+          create: (context) => ProfileCubit2(
+            goalService: GoalService2(),
+            profileService: ProfileService2(),
+            avatarService: AvatarService2(),
+          ),
+        ),
+
+        // 3️⃣ AllergyCubit
+        BlocProvider<AllergyCubit>(
+          create: (context) => AllergyCubit(
+            allergyService: AllergyService2(),
+          ),
+        ),
+
+        // 4️⃣ MealsCubit
+        BlocProvider<MealsCubit>(
+          create: (context) => MealsCubit(
+            service: MealsApiService(),
           ),
         ),
       ],
@@ -132,7 +164,7 @@ class _StartupScreenState extends State<_StartupScreen> {
   void _goToProfileSetup() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const ProfileSetup1Screen()),
+      MaterialPageRoute(builder: (_) => const  ProfileSetup1ScreenRefactored()),
     );
   }
 
