@@ -30,7 +30,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
   bool _loading = true;
   bool _saving = false;
   String? _entryId;
-  BodyLogEntry? _entry;
 
   static const _green = Color(0xFF8BC53F);
   static const _lightGreen = Color(0xFFF3FFE4);
@@ -58,7 +57,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
       if (!mounted) return;
       setState(() {
         if (entry != null) {
-          _entry = entry;
           _entryId = entry.id.isNotEmpty ? entry.id : null;
           _weightKg = entry.weightKg;
           _heightCm = entry.heightCm;
@@ -152,7 +150,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
       if (mounted) {
         if (entry != null) {
           setState(() {
-            _entry = entry;
             _entryId = entry.id.isNotEmpty ? entry.id : _entryId;
           });
           widget.onSaved(_weightKg, _heightCm, _waistCm);
@@ -180,85 +177,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
     }
   }
 
-  Future<void> _delete() async {
-    if (_entryId == null) return;
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                width: 60, height: 60,
-                decoration: const BoxDecoration(color: Color(0xFFFFEBEE), shape: BoxShape.circle),
-                child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFE53935), size: 30),
-              ),
-              const SizedBox(height: 16),
-              const Text('Delete Entry',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-              const SizedBox(height: 8),
-              const Text('Delete body measurements for this date?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Color(0xFF888888))),
-              const SizedBox(height: 24),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: Colors.grey.shade300),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: const Text('Cancel',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF888888))),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFE53935),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: const Text('Delete', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  ),
-                ),
-              ]),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final ok = await _bodyService.deleteBodyLog(widget.date, _entryId!);
-    if (ok && mounted) {
-      setState(() { _entry = null; _entryId = null; _weightKg = 0; _heightCm = 0; _waistCm = 0; });
-      widget.onSaved(0, 0, 0);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Entry deleted'),
-        backgroundColor: _green,
-      ));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -274,13 +192,7 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
         title: const Text('Body Measurements',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
         centerTitle: true,
-        actions: [
-          if (_entryId != null)
-            IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFE53935)),
-              onPressed: _delete,
-            ),
-        ],
+        actions: const [],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: const Color(0xFFEEEEEE)),
@@ -293,50 +205,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── BMI banner ──────────────────────────────────────
-                  if (_entry != null) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 28),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2)),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            _entry!.bmi.toStringAsFixed(1),
-                            style: const TextStyle(
-                              fontSize: 72, fontWeight: FontWeight.w900,
-                              color: Color(0xFF1A1A1A), height: 1.0,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text('BMI',
-                              style: TextStyle(fontSize: 14, color: Color(0xFF888888), fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: _bmiColor(_entry!.bmi).withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              _bmiLabel(_entry!.bmi),
-                              style: TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w700,
-                                color: _bmiColor(_entry!.bmi),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
                   // ── Measurements ────────────────────────────────────
                   _sectionLabel('MEASUREMENTS'),
                   const SizedBox(height: 8),
@@ -374,14 +242,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
                     ),
                   ),
 
-                  // ── Calculated stats ────────────────────────────────
-                  if (_entry != null) ...[
-                    const SizedBox(height: 20),
-                    _sectionLabel('CALCULATED'),
-                    const SizedBox(height: 8),
-                    _statsGrid(),
-                  ],
-
                   const SizedBox(height: 24),
 
                   // ── Save button ─────────────────────────────────────
@@ -411,68 +271,6 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
     );
   }
 
-  String _bmiLabel(double bmi) {
-    if (bmi < 18.5) return 'Underweight';
-    if (bmi < 25) return 'Normal';
-    if (bmi < 30) return 'Overweight';
-    return 'Obese';
-  }
-
-  Color _bmiColor(double bmi) {
-    if (bmi < 18.5) return Colors.orange;
-    if (bmi < 25) return _green;
-    if (bmi < 30) return Colors.orange;
-    return Colors.red;
-  }
-
-  Widget _statsGrid() {
-    final e = _entry!;
-    final stats = [
-      (Icons.local_fire_department_outlined, 'BMR', '${e.bmr.toStringAsFixed(0)} kcal'),
-      (Icons.bolt_outlined, 'TDEE', '${e.tdee.toStringAsFixed(0)} kcal'),
-      (Icons.fitness_center_outlined, 'LBM', '${e.lbmKg.toStringAsFixed(1)} kg'),
-      (Icons.monitor_weight_outlined, 'IBW', '${e.ibwKg.toStringAsFixed(1)} kg'),
-    ];
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 2.2,
-      children: stats.map((s) => _statCard(s.$1, s.$2, s.$3)).toList(),
-    );
-  }
-
-  Widget _statCard(IconData icon, String label, String value) => Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 6, offset: const Offset(0, 2)),
-          ],
-        ),
-        child: Row(
-          children: [
-            const SizedBox(width: 14),
-            Container(
-              width: 36, height: 36,
-              decoration: const BoxDecoration(color: _lightGreen, shape: BoxShape.circle),
-              child: Icon(icon, size: 18, color: _green),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF888888))),
-                const SizedBox(height: 2),
-                Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-              ],
-            ),
-          ],
-        ),
-      );
 
   Widget _sectionLabel(String text) => Padding(
         padding: const EdgeInsets.only(left: 4, bottom: 0),
