@@ -56,13 +56,13 @@ class _LoggedMeal {
     final m = j['meal'] as Map<String, dynamic>? ?? {};
     return _LoggedMeal(
       id:                j['id']?.toString() ?? '',
-      mealId:            m['id']?.toString() ?? '',
-      name:              m['name']?.toString() ?? '',
+      mealId:            m['id']?.toString() ?? j['meal_id']?.toString() ?? '',
+      name:              m['name']?.toString() ?? j['name']?.toString() ?? '',
       mealType:          (j['type'] ?? j['meal_type'])?.toString() ?? 'BREAKFAST',
       portionMultiplier: (j['portion_multiplier'] ?? 1).toDouble(),
-      baseProtein:       (m['protein_grams'] ?? 0).toDouble(),
-      baseCarbs:         (m['carb_grams']    ?? 0).toDouble(),
-      baseFat:           (m['fat_grams']     ?? 0).toDouble(),
+      baseProtein:       (m['protein_grams'] ?? j['protein_grams'] ?? 0).toDouble(),
+      baseCarbs:         (m['carb_grams']    ?? j['carb_grams']    ?? 0).toDouble(),
+      baseFat:           (m['fat_grams']     ?? j['fat_grams']     ?? 0).toDouble(),
     );
   }
 }
@@ -171,9 +171,9 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         } catch (_) {}
       }));
 
-      // Fetch missing meal details in parallel (same pattern as ingredients)
+      // Fetch missing meal macros — trigger whenever computed calories are 0 and we have an ID
       final mealService = MealService();
-      final needsMealFetch = meals.where((m) => m.baseProtein == 0 && m.baseCarbs == 0 && m.baseFat == 0 && m.mealId.isNotEmpty).toList();
+      final needsMealFetch = meals.where((m) => m.calories == 0 && m.mealId.isNotEmpty).toList();
       await Future.wait(needsMealFetch.map((m) async {
         try {
           final fetched = await mealService.getMealById(m.mealId);

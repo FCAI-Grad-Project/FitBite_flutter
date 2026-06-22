@@ -13,6 +13,7 @@ class FoodItem {
   bool isStarred;
   double quantity;
   String? logId; // server-assigned log entry ID after logging
+  String? logMealType; // meal type context when this item was added
 
   FoodItem({
     required this.id,
@@ -29,6 +30,7 @@ class FoodItem {
     this.isStarred = false,
     this.quantity = 100.0,
     this.logId,
+    this.logMealType,
   });
 
   factory FoodItem.fromJson(Map<String, dynamic> json) {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../Log/models/food_item.dart';
 import '../../Log/services/log_service.dart';
 import '../../Log/services/ingredient_service.dart';
+import '../../Log/services/meal_service.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
 import '../models/nutrition_model.dart';
 import 'date_picker_modal.dart';
@@ -936,19 +937,40 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
 
       final newEntries = { for (final t in MealType.values) t: <MealLogEntry>[] };
       final seen = <String>{};
+      final mealService = MealService();
       for (final e in _extractList(log, ['meal_logs', 'meals'])) {
         final id = e['id']?.toString() ?? '';
         if (id.isNotEmpty && !seen.add(id)) continue;
-        final meal = e['meal'] as Map<String, dynamic>? ?? {};
-        final mt   = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        final meal   = e['meal'] as Map<String, dynamic>? ?? {};
+        final mt     = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        final mealId = meal['id']?.toString() ?? e['meal_id']?.toString() ?? '';
+        String name        = (meal['name'] ?? e['name'] ?? '') as String;
+        double baseCalories = (meal['total_calories'] ?? meal['totalCalories'] ?? e['total_calories'] ?? e['calories'] ?? 0).toDouble();
+        double baseProtein  = (meal['protein_grams']  ?? meal['proteinGrams']  ?? e['protein_grams']  ?? 0).toDouble();
+        double baseCarbs    = (meal['carb_grams']     ?? meal['carbGrams']     ?? e['carb_grams']     ?? 0).toDouble();
+        double baseFat      = (meal['fat_grams']      ?? meal['fatGrams']      ?? e['fat_grams']      ?? 0).toDouble();
+
+        // API log response often omits meal macros — fetch full meal details if needed
+        final computedKcal = baseProtein * 4 + baseCarbs * 4 + baseFat * 9;
+        if (computedKcal == 0 && baseCalories == 0 && mealId.isNotEmpty) {
+          try {
+            final fullMeal = await mealService.getMealById(mealId);
+            if (name.isEmpty) name = fullMeal.name;
+            baseProtein  = fullMeal.proteinGrams;
+            baseCarbs    = fullMeal.carbGrams;
+            baseFat      = fullMeal.fatGrams;
+            baseCalories = fullMeal.totalCalories;
+          } catch (_) {}
+        }
+
         newEntries[mt]!.add(MealLogEntry(
           logId:             id,
-          mealId:            meal['id']?.toString() ?? '',
-          name:              (meal['name'] ?? e['name'] ?? '') as String,
-          baseCalories:      (meal['total_calories'] ?? meal['totalCalories'] ?? e['total_calories'] ?? 0).toDouble(),
-          baseProtein:       (meal['protein_grams']  ?? meal['proteinGrams']  ?? 0).toDouble(),
-          baseCarbs:         (meal['carb_grams']     ?? meal['carbGrams']     ?? 0).toDouble(),
-          baseFat:           (meal['fat_grams']      ?? meal['fatGrams']      ?? 0).toDouble(),
+          mealId:            mealId,
+          name:              name,
+          baseCalories:      baseCalories,
+          baseProtein:       baseProtein,
+          baseCarbs:         baseCarbs,
+          baseFat:           baseFat,
           mealType:          (e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String,
           portionMultiplier: (e['portion_multiplier'] ?? e['portionMultiplier'] ?? 1.0).toDouble(),
         ));
@@ -1275,6 +1297,8 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
               unselectedLabelColor: const Color(0xFF888888),
               labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
               unselectedLabelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500),
+              overlayColor: WidgetStateProperty.all(Colors.transparent),
+              splashFactory: NoSplash.splashFactory,
               padding: EdgeInsets.zero,
               tabs: _mealDefs.map((def) {
                 final (_, label, _, icon) = def;

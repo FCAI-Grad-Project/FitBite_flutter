@@ -188,6 +188,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         quantity: 100,
         isAdded: true,
         logId: 'external', // already logged by its own handler — skip in _syncLog
+        logMealType: _mealTitle,
       ));
     });
   }
@@ -217,6 +218,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
             typeName: updatedItem.typeName,
             quantity: updatedItem.quantity,
             logId: updatedItem.logId,
+            logMealType: _mealTitle,
             isAdded: true,
           ));
           final idx = _displayedItems.indexWhere((f) => f.id == updatedItem.id);
@@ -291,6 +293,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
               typeName: updatedItem.typeName,
               quantity: updatedItem.quantity,
               logId: updatedItem.logId,
+              logMealType: _loggedEntries[entryIndex].logMealType ?? _mealTitle,
               isAdded: true,
             );
           }
@@ -307,14 +310,36 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     );
   }
 
+  bool get _hasPendingItems => _loggedEntries.any((i) => i.logId == null);
+  int get _pendingCount => _loggedEntries.where((i) => i.logId == null).length;
+
+  Future<void> _handleBack() async {
+    if (!_hasPendingItems) {
+      Navigator.pop(context);
+      return;
+    }
+    final leave = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _DiscardSheet(itemCount: _pendingCount),
+    );
+    if (leave == true && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: !_hasPendingItems,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
       appBar: _AppBar(
         mealTitle: _mealTitle,
         onScanCamera: widget.onScanCamera,
         onMealTypeChanged: (t) => setState(() => _mealTitle = t),
+        onBack: _handleBack,
       ),
       body: Column(
         children: [
@@ -367,7 +392,9 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                         proteinPer100: item.proteinPer100, fatPer100: item.fatPer100,
                         unit: item.unit, emoji: item.emoji, imageUrl: item.imageUrl,
                         typeName: item.typeName,
-                        quantity: qty, logId: item.logId, isAdded: true,
+                        quantity: qty, logId: item.logId,
+                        logMealType: _mealTitle,
+                        isAdded: true,
                       ));
                     });
                   },
@@ -387,6 +414,83 @@ class _FoodLogScreenState extends State<FoodLogScreen>
             },
           ),
         ],
+      ),
+    ),   // closes Scaffold
+    );   // closes PopScope
+  }
+}
+
+class _DiscardSheet extends StatelessWidget {
+  final int itemCount;
+  const _DiscardSheet({required this.itemCount});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40, height: 4,
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+            ),
+            Container(
+              width: 64, height: 64,
+              decoration: const BoxDecoration(color: Color(0xFFFFECE8), shape: BoxShape.circle),
+              child: const Icon(Icons.exit_to_app_rounded, color: Color(0xFFE53935), size: 30),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Leave without saving?',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'You have $itemCount unsaved item${itemCount == 1 ? '' : 's'}.\nGoing back will discard them.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, color: Colors.grey),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.black87,
+                      side: BorderSide(color: Colors.grey.shade300),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Keep Adding', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFE53935),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Leave', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -953,18 +1057,75 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
               ),
               onUnfav: () async {
                 final item = _favIngredients[i];
-                final confirmed = await showDialog<bool>(
+                final confirmed = await showModalBottomSheet<bool>(
                   context: context,
-                  builder: (d) => AlertDialog(
-                    title: const Text('Remove from favourites', style: TextStyle(fontWeight: FontWeight.w700)),
-                    content: Text('Remove "${item.name}" from your favourites?'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-                      TextButton(
-                        onPressed: () => Navigator.pop(d, true),
-                        child: const Text('Remove', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
+                  backgroundColor: Colors.transparent,
+                  builder: (d) => Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                    child: SafeArea(
+                      top: false,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 40, height: 4,
+                            margin: const EdgeInsets.only(bottom: 20),
+                            decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                          ),
+                          Container(
+                            width: 64, height: 64,
+                            decoration: const BoxDecoration(color: Color(0xFFFFECE8), shape: BoxShape.circle),
+                            child: const Icon(Icons.favorite_border_rounded, color: Color(0xFFE53935), size: 30),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Remove from favourites',
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Remove "${item.name}" from your favourites?',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 14, color: Colors.grey),
+                          ),
+                          const SizedBox(height: 24),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () => Navigator.pop(d, false),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.black87,
+                                    side: BorderSide(color: Colors.grey.shade300),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                  ),
+                                  child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: ElevatedButton(
+                                  onPressed: () => Navigator.pop(d, true),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFE53935),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                  ),
+                                  child: const Text('Remove', style: TextStyle(fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 );
                 if (confirmed == true) {
@@ -1519,10 +1680,10 @@ class _FoodList extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: isLoadingMore
-                ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2DC5A2))))
+                ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF8BC53F))))
                 : TextButton(
                     onPressed: onLoadMore,
-                    child: const Text('Load more', style: TextStyle(color: Color(0xFF2DC5A2), fontWeight: FontWeight.w600)),
+                    child: const Text('Load more', style: TextStyle(color: Color(0xFF8BC53F), fontWeight: FontWeight.w600)),
                   ),
           );
         }
@@ -1726,8 +1887,9 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
   final String mealTitle;
   final VoidCallback? onScanCamera;
   final void Function(String)? onMealTypeChanged;
+  final VoidCallback? onBack;
 
-  const _AppBar({required this.mealTitle, this.onScanCamera, this.onMealTypeChanged});
+  const _AppBar({required this.mealTitle, this.onScanCamera, this.onMealTypeChanged, this.onBack});
 
   static const _kTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
   static const _kIcons = [Icons.wb_sunny_rounded, Icons.restaurant_rounded, Icons.nights_stay_rounded, Icons.cookie_outlined];
@@ -1782,7 +1944,7 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back, color: Colors.black54),
-        onPressed: () => Navigator.pop(context),
+        onPressed: onBack ?? () => Navigator.pop(context),
       ),
       title: GestureDetector(
         onTap: () => _pickMealType(context),
