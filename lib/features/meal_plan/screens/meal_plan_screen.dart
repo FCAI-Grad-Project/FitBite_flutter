@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import '../../nutration/services/goals_service.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../recipes/screens/recipes_screen.dart';
+import '../../chat/screens/chat_screen.dart';
+import '../../chat/cubits/chat_sessions_cubit.dart';
+import '../../chat/cubits/conversation_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class MealPlanScreen extends StatefulWidget {
   const MealPlanScreen({super.key});
@@ -301,13 +304,26 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       bottomNavigationBar: CustomBottomNav(
         currentIndex: 2,
         onTap: (i) {
-          if (i == 1) {
+          if (i == 0) {
+            Navigator.pop(context);
+          } else if (i == 1) {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (_) => const RecipesScreen()),
             );
-          } else if (i == 0) {
-            Navigator.pop(context);
+          } else if (i == 3) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => MultiBlocProvider(
+                  providers: [
+                    BlocProvider(create: (_) => ChatSessionsCubit()),
+                    BlocProvider(create: (_) => ConversationCubit()),
+                  ],
+                  child: const ChatScreen(),
+                ),
+              ),
+            );
           }
         },
       ),
@@ -482,33 +498,21 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _macroRow(
-                Image.asset('assets/images/meat.png',
-                    width: 14,
-                    height: 14,
-                    color: const Color(0xFF8BC53F),
-                    colorBlendMode: BlendMode.srcIn),
+                const Icon(Icons.egg_alt_outlined, size: 14, color: Color(0xFF8BC53F)),
                 const Color(0xFF8BC53F),
                 'Protein',
                 protein,
               ),
               const SizedBox(height: 8),
               _macroRow(
-                SvgPicture.asset('assets/images/wheat.svg',
-                    width: 14,
-                    height: 14,
-                    colorFilter: const ColorFilter.mode(
-                        Color(0xFFFF8F00), BlendMode.srcIn)),
+                const Icon(Icons.grain, size: 14, color: Color(0xFFFF8F00)),
                 const Color(0xFFFF8F00),
                 'Carbs',
                 carbs,
               ),
               const SizedBox(height: 8),
               _macroRow(
-                SvgPicture.asset('assets/images/water.svg',
-                    width: 14,
-                    height: 14,
-                    colorFilter: const ColorFilter.mode(
-                        Color(0xFF9C27B0), BlendMode.srcIn)),
+                const Icon(Icons.water_drop_outlined, size: 14, color: Color(0xFF9C27B0)),
                 const Color(0xFF9C27B0),
                 'Fats',
                 fat,
