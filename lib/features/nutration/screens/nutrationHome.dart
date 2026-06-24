@@ -21,6 +21,10 @@ import '../../setup/service/profile_service.dart';
 import '../../setup/screens/profile_screens.dart';
 import '../../recipes/screens/recipes_screen.dart';
 import '../../meal_plan/screens/meal_plan_screen.dart';
+import '../../chat/screens/chat_screen.dart';
+import '../../chat/cubits/chat_sessions_cubit.dart';
+import '../../chat/cubits/conversation_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../services/water_service.dart';
 import '../services/body_service.dart';
 import '../services/user_settings_service.dart';
@@ -1036,8 +1040,17 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (index == 3) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Coming soon!'), duration: Duration(seconds: 1)),
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MultiBlocProvider(
+            providers: [
+              BlocProvider(create: (_) => ChatSessionsCubit()),
+              BlocProvider(create: (_) => ConversationCubit()),
+            ],
+            child: const ChatScreen(),
+          ),
+        ),
       );
       return;
     }
