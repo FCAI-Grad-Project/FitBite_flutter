@@ -1,0 +1,371 @@
+import 'package:flutter/material.dart';
+import '../../../core/widgets/custom_bottom_nav.dart';
+import '../models/meal_plan_model.dart';
+import '../services/meal_plan_service.dart';
+import 'meal_plan_day_screen.dart';
+import '../../recipes/screens/recipes_screen.dart';
+
+class MealPlanLandingScreen extends StatefulWidget {
+  const MealPlanLandingScreen({super.key});
+
+  @override
+  State<MealPlanLandingScreen> createState() => _MealPlanLandingScreenState();
+}
+
+class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> {
+  final _service = MealPlanService();
+
+  DateTime _startDate = DateTime.now();
+  DateTime _endDate = DateTime.now().add(const Duration(days: 6));
+
+  bool _generating = false;
+  bool _loadingPrev = false;
+
+  static const _green = Color(0xFF72AA12);
+  static const _cardGreen = Color(0xFFF3FFE4);
+  static const _cardBlue = Color(0xFFF0F5FF);
+
+  int _navIndex = 2;
+
+  int get _planDays => _endDate.difference(_startDate).inDays + 1;
+
+  Future<void> _generatePlan() async {
+    setState(() => _generating = true);
+    try {
+      final plan = await _service.createMealPlan(
+        description: 'My meal plan',
+        startDate: _startDate,
+        endDate: _endDate,
+      );
+      final suggestions = await _service.getSuggestions(plan.id);
+      if (!mounted) return;
+      _openDayScreen(plan, suggestions);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Future<void> _loadPreviousPlan() async {
+    setState(() => _loadingPrev = true);
+    try {
+      final result = await _service.getMealPlans(page: 1, limit: 1);
+      if (result.plans.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No previous plans found.')),
+        );
+        return;
+      }
+      final plan = result.plans.first;
+      final suggestions = await _service.getSuggestions(plan.id);
+      if (!mounted) return;
+      _openDayScreen(plan, suggestions);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingPrev = false);
+    }
+  }
+
+  void _openDayScreen(MealPlan plan, MealPlanSuggestions suggestions) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MealPlanDayScreen(plan: plan, suggestions: suggestions),
+      ),
+    );
+  }
+
+  Future<void> _pickDate({required bool isStart}) async {
+    final initial = isStart ? _startDate : _endDate;
+    final first = isStart ? DateTime.now() : _startDate.add(const Duration(days: 1));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: const ColorScheme.light(primary: _green),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isStart) {
+        _startDate = picked;
+        if (_endDate.isBefore(_startDate)) {
+          _endDate = _startDate.add(const Duration(days: 6));
+        }
+      } else {
+        _endDate = picked;
+      }
+    });
+  }
+
+  void _handleNavTap(int index) {
+    if (index == _navIndex) return;
+    if (index == 0) {
+      Navigator.pop(context);
+      return;
+    }
+    if (index == 1) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const RecipesScreen()),
+      );
+      return;
+    }
+    setState(() => _navIndex = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7F5),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _header(),
+                    const SizedBox(height: 24),
+                    _generateCard(),
+                    const SizedBox(height: 14),
+                    _loadPreviousCard(),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        const Icon(Icons.update_rounded, size: 16, color: Color(0xFF888888)),
+                        const SizedBox(width: 6),
+                        const Expanded(
+                          child: Text(
+                            'You can customize everything after the plan is generated.',
+                            style: TextStyle(fontSize: 12, color: Color(0xFF888888)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: CustomBottomNav(
+        currentIndex: _navIndex,
+        onTap: _handleNavTap,
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Row(
+      children: [
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Meal Planner',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF1B1B1B)),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'Let the AI build your perfect plan',
+                style: TextStyle(fontSize: 13, color: Color(0xFF888888)),
+              ),
+            ],
+          ),
+        ),
+        GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: const Icon(Icons.keyboard_arrow_up_rounded, size: 28, color: Color(0xFF888888)),
+        ),
+      ],
+    );
+  }
+
+  Widget _generateCard() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _cardGreen,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFD4EDBA), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.auto_awesome, color: _green, size: 20),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Generate New Plan',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1B1B1B)),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Not sure what to eat?\nLet our AI build your perfect plan',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF666666)),
+                    ),
+                  ],
+                ),
+              ),
+              _generating
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: _green),
+                    )
+                  : GestureDetector(
+                      onTap: _generating ? null : _generatePlan,
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: _green),
+                      ),
+                    ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                _datePill(label: 'Start', date: _startDate, isStart: true),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFF888888)),
+                ),
+                _datePill(label: 'End', date: _endDate, isStart: false),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: _cardGreen,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFB5D98C)),
+                  ),
+                  child: Text(
+                    '$_planDays days plan',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _green),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _datePill({required String label, required DateTime date, required bool isStart}) {
+    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final dayName = days[date.weekday - 1];
+    final monthName = months[date.month - 1];
+
+    return GestureDetector(
+      onTap: () => _pickDate(isStart: isStart),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF888888), fontWeight: FontWeight.w500)),
+          const SizedBox(height: 2),
+          Text(
+            '$dayName, ${date.day} $monthName',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1B1B1B)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _loadPreviousCard() {
+    return GestureDetector(
+      onTap: _loadingPrev ? null : _loadPreviousPlan,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: _cardBlue,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFD0DEF5), width: 1),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.history_rounded,
+                color: Colors.blue.shade400,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Load Previous Plan',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1B1B1B)),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Reuse your last plan starting today',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF666666)),
+                  ),
+                ],
+              ),
+            ),
+            _loadingPrev
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.blue.shade400),
+                  )
+                : Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Colors.blue.shade400),
+          ],
+        ),
+      ),
+    );
+  }
+}

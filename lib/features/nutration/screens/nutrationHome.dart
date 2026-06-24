@@ -21,6 +21,7 @@ import '../../setup/screens/profile_screens.dart';
 import '../../recipes/screens/recipes_screen.dart';
 import '../../auth/screens/login.dart';
 import '../../auth/services/auth.dart';
+import '../../meal_plan/screens/meal_plan_screen.dart';
 import '../services/water_service.dart';
 import '../services/body_service.dart';
 import '../services/user_settings_service.dart';
@@ -965,7 +966,11 @@ class _HomeScreenState extends State<HomeScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const RecipesScreen()));
       return;
     }
-    if (index == 2 || index == 3) {
+    if (index == 2) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const MealPlanScreen()));
+      return;
+    }
+    if (index == 3) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Coming soon!'), duration: Duration(seconds: 1)),
       );

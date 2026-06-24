@@ -124,6 +124,9 @@ class ApiClient {
   static Future<http.Response> put(Uri uri, {Object? body}) =>
       _enqueue((h) => http.put(uri, headers: h, body: body));
 
+  static Future<http.Response> patch(Uri uri, {Object? body}) =>
+      _enqueue((h) => http.patch(uri, headers: h, body: body));
+
   static Future<http.Response> delete(Uri uri) =>
       _enqueue((h) => http.delete(uri, headers: h));
 
