@@ -11,12 +11,14 @@ class MealPlanService {
   // ── Plans ─────────────────────────────────────────────────────────────────
 
   Future<MealPlan> createMealPlan({
+    String name = 'New Plan',
     required String description,
     required DateTime startDate,
     required DateTime endDate,
   }) async {
     final uri = Uri.parse('$_base/api/meal-plan');
     final response = await ApiClient.post(uri, body: jsonEncode({
+      'name': name,
       'description': description,
       'start_date': _fmt(startDate),
       'end_date': _fmt(endDate),
@@ -39,15 +41,32 @@ class MealPlanService {
     final response = await ApiClient.get(uri);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
-      final outer = body['data'] as Map<String, dynamic>;
-      final list = (outer['data'] as List<dynamic>)
-          .map((j) => MealPlan.fromJson(j as Map<String, dynamic>))
-          .toList();
-      final meta = outer['meta'] as Map<String, dynamic>;
+      final data = body['data'];
+      List<dynamic> rawList = [];
+      int total = 0;
+      int totalPages = 1;
+
+      if (data is List) {
+        rawList = data;
+        total = data.length;
+      } else if (data is Map<String, dynamic>) {
+        final inner = data['data'];
+        if (inner is List) {
+          rawList = inner;
+        }
+        final meta = data['meta'];
+        if (meta is Map<String, dynamic>) {
+          total = (meta['total'] as num?)?.toInt() ?? rawList.length;
+          totalPages = (meta['total_pages'] as num?)?.toInt() ?? 1;
+        }
+      }
+
       return (
-        plans: list,
-        total: meta['total'] as int,
-        totalPages: meta['total_pages'] as int,
+        plans: rawList
+            .map((j) => MealPlan.fromJson(j as Map<String, dynamic>))
+            .toList(),
+        total: total,
+        totalPages: totalPages,
       );
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
@@ -65,11 +84,13 @@ class MealPlanService {
 
   Future<MealPlan> updateMealPlan(
     String id, {
+    String? name,
     String? description,
     DateTime? endDate,
   }) async {
     final uri = Uri.parse('$_base/api/meal-plan/$id');
     final payload = <String, dynamic>{};
+    if (name != null) payload['name'] = name;
     if (description != null) payload['description'] = description;
     if (endDate != null) payload['end_date'] = _fmt(endDate);
     final response = await ApiClient.patch(uri, body: jsonEncode(payload));
@@ -94,7 +115,13 @@ class MealPlanService {
     final response = await ApiClient.get(uri);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
-      return parseSuggestions(body['data'] as Map<String, dynamic>);
+      final raw = body['data'];
+      if (raw is Map<String, dynamic>) return parseSuggestions(raw);
+      if (raw is Map) {
+        return parseSuggestions(
+            raw.map((k, v) => MapEntry(k.toString(), v)));
+      }
+      return {};
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
   }
@@ -157,17 +184,26 @@ class MealPlanService {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (_ok(response.statusCode)) {
         final raw = body['data'];
-        List<dynamic> list;
+        List<dynamic>? list;
         if (raw is List) {
           list = raw;
-        } else if (raw is Map && raw['data'] is List) {
-          list = raw['data'] as List;
-        } else {
-          return [];
+        } else if (raw is Map) {
+          for (final key in ['data', 'meals', 'items', 'entries']) {
+            final v = raw[key];
+            if (v is List) { list = v; break; }
+          }
         }
-        return list
-            .map((j) => MealPlanEntry.fromJson(j as Map<String, dynamic>))
-            .toList();
+        if (list == null) return [];
+        final result = <MealPlanEntry>[];
+        for (final j in list) {
+          if (j is Map) {
+            try {
+              result.add(MealPlanEntry.fromJson(
+                  j.map((k, v) => MapEntry(k.toString(), v))));
+            } catch (_) {}
+          }
+        }
+        return result;
       }
     } catch (_) {}
     return [];

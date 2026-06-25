@@ -1,5 +1,6 @@
 class MealPlan {
   final String id;
+  final String name;
   final String description;
   final DateTime startDate;
   final DateTime endDate;
@@ -8,6 +9,7 @@ class MealPlan {
 
   MealPlan({
     required this.id,
+    required this.name,
     required this.description,
     required this.startDate,
     required this.endDate,
@@ -18,6 +20,7 @@ class MealPlan {
   factory MealPlan.fromJson(Map<String, dynamic> json) {
     return MealPlan(
       id: json['id'] ?? '',
+      name: json['name'] ?? '',
       description: json['description'] ?? '',
       startDate: DateTime.parse(json['start_date'] as String),
       endDate: DateTime.parse(json['end_date'] as String),
@@ -95,13 +98,43 @@ class MealPlanEntry {
 typedef MealPlanSuggestions = Map<String, Map<String, List<SuggestedMeal>>>;
 
 MealPlanSuggestions parseSuggestions(Map<String, dynamic> data) {
-  return data.map((date, dayData) {
-    final dayMap = (dayData as Map<String, dynamic>).map((mealType, meals) {
-      final list = (meals as List<dynamic>)
-          .map((m) => SuggestedMeal.fromJson(m as Map<String, dynamic>))
-          .toList();
-      return MapEntry(mealType, list);
-    });
-    return MapEntry(date, dayMap);
-  });
+  final result = <String, Map<String, List<SuggestedMeal>>>{};
+  for (final dateEntry in data.entries) {
+    // Normalize to YYYY-MM-DD in case the API returns full ISO timestamps
+    final raw = dateEntry.key;
+    final date = raw.length > 10 ? raw.substring(0, 10) : raw;
+    final dayData = dateEntry.value;
+    if (dayData is! Map) continue;
+    final dayMap = <String, List<SuggestedMeal>>{};
+    for (final typeEntry in dayData.entries) {
+      final mealType = typeEntry.key;
+      final meals = typeEntry.value;
+      // API can return a single meal object OR a list of meal objects per slot
+      List<dynamic> rawList = const [];
+      if (meals is List) {
+        rawList = meals;
+      } else if (meals is Map) {
+        // Try common wrapper keys first
+        bool found = false;
+        for (final k in ['suggestions', 'meals', 'data', 'items']) {
+          final v = meals[k];
+          if (v is List) { rawList = v; found = true; break; }
+        }
+        // If no wrapper key, the Map IS the single meal — wrap it
+        if (!found) rawList = [meals];
+      }
+      final parsed = <SuggestedMeal>[];
+      for (final m in rawList) {
+        if (m is Map) {
+          try {
+            parsed.add(SuggestedMeal.fromJson(
+                m.map((k, v) => MapEntry(k.toString(), v))));
+          } catch (_) {}
+        }
+      }
+      dayMap[mealType] = parsed;
+    }
+    result[date] = dayMap;
+  }
+  return result;
 }

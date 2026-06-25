@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth.dart';
 import 'login.dart';
-import '../../../features/setup/screens/profile_screens.dart';
+import '../../../features/setup/screens/setup1.dart';
 
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
@@ -83,7 +83,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
         Navigator.pushAndRemoveUntil(
           context,
-          MaterialPageRoute(builder: (_) => const ProfileSetup1Screen()),
+          MaterialPageRoute(builder: (_) => const ProfileSetup1ScreenRefactored()),
           (_) => false,
         );
       } else {

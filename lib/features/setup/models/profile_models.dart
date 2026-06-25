@@ -1,8 +1,11 @@
 // lib/features/setup/models/profile_models.dart
 
 enum Gender { MALE, FEMALE, OTHER }
-enum ActivityLevel { SEDENTARY, LIGHTLY_ACTIVE, MODERATELY_ACTIVE, VERY_ACTIVE, EXTRA_ACTIVE }
-enum ProgressPace { SLOW, BALANCED, FAST }
+enum ActivityLevel { SEDENTARY, LIGHTLY_ACTIVE, MODERATELY_ACTIVE, VERY_ACTIVE, ATHLETE }
+
+// 👈 تم تعديل المسميات هنا بالظبط لتطابق الـ Schema بتاعة الباك إند
+enum ProgressPace { RELAXED, BALANCED, AGGRESSIVE }
+
 enum CookingSkill { BEGINNER, INTERMEDIATE, ADVANCED }
 enum BodyType { ECTOMORPH, MESOMORPH, ENDOMORPH }
 enum GoalType { LOSE_WEIGHT, MAINTAIN, GAIN_MUSCLE }
@@ -24,6 +27,7 @@ class ProfileSetupDto {
   final DietaryType dietaryType;
   final double? targetWeight;
 
+
   const ProfileSetupDto({
     required this.name,
     required this.gender,
@@ -39,6 +43,7 @@ class ProfileSetupDto {
     required this.goalType,
     required this.dietaryType,
     this.targetWeight,
+
   });
 
   Map<String, dynamic> toJson() => {
@@ -49,7 +54,7 @@ class ProfileSetupDto {
     'weight': weight,
     if (waistCm != null) 'waist_cm': waistCm,
     'activity_level': activityLevel.name,
-    'progress_pace': progressPace.name,
+    'progress_pace': progressPace.name, // 👈 هتبعت الاسم الجديد كابيتال تلقائياً
     'cooking_skill': cookingSkill.name,
     if (bodyType != null) 'body_type': bodyType!.name,
     'time_zone': timeZone,
@@ -113,7 +118,6 @@ class UserAllergyModel {
     severity: json['severity'] as String,
   );
 }
-
 class UserProfileData {
   final String name;
   final String? imageUrl;

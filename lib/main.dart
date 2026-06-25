@@ -9,9 +9,12 @@ import 'features/onboarding/screens/intro_screens.dart';
 
 import 'features/recipes/screens/recipes_screen.dart';
 import 'features/nutration/screens/nutrationHome.dart';
-import 'features/setup/screens/profile_screens.dart';
+import 'features/setup/screens/setup1.dart';
 import 'features/setup/cubits/profile_cubit.dart';
 import 'features/setup/service/profile_service.dart';
+import 'features/profile/cubits/profile_cubit.dart';
+import 'features/profile/cubits/allergy_cubit.dart';
+import 'features/profile/services/profile_service.dart';
 
 void main() {
   runApp(const FitBiteApp());
@@ -29,6 +32,18 @@ class FitBiteApp extends StatelessWidget {
             allergyService: AllergyService(),
             profileService: ProfileService(),
             avatarService: AvatarService(),
+          ),
+        ),
+        BlocProvider<ProfileCubit2>(
+          create: (context) => ProfileCubit2(
+            profileService: ProfileService2(),
+            goalService: GoalService2(),
+            avatarService: AvatarService2(),
+          ),
+        ),
+        BlocProvider<AllergyCubit>(
+          create: (context) => AllergyCubit(
+            allergyService: AllergyService2(),
           ),
         ),
       ],
@@ -132,7 +147,7 @@ class _StartupScreenState extends State<_StartupScreen> {
   void _goToProfileSetup() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const ProfileSetup1Screen()),
+      MaterialPageRoute(builder: (_) => const ProfileSetup1ScreenRefactored()),
     );
   }
 

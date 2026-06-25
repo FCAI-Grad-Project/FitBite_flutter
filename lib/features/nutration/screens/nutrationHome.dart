@@ -18,7 +18,7 @@ import 'body_measurements_screen.dart';
 import 'edit_goal_screen.dart';
 import 'date_picker_modal.dart';
 import '../../setup/service/profile_service.dart';
-import '../../setup/screens/profile_screens.dart';
+import '../../profile/screens/profile1.dart';
 import '../../recipes/screens/recipes_screen.dart';
 import '../../meal_plan/screens/meal_plan_screen.dart';
 import '../services/water_service.dart';
@@ -1097,7 +1097,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(width: 4),
         GestureDetector(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewDetailsScreen())),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfilePage())),
           child: Container(
             width: 40, height: 40,
             decoration: BoxDecoration(

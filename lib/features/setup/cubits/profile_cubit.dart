@@ -1,6 +1,7 @@
-// lib/features/setup/cubits/profile_cubit.dart
-
+import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'profile_state.dart';
 import '../service/profile_service.dart';
 import '../models/profile_models.dart';
@@ -23,7 +24,9 @@ class ProfileCubit extends Cubit<ProfileState> {
   String? _username;
   DateTime? _dob;
   String? _gender;
-  String? _avatarUrl;
+  File? _avatarFile;
+  String? _timeZone;
+  String? _country;
   String? _goal;
   double? _height;
   double? _weight;
@@ -33,17 +36,21 @@ class ProfileCubit extends Cubit<ProfileState> {
   List<String> _allergyIds = [];
   String? _diet;
   String? _cookingSkill;
+  String? _progressPace;
 
   // Getters
   String get username => _username ?? '';
   String get gender => _gender ?? '';
   String get goal => _goal ?? '';
+  String get country => _country ?? 'Not selected';
+  String get timeZone => _timeZone ?? 'UTC';
   String get heightWithUnit => _height != null ? '${_height!.toInt()} cm' : '';
   String get weightWithUnit => _weight != null ? '${_weight!.toInt()} kg' : '';
   String get waistlineWithUnit => _waistline != null ? '${_waistline!.toInt()} cm' : '';
   String get targetWeightWithUnit => _targetWeight != null ? '${_targetWeight!.toInt()} kg' : '';
   String get diet => _diet ?? '';
   String get cookingSkill => _cookingSkill ?? '';
+  String get progressPace => _progressPace ?? 'Balanced';
 
   String get formattedDateOfBirth {
     if (_dob == null) return '';
@@ -56,7 +63,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       case 1: return 'LIGHTLY_ACTIVE';
       case 2: return 'MODERATELY_ACTIVE';
       case 3: return 'VERY_ACTIVE';
-      case 4: return 'EXTRA_ACTIVE';
+      case 4: return 'ATHLETE';
       default: return 'MODERATELY_ACTIVE';
     }
   }
@@ -67,22 +74,27 @@ class ProfileCubit extends Cubit<ProfileState> {
         .join(', ');
   }
 
-  // Save step data
   void saveStep1Data({
     required String username,
     required DateTime dob,
     required String gender,
-    String? avatarUrl,
+    File? avatarFile,
+    required String timeZone,
+    required String country,
   }) {
     _username = username;
     _dob = dob;
     _gender = gender;
-    _avatarUrl = avatarUrl;
+    _avatarFile = avatarFile;
+    _timeZone = timeZone;
+    _country = country;
+    print('💾 Step 1 saved - Username: $username, Avatar: ${avatarFile?.path ?? 'No image selected'}');
     emit(Step1DataSaved(
       username: username,
       dob: dob,
       gender: gender,
-      avatarUrl: avatarUrl,
+      avatarUrl: null,
+      timeZone: timeZone,
     ));
   }
 
@@ -109,11 +121,11 @@ class ProfileCubit extends Cubit<ProfileState> {
   void saveStep4Data({
     required double waistline,
     required double targetWeight,
-    required List<String> allergyIds,
+    required List<String> allergyIds, // ✅ IDs مش أسماء
   }) {
     _waistline = waistline;
     _targetWeight = targetWeight;
-    _allergyIds = allergyIds;
+    _allergyIds = allergyIds; // ✅ IDs مش أسماء
     emit(Step4DataSaved(
       waistline: waistline,
       targetWeight: targetWeight,
@@ -124,20 +136,23 @@ class ProfileCubit extends Cubit<ProfileState> {
   void saveStep5Data({
     required String diet,
     required String cookingSkill,
+    required String progressPace,
   }) {
     _diet = diet;
     _cookingSkill = cookingSkill;
+    _progressPace = progressPace;
     emit(Step5DataSaved(
       diet: diet,
       cookingSkill: cookingSkill,
+      progressPace: progressPace,
     ));
   }
 
-  // Submit all data
-  Future<void> submitProfile() async {
+  Future<void> submitProfile(BuildContext context) async {
     if (_username == null ||
         _dob == null ||
         _gender == null ||
+        _timeZone == null ||
         _goal == null ||
         _height == null ||
         _weight == null ||
@@ -145,7 +160,8 @@ class ProfileCubit extends Cubit<ProfileState> {
         _waistline == null ||
         _targetWeight == null ||
         _diet == null ||
-        _cookingSkill == null) {
+        _cookingSkill == null ||
+        _progressPace == null) {
       emit(const ProfileSetupError('Please complete all steps first'));
       return;
     }
@@ -153,7 +169,18 @@ class ProfileCubit extends Cubit<ProfileState> {
     emit(const ProfileSubmitting());
 
     try {
-      // 1. Create the profile first so allergies can be linked to it
+      // 1. الحساسيات أولاً
+      for (String allergyId in _allergyIds) {
+        try {
+          await _allergyService.addAllergy(allergyId, 'MEDIUM');
+        } catch (e) {
+          emit(ProfileSetupError(
+              'Failed to save allergy: ${AllergyService.getAllergyNameById(allergyId)}'));
+          return;
+        }
+      }
+
+      // 2. إرسال الـ profile
       final profileDto = ProfileSetupDto(
         name: _username!,
         gender: _parseGender(_gender!),
@@ -162,33 +189,36 @@ class ProfileCubit extends Cubit<ProfileState> {
         weight: _weight!,
         waistCm: _waistline,
         activityLevel: _parseActivityLevel(_activityLevel!),
-        progressPace: ProgressPace.BALANCED,
+        progressPace: _parseProgressPace(_progressPace!),
         cookingSkill: _parseCookingSkill(_cookingSkill!),
         bodyType: null,
-        timeZone: 'Africa/Cairo',
+        timeZone: _timeZone!,
         goalType: _parseGoal(_goal!),
         dietaryType: _parseDiet(_diet!),
         targetWeight: _targetWeight,
       );
 
-      print('📤 Sending Profile Data: ${profileDto.toJson()}');
       await _profileService.setupProfile(profileDto);
+      print('✅ Profile setup complete!');
 
-      // 2. Add allergies after the profile exists
-      for (String allergyId in _allergyIds) {
+      // 3. رفع الصورة بعد الـ profile
+      if (_avatarFile != null) {
+        print('📤 Starting avatar upload...');
         try {
-          await _allergyService.addAllergy(allergyId, 'MEDIUM');
+          final url = await _avatarService.uploadAvatar(_avatarFile!);
+          print('✅ Avatar uploaded successfully! URL: $url');
         } catch (e) {
-          print('❌ Allergy failed: ${AllergyService.getAllergyNameById(allergyId)} - $e');
-          emit(ProfileSetupError('Failed to save allergy: ${AllergyService.getAllergyNameById(allergyId)}'));
-          return;
+          print('❌ Avatar upload failed: $e');
         }
+      } else {
+        print('⚠️ No avatar selected, skipping upload');
       }
 
-      emit(const ProfileSetupSuccess('Profile created successfully!'));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('profile_completed', true);
 
+      emit(const ProfileSetupSuccess('Profile created successfully!'));
     } catch (e) {
-      print('========== ❌ خطأ في حفظ البروفايل: $e ❌ ==========');
       emit(ProfileSetupError(e.toString()));
     }
   }
@@ -208,8 +238,17 @@ class ProfileCubit extends Cubit<ProfileState> {
       case 1: return ActivityLevel.LIGHTLY_ACTIVE;
       case 2: return ActivityLevel.MODERATELY_ACTIVE;
       case 3: return ActivityLevel.VERY_ACTIVE;
-      case 4: return ActivityLevel.EXTRA_ACTIVE;
+      case 4: return ActivityLevel.ATHLETE;
       default: return ActivityLevel.MODERATELY_ACTIVE;
+    }
+  }
+
+  ProgressPace _parseProgressPace(String pace) {
+    switch (pace) {
+      case 'Slow': return ProgressPace.RELAXED;
+      case 'Balanced': return ProgressPace.BALANCED;
+      case 'Fast': return ProgressPace.AGGRESSIVE;
+      default: return ProgressPace.BALANCED;
     }
   }
 
