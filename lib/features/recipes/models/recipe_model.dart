@@ -1,17 +1,10 @@
-// ─── meal_response_model.dart ──────────────────────────────────────────────
-// Models match the backend response 1:1 (GET /api/meals).
-// Convenience getters at the bottom of `Meal` (title, prepTime, calories,
-// protein, carbs, fat, imageUrl, nutrition, ingredientGroups, instructions,
-// difficulty) exist ONLY so the existing UI widgets (built around the old
-// `Recipe` model) keep working without any visual change.
-
 String _fmtQty(num q) =>
     q == q.roundToDouble() ? q.toInt().toString() : q.toString();
 
 DateTime? _parseDate(dynamic v) =>
     v == null ? null : DateTime.tryParse(v as String);
 
-// ─── Top level response ────────────────────────────────────────────────────
+// ─── Top level response (paginated) ───────────────────────────────────────────
 
 class MealsResponse {
   final bool success;
@@ -27,11 +20,11 @@ class MealsResponse {
   });
 
   factory MealsResponse.fromJson(Map<String, dynamic> json) => MealsResponse(
-    success: json['success'] as bool? ?? false,
-    statusCode: json['statusCode'] as int? ?? 0,
-    data: MealsData.fromJson(json['data'] as Map<String, dynamic>),
-    timestamp: json['timestamp'] as String? ?? '',
-  );
+        success: json['success'] as bool? ?? false,
+        statusCode: json['statusCode'] as int? ?? 0,
+        data: MealsData.fromJson(json['data'] as Map<String, dynamic>),
+        timestamp: json['timestamp'] as String? ?? '',
+      );
 }
 
 class MealsData {
@@ -41,11 +34,11 @@ class MealsData {
   const MealsData({required this.meals, required this.meta});
 
   factory MealsData.fromJson(Map<String, dynamic> json) => MealsData(
-    meals: (json['meals'] as List<dynamic>? ?? [])
-        .map((e) => Meal.fromJson(e as Map<String, dynamic>))
-        .toList(),
-    meta: MetaInfo.fromJson(json['meta'] as Map<String, dynamic>),
-  );
+        meals: (json['meals'] as List<dynamic>? ?? [])
+            .map((e) => Meal.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        meta: MetaInfo.fromJson(json['meta'] as Map<String, dynamic>),
+      );
 }
 
 class MetaInfo {
@@ -66,22 +59,41 @@ class MetaInfo {
   });
 
   factory MetaInfo.fromJson(Map<String, dynamic> json) => MetaInfo(
-    total: json['total'] as int? ?? 0,
-    page: json['page'] as int? ?? 1,
-    limit: json['limit'] as int? ?? 10,
-    totalPages: json['total_pages'] as int? ?? 1,
-    hasNext: json['has_next'] as bool? ?? false,
-    hasPrev: json['has_prev'] as bool? ?? false,
-  );
+        total: json['total'] as int? ?? 0,
+        page: json['page'] as int? ?? 1,
+        limit: json['limit'] as int? ?? 10,
+        totalPages: json['total_pages'] as int? ?? 1,
+        hasNext: json['has_next'] as bool? ?? false,
+        hasPrev: json['has_prev'] as bool? ?? false,
+      );
 }
 
-// ─── Meal ───────────────────────────────────────────────────────────────────
+// ─── Simple response (featured / recommended — no pagination meta) ─────────────
+
+class SimpleRecipesResponse {
+  final bool success;
+  final List<Meal> meals;
+
+  const SimpleRecipesResponse({required this.success, required this.meals});
+
+  factory SimpleRecipesResponse.fromJson(Map<String, dynamic> json) {
+    final data = json['data'] as Map<String, dynamic>? ?? {};
+    return SimpleRecipesResponse(
+      success: json['success'] as bool? ?? false,
+      meals: (data['meals'] as List<dynamic>? ?? [])
+          .map((e) => Meal.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+// ─── Meal ─────────────────────────────────────────────────────────────────────
 
 class Meal {
   final String id;
   final String name;
   final String? description;
-  final String type; // "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK"
+  final String type;
   final int proteinGrams;
   final int carbGrams;
   final int fatGrams;
@@ -97,6 +109,7 @@ class Meal {
   final MealVisibility? visibility;
   final int favoritesCount;
   final String? imageUrl;
+  final int? _directCalories;
 
   const Meal({
     required this.id,
@@ -118,52 +131,54 @@ class Meal {
     this.visibility,
     this.favoritesCount = 0,
     this.imageUrl,
-  });
+    int? directCalories,
+  }) : _directCalories = directCalories;
 
   factory Meal.fromJson(Map<String, dynamic> json) => Meal(
-    id: json['id'] as String,
-    name: json['name'] as String? ?? '',
-    description: json['description'] as String?,
-    type: json['type'] as String? ?? 'SNACK',
-    proteinGrams: json['protein_grams'] as int? ?? 0,
-    carbGrams: json['carb_grams'] as int? ?? 0,
-    fatGrams: json['fat_grams'] as int? ?? 0,
-    servingSize: json['serving_size'] as int? ?? 0,
-    servingUnit: json['serving_unit'] as String? ?? '',
-    estimatedTimeToPrepareMin:
-    json['estimated_time_to_prepare_min'] as int? ?? 0,
-    recipeInstructions: json['recipe_instructions'] as String?,
-    createdBy: json['created_by'] as String? ?? '',
-    createdAt: _parseDate(json['created_at']),
-    updatedAt: _parseDate(json['updated_at']),
-    tags: (json['tags'] as List<dynamic>? ?? [])
-        .map((e) => e.toString())
-        .toList(),
-    ingredients: (json['ingredients'] as List<dynamic>? ?? [])
-        .map((e) => MealIngredient.fromJson(e as Map<String, dynamic>))
-        .toList(),
-    visibility: json['visibility'] == null
-        ? null
-        : MealVisibility.fromJson(
-        json['visibility'] as Map<String, dynamic>),
-    favoritesCount:
-    (json['_count'] as Map<String, dynamic>?)?['favorites']
-    as int? ??
-        0,
-    imageUrl: json['image_url'] as String?,
-  );
+        id: json['id'] as String,
+        name: json['name'] as String? ?? '',
+        description: json['description'] as String?,
+        type: json['type'] as String? ?? 'SNACK',
+        proteinGrams: json['protein_grams'] as int? ?? 0,
+        carbGrams: json['carb_grams'] as int? ?? 0,
+        fatGrams: json['fat_grams'] as int? ?? 0,
+        servingSize: json['serving_size'] as int? ?? 0,
+        servingUnit: json['serving_unit'] as String? ?? '',
+        estimatedTimeToPrepareMin:
+            json['estimated_time_to_prepare_min'] as int? ?? 0,
+        recipeInstructions: json['recipe_instructions'] as String?,
+        createdBy: json['created_by'] as String? ?? '',
+        createdAt: _parseDate(json['created_at']),
+        updatedAt: _parseDate(json['updated_at']),
+        tags: (json['tags'] as List<dynamic>? ?? []).map((e) {
+          if (e is Map<String, dynamic>) {
+            final tag = e['tag'] as Map<String, dynamic>?;
+            return tag?['name'] as String? ?? e['name'] as String? ?? '';
+          }
+          return e.toString();
+        }).where((s) => s.isNotEmpty).toList(),
+        ingredients: (json['ingredients'] as List<dynamic>? ?? [])
+            .map((e) => MealIngredient.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        visibility: json['visibility'] == null
+            ? null
+            : MealVisibility.fromJson(
+                json['visibility'] as Map<String, dynamic>),
+        favoritesCount:
+            (json['_count'] as Map<String, dynamic>?)?['favorites'] as int? ??
+                0,
+        imageUrl: json['image_url'] as String? ?? json['image_key'] as String?,
+        directCalories: (json['calories'] as num?)?.toInt(),
+      );
 
-  // ── Convenience getters used by the existing UI widgets ──────────────
-  // (kept so SmallRecipeCard / FeaturedRecipeCard / detail screen don't
-  // need any visual rewrite — only the data source changed).
+  // ── Convenience getters ───────────────────────────────────────────────────
 
   String get title => name;
 
   int get prepTime => estimatedTimeToPrepareMin;
 
-  // Backend doesn't send total calories per meal directly, only macro
-  // grams for the whole meal -> derive it (protein/carbs = 4 kcal/g, fat = 9).
   int get calories =>
+      _directCalories ??
       (proteinGrams * 4 + carbGrams * 4 + fatGrams * 9).round();
 
   int? get highlightKcal => calories;
@@ -174,33 +189,41 @@ class Meal {
 
   String get imageUrlSafe => imageUrl ?? '';
 
-  // No difficulty field on the backend - falling back to a neutral label
-  // so the existing _MetaChip keeps rendering exactly as before.
   String get difficulty => 'N/A';
 
   NutritionInfo get nutrition => NutritionInfo(
-    calories: calories,
-    carbs: carbGrams,
-    protein: proteinGrams,
-    fat: fatGrams,
-    fiber: null,
-  );
+        calories: calories,
+        carbs: carbGrams,
+        protein: proteinGrams,
+        fat: fatGrams,
+        fiber: null,
+      );
 
   List<IngredientGroup> get ingredientGroups => ingredients.isEmpty
       ? const []
       : [
-    IngredientGroup(
-      groupName: 'Ingredients',
-      items: ingredients
-          .map((i) =>
-      '${i.ingredient.name} (${_fmtQty(i.quantity)}${i.unit})')
-          .toList(),
-    ),
-  ];
+          IngredientGroup(
+            groupName: 'Ingredients',
+            items: ingredients
+                .map((i) =>
+                    '${i.ingredient.name} (${_fmtQty(i.quantity)}${i.unit})')
+                .toList(),
+          ),
+        ];
 
   List<String> get instructions {
     final raw = recipeInstructions?.trim();
     if (raw == null || raw.isEmpty) return const [];
+
+    // Try newline split first (most common in DB)
+    final byNewline = raw
+        .split(RegExp(r'\r?\n'))
+        .map((s) => s.replaceFirst(RegExp(r'^\d+[\.\)]\s*'), '').trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (byNewline.length > 1) return byNewline;
+
+    // Fallback: split by ". " sentence boundaries
     return raw
         .split('. ')
         .map((s) => s.trim())
@@ -233,21 +256,20 @@ class MealIngredient {
     required this.ingredient,
   });
 
-  factory MealIngredient.fromJson(Map<String, dynamic> json) =>
-      MealIngredient(
+  factory MealIngredient.fromJson(Map<String, dynamic> json) => MealIngredient(
         mealId: json['meal_id'] as String? ?? '',
         ingredientId: json['ingredient_id'] as String? ?? '',
         quantity: json['quantity'] as num? ?? 0,
         unit: json['unit'] as String? ?? '',
         caloriesContribution:
-        (json['calories_contribution'] as num? ?? 0).toDouble(),
+            (json['calories_contribution'] as num? ?? 0).toDouble(),
         proteinContribution:
-        (json['protein_contribution'] as num? ?? 0).toDouble(),
+            (json['protein_contribution'] as num? ?? 0).toDouble(),
         carbContribution:
-        (json['carb_contribution'] as num? ?? 0).toDouble(),
+            (json['carb_contribution'] as num? ?? 0).toDouble(),
         fatContribution: (json['fat_contribution'] as num? ?? 0).toDouble(),
         ingredient:
-        Ingredient.fromJson(json['ingredient'] as Map<String, dynamic>),
+            Ingredient.fromJson(json['ingredient'] as Map<String, dynamic>),
       );
 }
 
@@ -283,20 +305,20 @@ class Ingredient {
   });
 
   factory Ingredient.fromJson(Map<String, dynamic> json) => Ingredient(
-    id: json['id'] as String,
-    name: json['name'] as String? ?? '',
-    emoji: json['emoji'] as String?,
-    imageKey: json['image_key'] as String?,
-    barcode: json['barcode'] as String?,
-    brand: json['brand'] as String?,
-    proteinPer100g: (json['protein_per_100g'] as num? ?? 0).toDouble(),
-    fatPer100g: (json['fat_per_100g'] as num? ?? 0).toDouble(),
-    carbsPer100g: (json['carbs_per_100g'] as num? ?? 0).toDouble(),
-    caloriesPer100g: (json['calories_per_100g'] as num? ?? 0).toDouble(),
-    fiberPer100g: (json['fiber_per_100g'] as num?)?.toDouble(),
-    ingredientTypeId: json['ingredient_type_id'] as String? ?? '',
-    createdBy: json['created_by'] as String? ?? '',
-  );
+        id: json['id'] as String,
+        name: json['name'] as String? ?? '',
+        emoji: json['emoji'] as String?,
+        imageKey: json['image_key'] as String?,
+        barcode: json['barcode'] as String?,
+        brand: json['brand'] as String?,
+        proteinPer100g: (json['protein_per_100g'] as num? ?? 0).toDouble(),
+        fatPer100g: (json['fat_per_100g'] as num? ?? 0).toDouble(),
+        carbsPer100g: (json['carbs_per_100g'] as num? ?? 0).toDouble(),
+        caloriesPer100g: (json['calories_per_100g'] as num? ?? 0).toDouble(),
+        fiberPer100g: (json['fiber_per_100g'] as num?)?.toDouble(),
+        ingredientTypeId: json['ingredient_type_id'] as String? ?? '',
+        createdBy: json['created_by'] as String? ?? '',
+      );
 }
 
 class MealVisibility {
@@ -312,8 +334,7 @@ class MealVisibility {
     this.updatedAt,
   });
 
-  factory MealVisibility.fromJson(Map<String, dynamic> json) =>
-      MealVisibility(
+  factory MealVisibility.fromJson(Map<String, dynamic> json) => MealVisibility(
         mealId: json['meal_id'] as String? ?? '',
         isPublic: json['is_public'] as bool? ?? false,
         isApproved: json['is_approved'] as bool? ?? false,
@@ -321,7 +342,7 @@ class MealVisibility {
       );
 }
 
-// ─── Small helper types reused by the existing detail screen UI ───────────
+// ─── Helper types for the detail screen ──────────────────────────────────────
 
 class NutritionInfo {
   final int calories;

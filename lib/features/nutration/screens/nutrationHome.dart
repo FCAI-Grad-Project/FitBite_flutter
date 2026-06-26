@@ -1023,7 +1023,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (index == 1) {
       await recipes_screen.loadLibrary();
       if (!mounted) return;
-      Navigator.push(context, MaterialPageRoute(builder: (_) => recipes_screen.RecipesScreen()));
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => recipes_screen.RecipesScreen()));
+      if (mounted) _loadLog();
       return;
     }
     if (index == 2) {

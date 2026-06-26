@@ -1,13 +1,12 @@
-// ─── meals_state.dart ──────────────────────────────────────────────────────
-
 import '../models/recipe_model.dart';
-/// The 4 meal-time buckets the arrow on the home screen cycles through.
-enum MealTypeFilter { breakfast, lunch, dinner, snack }
+
+enum MealTypeFilter { all, breakfast, lunch, dinner, snack }
 
 extension MealTypeFilterX on MealTypeFilter {
-  /// Exact value as it appears in the backend's `type` field.
-  String get apiValue {
+  String? get apiValue {
     switch (this) {
+      case MealTypeFilter.all:
+        return null;
       case MealTypeFilter.breakfast:
         return 'BREAKFAST';
       case MealTypeFilter.lunch:
@@ -19,9 +18,10 @@ extension MealTypeFilterX on MealTypeFilter {
     }
   }
 
-  /// Label shown in the UI section title.
   String get label {
     switch (this) {
+      case MealTypeFilter.all:
+        return 'All';
       case MealTypeFilter.breakfast:
         return 'Breakfast';
       case MealTypeFilter.lunch:
@@ -32,23 +32,8 @@ extension MealTypeFilterX on MealTypeFilter {
         return 'Snack';
     }
   }
-
-  /// What the arrow moves to next (cyclic: breakfast → lunch → dinner → snack → breakfast).
-  MealTypeFilter get next {
-    const order = [
-      MealTypeFilter.breakfast,
-      MealTypeFilter.lunch,
-      MealTypeFilter.dinner,
-      MealTypeFilter.snack,
-    ];
-    final i = order.indexOf(this);
-    return order[(i + 1) % order.length];
-  }
 }
 
-/// Filters currently applied in the search/filter panel.
-/// Kept as a small value object so the UI can read back "what's active"
-/// (e.g. to show selected chips) without re-deriving it from elsewhere.
 class MealSearchFilters {
   final String? search;
   final List<String> ingredients;
@@ -64,9 +49,9 @@ class MealSearchFilters {
 
   bool get isEmpty =>
       (search == null || search!.trim().isEmpty) &&
-          ingredients.isEmpty &&
-          tags.isEmpty &&
-          minCoverage == null;
+      ingredients.isEmpty &&
+      tags.isEmpty &&
+      minCoverage == null;
 
   MealSearchFilters copyWith({
     String? search,
@@ -80,7 +65,7 @@ class MealSearchFilters {
       ingredients: ingredients ?? this.ingredients,
       tags: tags ?? this.tags,
       minCoverage:
-      clearMinCoverage ? null : (minCoverage ?? this.minCoverage),
+          clearMinCoverage ? null : (minCoverage ?? this.minCoverage),
     );
   }
 }
@@ -103,53 +88,34 @@ class MealsError extends MealsState {
 }
 
 class MealsLoaded extends MealsState {
-  // ── "Recommended for you" section (no type filter, own pagination) ────
-  /// Current page of recommended meals.
+  final List<Meal> featuredMeals;
+  final bool isFeaturedLoading;
+
   final List<Meal> recommendedMeals;
-
-  /// Pagination info for the recommended section.
   final MetaInfo? recommendedMeta;
-
-  /// True while a recommended-section request is in flight.
   final bool isRecommendedLoading;
 
-  // ── Bottom section: Breakfast/Lunch/Dinner/Snack (server-side `type`) ──
-  /// Which meal-time bucket the bottom half is currently showing.
   final MealTypeFilter currentType;
-
-  /// Meals for [currentType], current page only (no auto-loading).
   final List<Meal> typeMeals;
-
-  /// Pagination info for the bottom section, null while first load is in
-  /// flight for a given type.
   final MetaInfo? typeMeta;
-
-  /// True while a type-section request is in flight (e.g. right after the
-  /// arrow is tapped and it's not a cached type yet).
+  final int typeCurrentPage;
   final bool isTypeLoading;
 
-  // ── Top section: search/filter panel results ───────────────────────────
-  /// Filters currently applied (so the UI can reflect selected chips, etc).
   final MealSearchFilters activeFilters;
-
-  /// Search results for the current page. Empty + activeFilters.isEmpty
-  /// means "no search has been run yet" (top section can show a default
-  /// view, e.g. all meals or a recommended set - screen's choice).
   final List<Meal> searchResults;
-
-  /// Pagination info for the search results, null if no search has run yet.
   final MetaInfo? searchMeta;
-
-  /// True while a search request is in flight.
   final bool isSearching;
 
   const MealsLoaded({
+    this.featuredMeals = const [],
+    this.isFeaturedLoading = false,
     this.recommendedMeals = const [],
     this.recommendedMeta,
     this.isRecommendedLoading = false,
     required this.currentType,
     required this.typeMeals,
     this.typeMeta,
+    this.typeCurrentPage = 1,
     this.isTypeLoading = false,
     this.activeFilters = const MealSearchFilters(),
     this.searchResults = const [],
@@ -158,26 +124,32 @@ class MealsLoaded extends MealsState {
   });
 
   MealsLoaded copyWith({
+    List<Meal>? featuredMeals,
+    bool? isFeaturedLoading,
     List<Meal>? recommendedMeals,
     MetaInfo? recommendedMeta,
     bool? isRecommendedLoading,
     MealTypeFilter? currentType,
     List<Meal>? typeMeals,
     MetaInfo? typeMeta,
+    int? typeCurrentPage,
     bool? isTypeLoading,
     MealSearchFilters? activeFilters,
     List<Meal>? searchResults,
     MetaInfo? searchMeta,
     bool? isSearching,
+    bool clearTypeMeta = false,
   }) {
     return MealsLoaded(
+      featuredMeals: featuredMeals ?? this.featuredMeals,
+      isFeaturedLoading: isFeaturedLoading ?? this.isFeaturedLoading,
       recommendedMeals: recommendedMeals ?? this.recommendedMeals,
       recommendedMeta: recommendedMeta ?? this.recommendedMeta,
-      isRecommendedLoading:
-      isRecommendedLoading ?? this.isRecommendedLoading,
+      isRecommendedLoading: isRecommendedLoading ?? this.isRecommendedLoading,
       currentType: currentType ?? this.currentType,
       typeMeals: typeMeals ?? this.typeMeals,
-      typeMeta: typeMeta ?? this.typeMeta,
+      typeMeta: clearTypeMeta ? null : (typeMeta ?? this.typeMeta),
+      typeCurrentPage: typeCurrentPage ?? this.typeCurrentPage,
       isTypeLoading: isTypeLoading ?? this.isTypeLoading,
       activeFilters: activeFilters ?? this.activeFilters,
       searchResults: searchResults ?? this.searchResults,
