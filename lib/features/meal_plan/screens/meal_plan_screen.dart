@@ -348,6 +348,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     final hasSuggestions = _suggestionsFor(date, mealType).isNotEmpty;
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
         decoration: const BoxDecoration(

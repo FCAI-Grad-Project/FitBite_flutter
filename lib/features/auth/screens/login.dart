@@ -341,7 +341,7 @@ import '../services/auth.dart';
 import 'signup.dart';
 import 'forget_pass.dart';
 import '../../nutration/screens/nutrationHome.dart';
-import '../../../features/setup/screens/setup1.dart';
+import '../../../features/setup/screens/setup1.dart' deferred as setup1;
 import '../../../features/setup/service/profile_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -398,9 +398,11 @@ class _LoginScreenState extends State<LoginScreen> {
             MaterialPageRoute(builder: (_) => const HomeScreen()),
           );
         } else {
+          await setup1.loadLibrary();
+          if (!mounted) return;
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => const ProfileSetup1ScreenRefactored()),
+            MaterialPageRoute(builder: (_) => setup1.ProfileSetup1ScreenRefactored()),
           );
         }
       } else {

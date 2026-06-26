@@ -14,22 +14,22 @@ import '../models/nutrition_model.dart';
 import 'water_screen.dart';
 import 'see_nutrition_screen.dart';
 import 'meal_detail_screen.dart';
-import 'body_measurements_screen.dart';
 import 'edit_goal_screen.dart';
 import 'date_picker_modal.dart';
 import '../../setup/service/profile_service.dart';
-import '../../profile/screens/profile1.dart';
-import '../../recipes/screens/recipes_screen.dart';
-import '../../meal_plan/screens/meal_plan_screen.dart';
-import '../../chat/screens/chat_screen.dart';
-import '../../chat/cubits/chat_sessions_cubit.dart';
-import '../../chat/cubits/conversation_cubit.dart';
+import '../../profile/screens/profile1.dart' deferred as profile_screen;
+import '../../recipes/screens/recipes_screen.dart' deferred as recipes_screen;
+import '../../meal_plan/screens/meal_plan_screen.dart' deferred as meal_plan_screen;
+import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
+import '../../chat/cubits/chat_sessions_cubit.dart' deferred as chat_sessions;
+import '../../chat/cubits/conversation_cubit.dart' deferred as chat_conv;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../services/water_service.dart';
 import '../services/body_service.dart';
 import '../services/user_settings_service.dart';
 import '../services/goals_service.dart';
 import '../services/photo_log_service.dart';
+import '../../progress/screens/progress_screen.dart';
 
 class _LoggedMeal {
   final String logId;
@@ -546,24 +546,23 @@ class _HomeScreenState extends State<HomeScreen> {
     final picker = ImagePicker();
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF8BC53F)),
-              title: const Text('Take Photo', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () => Navigator.pop(ctx, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF8BC53F)),
-              title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF8BC53F)),
+            title: const Text('Take Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+            onTap: () => Navigator.pop(ctx, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF8BC53F)),
+            title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
+            onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+          ),
+          const SizedBox(height: 8),
+        ],
       ),
     );
     if (source == null || !mounted) return;
@@ -588,46 +587,45 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 40, height: 4,
-                  decoration: BoxDecoration(color: const Color(0xFFE0E0E0), borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 16),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Log Food', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 40, height: 4,
+                decoration: BoxDecoration(color: const Color(0xFFE0E0E0), borderRadius: BorderRadius.circular(2))),
+            const SizedBox(height: 16),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Log Food', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               ),
-              const SizedBox(height: 8),
-              ...mealDefs.map((def) {
-                final (type, label, emoji) = def;
-                return ListTile(
-                  leading: Text(emoji, style: const TextStyle(fontSize: 22)),
-                  title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _navigateToAddFood(type, label, emoji);
-                  },
-                );
-              }),
-              ListTile(
-                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF8BC53F), size: 26),
-                title: const Text('Log with Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(height: 8),
+            ...mealDefs.map((def) {
+              final (type, label, emoji) = def;
+              return ListTile(
+                leading: Text(emoji, style: const TextStyle(fontSize: 22)),
+                title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _openPhotoLog();
+                  _navigateToAddFood(type, label, emoji);
                 },
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
+              );
+            }),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF8BC53F), size: 26),
+              title: const Text('Log with Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openPhotoLog();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
         ),
       ),
     );
@@ -689,22 +687,18 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => BodyMeasurementsScreen(
-          date: _date,
-          initialWeight: _weightKg,
-          initialHeight: _heightCm,
-          initialWaist: _waistCm,
-          onSaved: (weight, height, waist) {
-            setState(() {
-              _weightKg = weight;
-              _heightCm = height;
-              _waistCm  = waist;
-            });
-          },
+        builder: (_) => ViewProgressPage(
+          currentWeight: _weightKg,
+          startWeight:   _startWeightKg,
+          targetWeight:  _targetWeightKg,
+          goalType:      _goalType,
+          heightCm:      _heightCm,
+          waistCm:       _waistCm,
         ),
       ),
-    ).then((_) => _loadBodyData());
+    );
   }
+
 
   Future<void> _addCup() async {
     final added = _userSettings.cupSizeMl;
@@ -1016,39 +1010,41 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: CustomBottomNav(
         currentIndex: _navIndex,
         onTap: _handleNavTap,
-        onAddTap: _openPhotoLog,
+        onAddTap: _showAddActionSheet,
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showAddActionSheet,
-        backgroundColor: const Color(0xFF8BC53F),
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white, size: 30),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     );
   }
 
-  void _handleNavTap(int index) {
+  Future<void> _handleNavTap(int index) async {
     if (index == _navIndex) return;
     if (index == 1) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const RecipesScreen()));
+      await recipes_screen.loadLibrary();
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(builder: (_) => recipes_screen.RecipesScreen()));
       return;
     }
     if (index == 2) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const MealPlanScreen()));
+      await meal_plan_screen.loadLibrary();
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(builder: (_) => meal_plan_screen.MealPlanScreen()));
       return;
     }
     if (index == 3) {
+      await Future.wait([
+        chat_screen.loadLibrary(),
+        chat_sessions.loadLibrary(),
+        chat_conv.loadLibrary(),
+      ]);
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => MultiBlocProvider(
             providers: [
-              BlocProvider(create: (_) => ChatSessionsCubit()),
-              BlocProvider(create: (_) => ConversationCubit()),
+              BlocProvider(create: (_) => chat_sessions.ChatSessionsCubit()),
+              BlocProvider(create: (_) => chat_conv.ConversationCubit()),
             ],
-            child: const ChatScreen(),
+            child: chat_screen.ChatScreen(),
           ),
         ),
       );
@@ -1110,7 +1106,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(width: 4),
         GestureDetector(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfilePage())),
+          onTap: () async {
+            await profile_screen.loadLibrary();
+            if (!mounted) return;
+            Navigator.push(context, MaterialPageRoute(builder: (_) => profile_screen.ProfilePage()));
+          },
           child: Container(
             width: 40, height: 40,
             decoration: BoxDecoration(

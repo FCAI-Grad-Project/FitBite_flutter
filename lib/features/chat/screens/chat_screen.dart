@@ -715,6 +715,7 @@ class _DrawerSessionTile extends StatelessWidget {
     // Step 1: show rename / delete choice sheet
     final choice = await showModalBottomSheet<String>(
       context: context,
+      useSafeArea: true,
       backgroundColor: _white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -938,6 +939,7 @@ Future<String?> _showRenameModal(BuildContext context, String currentTitle) {
 Future<bool?> _showDeleteModal(BuildContext context, String sessionTitle) {
   return showModalBottomSheet<bool>(
     context: context,
+    useSafeArea: true,
     backgroundColor: _white,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

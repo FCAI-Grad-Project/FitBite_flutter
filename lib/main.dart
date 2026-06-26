@@ -5,16 +5,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login.dart';
 import 'features/auth/services/auth.dart';
-import 'features/onboarding/screens/intro_screens.dart';
-
-import 'features/recipes/screens/recipes_screen.dart';
 import 'features/nutration/screens/nutrationHome.dart';
-import 'features/setup/screens/setup1.dart';
 import 'features/setup/cubits/profile_cubit.dart';
 import 'features/setup/service/profile_service.dart';
 import 'features/profile/cubits/profile_cubit.dart';
 import 'features/profile/cubits/allergy_cubit.dart';
 import 'features/profile/services/profile_service.dart';
+
+// Only loaded when the user actually reaches these screens
+import 'features/onboarding/screens/intro_screens.dart' deferred as intro;
+import 'features/setup/screens/setup1.dart' deferred as setup;
 
 void main() {
   runApp(const FitBiteApp());
@@ -54,8 +54,6 @@ class FitBiteApp extends StatelessWidget {
         home: const _StartupScreen(),
         routes: {
           '/login': (context) => const LoginScreen(),
-          '/recipes': (context) => const RecipesScreen(),
-          '/nutrition': (context) => const HomeScreen(),
         },
       ),
     );
@@ -81,10 +79,11 @@ class _StartupScreenState extends State<_StartupScreen> {
 
     final onboardingSeen = prefs.getBool('onboarding_seen') ?? false;
     if (!onboardingSeen) {
+      await intro.loadLibrary();
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const SplashScreen()),
+        MaterialPageRoute(builder: (_) => intro.SplashScreen()),
       );
       return;
     }
@@ -101,7 +100,6 @@ class _StartupScreenState extends State<_StartupScreen> {
       if (!mounted) return;
 
       if (profileExists == null) {
-        // Token expired — try refreshing before logging out
         final refreshed = await AuthService().tryTokenRefresh();
         if (!mounted) return;
 
@@ -111,7 +109,6 @@ class _StartupScreenState extends State<_StartupScreen> {
           return;
         }
 
-        // Refresh succeeded — check profile with the new token
         final newToken = prefs.getString('access_token') ?? '';
         final profileExistsAfterRefresh =
             await ProfileService().checkProfileExists(newToken);
@@ -120,7 +117,7 @@ class _StartupScreenState extends State<_StartupScreen> {
         if (profileExistsAfterRefresh == true) {
           _goToHome();
         } else if (profileExistsAfterRefresh == false) {
-          _goToProfileSetup();
+          await _goToProfileSetup();
         } else {
           await prefs.remove('access_token');
           _goToLogin();
@@ -128,10 +125,9 @@ class _StartupScreenState extends State<_StartupScreen> {
       } else if (profileExists) {
         _goToHome();
       } else {
-        _goToProfileSetup();
+        await _goToProfileSetup();
       }
     } catch (_) {
-      // Network error — go to home optimistically since we have a valid token
       if (!mounted) return;
       _goToHome();
     }
@@ -144,10 +140,12 @@ class _StartupScreenState extends State<_StartupScreen> {
     );
   }
 
-  void _goToProfileSetup() {
+  Future<void> _goToProfileSetup() async {
+    await setup.loadLibrary();
+    if (!mounted) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const ProfileSetup1ScreenRefactored()),
+      MaterialPageRoute(builder: (_) => setup.ProfileSetup1ScreenRefactored()),
     );
   }
 

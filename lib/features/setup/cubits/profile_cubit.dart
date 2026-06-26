@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'profile_state.dart';
 import '../service/profile_service.dart';
 import '../models/profile_models.dart';
+import '../../nutration/services/body_service.dart';
 
 class ProfileCubit extends Cubit<ProfileState> {
   final AllergyService _allergyService;
@@ -200,6 +201,19 @@ class ProfileCubit extends Cubit<ProfileState> {
 
       await _profileService.setupProfile(profileDto);
       print('✅ Profile setup complete!');
+
+      // Save initial body log so the start weight appears as the first chart point
+      try {
+        final today = DateTime.now();
+        await BodyService().saveBodyLog(
+          DateTime(today.year, today.month, today.day),
+          _weight!,
+          _height!,
+          _waistline!,
+        );
+      } catch (e) {
+        print('⚠️ Could not save initial body log: $e');
+      }
 
       // 3. رفع الصورة بعد الـ profile
       if (_avatarFile != null) {
