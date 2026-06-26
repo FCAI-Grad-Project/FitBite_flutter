@@ -684,7 +684,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
     if (!mounted) return;
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ViewProgressPage(
@@ -697,6 +697,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    if (mounted) {
+      await Future.wait([_loadBodyData(), _loadProfileData()]);
+    }
   }
 
 
