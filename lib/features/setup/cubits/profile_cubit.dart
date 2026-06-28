@@ -198,7 +198,21 @@ class ProfileCubit extends Cubit<ProfileState> {
         targetWeight: _targetWeight,
       );
 
-      await _profileService.setupProfile(profileDto);
+      try {
+        await _profileService.setupProfile(profileDto);
+      } catch (e) {
+        final msg = e.toString();
+        // 500 FK violation means the user_id from the token doesn't exist in DB
+        // (happens after a DB reset with a stale stored token)
+        if (msg.contains('P2003') || msg.contains('foreign key') || msg.contains('500')) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove('access_token');
+          await prefs.remove('refresh_token');
+          emit(const ProfileSetupError('Session expired. Please log in again.'));
+          return;
+        }
+        rethrow;
+      }
       print('✅ Profile setup complete!');
 
       // 3. رفع الصورة بعد الـ profile

@@ -800,11 +800,20 @@ class _MealCardState extends State<_MealCard> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Colored icon circle
-          Container(
-            width: 46, height: 46,
-            decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(icon, size: 22, color: accent),
+          // Meal photo or colored icon circle
+          ClipOval(
+            child: widget.meal.photoUrl != null && widget.meal.photoUrl!.isNotEmpty
+              ? Image.network(widget.meal.photoUrl!, width: 46, height: 46, fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 46, height: 46,
+                    color: accent.withValues(alpha: 0.12),
+                    child: Icon(icon, size: 22, color: accent),
+                  ))
+              : Container(
+                  width: 46, height: 46,
+                  color: accent.withValues(alpha: 0.12),
+                  child: Icon(icon, size: 22, color: accent),
+                ),
           ),
           const SizedBox(width: 12),
 

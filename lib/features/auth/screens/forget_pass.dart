@@ -61,21 +61,53 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEEF2F0),
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 60),
+              const SizedBox(height: 52),
 
-              // Logo
+              // FitBite logo — same as login screen
               Center(
-                child: Image.asset(
-                  'assets/images/logo.png',
-                  height: 40,
-                  fit: BoxFit.contain,
+                child: RichText(
+                  text: const TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'Fit',
+                        style: TextStyle(
+                          fontSize: 80,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1A2E0A),
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      TextSpan(
+                        text: 'Bite',
+                        style: TextStyle(
+                          fontSize: 80,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF72AA12),
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+
+              const Center(
+                child: Text(
+                  'TRACK SMARTER. LIVE BETTER.',
+                  style: TextStyle(
+                    fontSize: 14,
+                    letterSpacing: 1.2,
+                    color: Colors.black,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
 
@@ -86,14 +118,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 child: Text(
                   'Forgot Password',
                   style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.black87,
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A2E0A),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
 
               // Subtitle
               Center(
@@ -103,8 +135,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       : 'Enter your email and we\'ll send you a reset link.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 14,
-                    color: Colors.black54,
+                    fontSize: 13,
+                    color: Color(0xFF78A686),
                   ),
                 ),
               ),
@@ -146,33 +178,47 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       const SizedBox(height: 28),
 
                       // Submit Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _onSubmit,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2DC5A2),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
+                      Container(
+                        height: 54,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFB8F568), Color(0xFF72AA12)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
                           ),
-                          child: _isLoading
-                              ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2.5,
+                          borderRadius: BorderRadius.circular(30),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF72AA12).withAlpha(102),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
                             ),
-                          )
-                              : const Text(
-                            'Send Reset Link',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(30),
+                            onTap: _isLoading ? null : _onSubmit,
+                            child: Center(
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2.5,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Send Reset Link',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),
@@ -193,17 +239,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       Icon(
                         Icons.arrow_back_ios,
                         size: 14,
-                        color: Color(0xFF2DC5A2),
+                        color: Color(0xFF426900),
                       ),
                       SizedBox(width: 4),
                       Text(
                         'Back to Sign In',
                         style: TextStyle(
                           fontSize: 14,
-                          color: Color(0xFF2DC5A2),
+                          color: Color(0xFF426900),
                           fontWeight: FontWeight.w600,
                           decoration: TextDecoration.underline,
-                          decorationColor: Color(0xFF2DC5A2),
+                          decorationColor: Color(0xFF426900),
                         ),
                       ),
                     ],
@@ -236,7 +282,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF2DC5A2), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFF72AA12), width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
@@ -262,10 +308,10 @@ class _SuccessBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF2DC5A2).withOpacity(0.08),
+        color: const Color(0xFF72AA12).withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFF2DC5A2).withOpacity(0.3),
+          color: const Color(0xFF72AA12).withOpacity(0.3),
           width: 1,
         ),
       ),
@@ -273,7 +319,7 @@ class _SuccessBanner extends StatelessWidget {
         children: [
           const Icon(
             Icons.mark_email_read_outlined,
-            color: Color(0xFF2DC5A2),
+            color: Color(0xFF72AA12),
             size: 40,
           ),
           const SizedBox(height: 12),

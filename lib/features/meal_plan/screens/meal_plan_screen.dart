@@ -11,6 +11,7 @@ import '../../recipes/screens/recipes_screen.dart';
 import '../../chat/screens/chat_screen.dart';
 import '../../chat/cubits/chat_sessions_cubit.dart';
 import '../../chat/cubits/conversation_cubit.dart';
+import '../../Log/services/log_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class _MealDisplay {
@@ -73,8 +74,16 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   static const _bgGreen = Color(0xFFF3FFE4);
   static const _bgBlue = Color(0xFFF0F5FF);
 
+  // Persists the user-selected plan ID across screen recreations (e.g. nav pop/push)
+  static String? _lastSelectedPlanId;
+
+  // Tracks slots (planId -> Set<slotKey>) explicitly deleted by the user so that
+  // suggestions don't reappear for those slots even after going home and returning.
+  static final Map<String, Set<String>> _deletedSlots = {};
+
   final _service = MealPlanService();
   final _goalsService = GoalsService();
+  final _logService = LogService();
 
   DateTime _selectedDate = DateTime.now();
   late DateTime _weekStart;
@@ -127,7 +136,14 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
         _hasPreviousPlans = true;
         final sorted = List<MealPlan>.from(result.plans)
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        _plan = sorted.first;
+        // Restore the last user-selected plan; fall back to newest if not found.
+        _plan = _lastSelectedPlanId != null
+            ? sorted.firstWhere(
+                (p) => p.id == _lastSelectedPlanId,
+                orElse: () => sorted.first,
+              )
+            : sorted.first;
+        _lastSelectedPlanId = _plan!.id;
         debugPrint('[MealPlan] active plan: ${_plan!.id} | ${_plan!.startDate} → ${_plan!.endDate}');
         _suggestions = await _service.getSuggestions(_plan!.id);
         debugPrint('[MealPlan] suggestion date keys: ${_suggestions.keys.toList()}');
@@ -165,7 +181,12 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
         final dateKey = e.plannedDate.length > 10
             ? e.plannedDate.substring(0, 10)
             : e.plannedDate;
-        _entries.putIfAbsent(dateKey, () => {})[e.mealType] = e;
+        final type = e.mealType.toUpperCase();
+        _entries.putIfAbsent(dateKey, () => {})[type] = e;
+        if (e.mealName != null && e.mealCalories != null) {
+          _plannedDisplay.putIfAbsent(dateKey, () => {})[type] =
+              _MealDisplay(e.mealName!, e.mealCalories!);
+        }
       }
     } catch (e) {
       debugPrint('[MealPlan] _loadEntriesFor error: $e');
@@ -179,8 +200,11 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
 
   String _slotKey(DateTime d, String type) => '${_dateKey(d)}_$type';
 
-  List<SuggestedMeal> _suggestionsFor(DateTime d, String type) =>
-      _suggestions[_dateKey(d)]?[type] ?? [];
+  List<SuggestedMeal> _suggestionsFor(DateTime d, String type) {
+    // Don't show a suggestion for a slot the user explicitly deleted
+    if (_deletedSlots[_plan?.id]?.contains(_slotKey(d, type)) == true) return [];
+    return _suggestions[_dateKey(d)]?[type] ?? [];
+  }
 
   MealPlanEntry? _entryFor(DateTime d, String type) =>
       _entries[_dateKey(d)]?[type];
@@ -239,6 +263,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       if (!mounted) return;
       setState(() {
         _plan = plan;
+        _lastSelectedPlanId = plan.id;
         _suggestions = suggestions;
         _hasPreviousPlans = true;
         _selectedDate = DateTime.now();
@@ -265,12 +290,23 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
         plannedDate: date,
         mealType: mealType,
       );
-      if (!mounted) return;
-      setState(() {
-        _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;
-        _plannedDisplay.putIfAbsent(_dateKey(date), () => {})[mealType] =
-            _MealDisplay(meal.name, meal.calories);
-      });
+      if (mounted) {
+        setState(() {
+          _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;
+          _deletedSlots[_plan!.id]?.remove(_slotKey(date, mealType));
+          _plannedDisplay.putIfAbsent(_dateKey(date), () => {})[mealType] =
+              _MealDisplay(meal.name, meal.calories);
+        });
+      }
+      await _logService.logMealFromPlan(entry.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Meal logged to nutrition!'),
+            backgroundColor: Color(0xFF78B13F),
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -283,22 +319,33 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
 
   Future<void> _addMealFromRecipe(
       DateTime date, String mealType, _PickerMeal meal) async {
-    if (_plan == null) return;
     final key = _slotKey(date, mealType);
     setState(() => _addingSlots.add(key));
     try {
-      final entry = await _service.addMealEntry(
-        planId: _plan!.id,
-        mealId: meal.id,
-        plannedDate: date,
-        mealType: mealType,
-      );
-      if (!mounted) return;
-      setState(() {
-        _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;
-        _plannedDisplay.putIfAbsent(_dateKey(date), () => {})[mealType] =
-            _MealDisplay(meal.name, meal.calories);
-      });
+      if (_plan != null) {
+        final entry = await _service.addMealEntry(
+          planId: _plan!.id,
+          mealId: meal.id,
+          plannedDate: date,
+          mealType: mealType,
+        );
+        if (mounted) {
+          setState(() {
+            _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;
+            _deletedSlots[_plan!.id]?.remove(_slotKey(date, mealType));
+            _plannedDisplay.putIfAbsent(_dateKey(date), () => {})[mealType] =
+                _MealDisplay(meal.name, meal.calories);
+          });
+        }
+      } else {
+        // No active plan — fall back to regular meal log
+        await _logService.logMeal(date: date, mealId: meal.id, mealType: mealType);
+        if (!mounted) return;
+        setState(() {
+          _plannedDisplay.putIfAbsent(_dateKey(date), () => {})[mealType] =
+              _MealDisplay(meal.name, meal.calories);
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -315,9 +362,13 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     try {
       await _service.deleteMealEntry(planId: _plan!.id, entryId: entry.id);
       if (!mounted) return;
+      final slot = _slotKey(date, mealType);
+      final planId = _plan!.id;
       setState(() {
         _entries[_dateKey(date)]?.remove(mealType);
         _plannedDisplay[_dateKey(date)]?.remove(mealType);
+        // Remember this deletion so the suggestion doesn't reappear after returning
+        _deletedSlots.putIfAbsent(planId, () => {}).add(slot);
       });
     } catch (e) {
       if (!mounted) return;
@@ -327,131 +378,39 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     }
   }
 
-  void _showSuggestionsSheet(DateTime date, String mealType) {
-    final list = _suggestionsFor(date, mealType);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _SuggestionsSheet(
-        mealType: _mealLabels[mealType] ?? mealType,
-        suggestions: list,
-        onPick: (meal) {
-          Navigator.pop(context);
-          _addMealToSlot(date, mealType, meal);
-        },
-      ),
-    );
+  void _removeSuggestion(DateTime date, String mealType) {
+    final planId = _plan?.id;
+    setState(() {
+      _suggestions[_dateKey(date)]?.remove(mealType);
+      _plannedDisplay[_dateKey(date)]?.remove(mealType);
+      if (planId != null) {
+        _deletedSlots.putIfAbsent(planId, () => {}).add(_slotKey(date, mealType));
+      }
+    });
   }
 
-  void _showAddOptionsSheet(DateTime date, String mealType) {
-    final hasSuggestions = _suggestionsFor(date, mealType).isNotEmpty;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  Future<void> _logMealDirectly(DateTime date, String mealType) async {
+    final entry = _entryFor(date, mealType);
+    if (entry == null) return;
+    final key = _slotKey(date, mealType);
+    setState(() => _addingSlots.add(key));
+    try {
+      await _logService.logMealFromPlan(entry.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Meal logged to nutrition!'),
+          backgroundColor: Color(0xFF78B13F),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: const Color(0xFFDDDDDD),
-                  borderRadius: BorderRadius.circular(2)),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Add ${_mealLabels[mealType] ?? mealType}',
-              style: const TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 20),
-            if (hasSuggestions) ...[
-              _addOptionTile(
-                icon: Icons.auto_awesome,
-                iconColor: _green,
-                bgColor: const Color(0xFFF3FFE4),
-                title: 'AI Suggestions',
-                subtitle: 'Pick from personalized recommendations',
-                onTap: () {
-                  Navigator.pop(context);
-                  _showSuggestionsSheet(date, mealType);
-                },
-              ),
-              const SizedBox(height: 12),
-            ],
-            _addOptionTile(
-              icon: Icons.restaurant_menu_outlined,
-              iconColor: Colors.blue.shade600,
-              bgColor: const Color(0xFFF0F5FF),
-              title: 'From Recipes',
-              subtitle: 'Browse and pick any meal from the library',
-              onTap: () {
-                Navigator.pop(context);
-                _showRecipesPickerSheet(date, mealType);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _addOptionTile({
-    required IconData icon,
-    required Color iconColor,
-    required Color bgColor,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: iconColor.withValues(alpha: 0.2)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: iconColor, size: 20),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1B1B1B))),
-                  const SizedBox(height: 2),
-                  Text(subtitle,
-                      style: const TextStyle(
-                          fontSize: 11, color: Color(0xFF666666))),
-                ],
-              ),
-            ),
-            Icon(Icons.arrow_forward_ios_rounded, size: 13, color: iconColor),
-          ],
-        ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _addingSlots.remove(key));
+    }
   }
 
   void _showRecipesPickerSheet(DateTime date, String mealType) {
@@ -478,6 +437,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
         service: _service,
         onPick: (plan) async {
           Navigator.pop(context);
+          _lastSelectedPlanId = plan.id;
           setState(() => _loading = true);
           try {
             final suggestions = await _service.getSuggestions(plan.id);
@@ -502,6 +462,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
         },
         onDeleted: (planId) {
           if (_plan?.id == planId) {
+            _lastSelectedPlanId = null;
             setState(() {
               _plan = null;
               _entries.clear();
@@ -816,7 +777,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
     ];
     return Text(
-      "Today's Meals — ${dayNames[_selectedDate.weekday - 1]}, "
+      "Meals — ${dayNames[_selectedDate.weekday - 1]}, "
       '${_selectedDate.day} ${months[_selectedDate.month - 1]}',
       style: const TextStyle(
           fontSize: 16,
@@ -834,17 +795,19 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       children: List.generate(_mealOrder.length, (i) {
         final type = _mealOrder[i];
         final isLast = i == _mealOrder.length - 1;
-        final suggestions = _suggestionsFor(_selectedDate, type);
         final entry = _entryFor(_selectedDate, type);
         final isPlanned = entry != null;
         final isAdding = _addingSlots.contains(_slotKey(_selectedDate, type));
-
-        // Prefer display info from planned display (set when meal is added this session)
+        final suggestions = _suggestionsFor(_selectedDate, type);
         final displayOverride = _plannedDisplay[_dateKey(_selectedDate)]?[type];
-        final mealName = displayOverride?.name ??
-            (suggestions.isNotEmpty ? suggestions.first.name : null);
-        final mealCalories = displayOverride?.calories ??
-            (suggestions.isNotEmpty ? suggestions.first.calories : null);
+
+        // Planned → show the actual planned meal name; not planned → show suggestion as a hint
+        final mealName = isPlanned
+            ? (displayOverride?.name ?? entry.mealName)
+            : (suggestions.isNotEmpty ? suggestions.first.name : null);
+        final mealCalories = isPlanned
+            ? (displayOverride?.calories ?? entry.mealCalories)
+            : (suggestions.isNotEmpty ? suggestions.first.calories : null);
 
         return Padding(
           padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
@@ -855,8 +818,16 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             mealCalories: mealCalories,
             isPlanned: isPlanned,
             isAdding: isAdding,
-            onAdd: () => _showAddOptionsSheet(_selectedDate, type),
+            onLog: isPlanned
+                ? () => _logMealDirectly(_selectedDate, type)
+                : suggestions.isNotEmpty
+                    ? () => _addMealToSlot(_selectedDate, type, suggestions.first)
+                    : () => _showRecipesPickerSheet(_selectedDate, type),
             onDelete: () => _removeEntry(_selectedDate, type),
+            onRemoveSuggestion: () => _removeSuggestion(_selectedDate, type),
+            onTapCard: !isPlanned
+                ? () => _showRecipesPickerSheet(_selectedDate, type)
+                : null,
           ),
         );
       }),
@@ -870,8 +841,10 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     required int? mealCalories,
     required bool isPlanned,
     required bool isAdding,
-    required VoidCallback onAdd,
+    VoidCallback? onLog,
     required VoidCallback onDelete,
+    VoidCallback? onRemoveSuggestion,
+    VoidCallback? onTapCard,
   }) {
     final label = _mealLabels[type] ?? type;
 
@@ -921,19 +894,21 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
         ? const Color(0xFFAAAAAA)
         : (mealIndex == 3 ? _gray : Colors.white.withValues(alpha: 0.9));
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Row(
+    return GestureDetector(
+      onTap: onTapCard,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 2)),
+          ],
+        ),
+        child: Row(
         children: [
           Container(
             width: 54,
@@ -979,65 +954,68 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                 height: 28,
                 child: CircularProgressIndicator(
                     strokeWidth: 2, color: _green))
-          else if (isPlanned)
+          else
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF3FFE4),
-                    shape: BoxShape.circle,
-                  ),
-                  child:
-                      const Icon(Icons.check_rounded, color: _green, size: 18),
-                ),
-                const SizedBox(width: 4),
-                PopupMenuButton<String>(
-                  onSelected: (val) {
-                    if (val == 'delete') onDelete();
-                  },
-                  icon: const Icon(Icons.more_horiz,
-                      color: Color(0xFFAAAAAA), size: 22),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline,
-                              color: Colors.red, size: 18),
-                          SizedBox(width: 10),
-                          Text('Delete meal',
-                              style: TextStyle(color: Colors.red)),
-                        ],
+                if (onLog != null)
+                  GestureDetector(
+                    onTap: onLog,
+                    child: SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: CustomPaint(
+                        painter: _DashedCirclePainter(
+                          color: const Color(0xFFBBBBBB),
+                        ),
+                        child: const Center(
+                          child: Icon(Icons.add,
+                              size: 16, color: Color(0xFFAAAAAA)),
+                        ),
                       ),
                     ),
-                  ],
+                  ),
+                const SizedBox(width: 4),
+                GestureDetector(
+                  onTap: (isPlanned || (mealName != null && onRemoveSuggestion != null))
+                      ? () {
+                          showModalBottomSheet(
+                            context: context,
+                            backgroundColor: Colors.transparent,
+                            builder: (sheetCtx) => _ActionsSheet(
+                              actions: [
+                                _SheetAction(
+                                  label: 'Delete Meal',
+                                  icon: Icons.delete_outline_rounded,
+                                  isDestructive: true,
+                                  onTap: () {
+                                    Navigator.pop(sheetCtx);
+                                    if (isPlanned) {
+                                      onDelete();
+                                    } else {
+                                      onRemoveSuggestion?.call();
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      : null,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(Icons.more_horiz,
+                        color: (isPlanned || mealName != null)
+                            ? const Color(0xFFAAAAAA)
+                            : const Color(0xFFDDDDDD),
+                        size: 22),
+                  ),
                 ),
               ],
-            )
-          else
-            GestureDetector(
-              onTap: onAdd,
-              child: SizedBox(
-                width: 32,
-                height: 32,
-                child: CustomPaint(
-                  painter: _DashedCirclePainter(
-                    color: const Color(0xFFBBBBBB),
-                  ),
-                  child: const Center(
-                    child: Icon(Icons.add,
-                        size: 16, color: Color(0xFFAAAAAA)),
-                  ),
-                ),
-              ),
             ),
         ],
       ),
+    ),
     );
   }
 
@@ -1369,24 +1347,87 @@ class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
   Future<void> _deletePlan(MealPlan plan) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete Plan',
-            style: TextStyle(fontWeight: FontWeight.w700)),
-        content: const Text(
-            'Are you sure you want to delete this meal plan? This cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel',
-                style: TextStyle(color: Color(0xFF888888))),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF5F5),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.delete_outline_rounded,
+                        color: Colors.red, size: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text('Delete Plan',
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1B1B1B))),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Are you sure you want to delete this meal plan? This cannot be undone.',
+                style: TextStyle(
+                    fontSize: 14, color: Color(0xFF666666), height: 1.5),
+              ),
+              const SizedBox(height: 28),
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => Navigator.pop(ctx, false),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F5F5),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Center(
+                          child: Text('Cancel',
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF888888))),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => Navigator.pop(ctx, true),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Center(
+                          child: Text('Delete',
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete',
-                style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
-          ),
-        ],
+        ),
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -1411,97 +1452,183 @@ class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Edit Plan',
-              style: TextStyle(fontWeight: FontWeight.w700)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Name',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF888888))),
-              const SizedBox(height: 6),
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Plan name',
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 10),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text('Description',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF888888))),
-              const SizedBox(height: 6),
-              TextField(
-                controller: descCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Plan description',
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 10),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text('End Date',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF888888))),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: ctx,
-                    initialDate: newEndDate,
-                    firstDate: plan.startDate.add(const Duration(days: 1)),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
-                    builder: (c, child) => Theme(
-                      data: Theme.of(c).copyWith(
-                        colorScheme: const ColorScheme.light(primary: _green),
+        builder: (ctx, setDlg) => Dialog(
+          backgroundColor: Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3FFE4),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: child!,
+                      child: const Icon(Icons.edit_outlined,
+                          color: _green, size: 18),
                     ),
-                  );
-                  if (picked != null) setDlg(() => newEndDate = picked);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFCCCCCC)),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.calendar_today_outlined,
-                          size: 16, color: _green),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${newEndDate.day}/${newEndDate.month}/${newEndDate.year}',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                    ],
+                    const SizedBox(width: 12),
+                    const Text('Edit Plan',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1B1B1B))),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const Text('Name',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF888888))),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Plan name',
+                    filled: true,
+                    fillColor: const Color(0xFFF5F7F5),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide:
+                          const BorderSide(color: _green, width: 1.5),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                const Text('Description',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF888888))),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: descCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Plan description',
+                    filled: true,
+                    fillColor: const Color(0xFFF5F7F5),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide:
+                          const BorderSide(color: _green, width: 1.5),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text('End Date',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF888888))),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: newEndDate,
+                      firstDate:
+                          plan.startDate.add(const Duration(days: 1)),
+                      lastDate:
+                          DateTime.now().add(const Duration(days: 365)),
+                      builder: (c, child) => Theme(
+                        data: Theme.of(c).copyWith(
+                          colorScheme:
+                              const ColorScheme.light(primary: _green),
+                        ),
+                        child: child!,
+                      ),
+                    );
+                    if (picked != null) setDlg(() => newEndDate = picked);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F7F5),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.calendar_today_outlined,
+                            size: 16, color: _green),
+                        const SizedBox(width: 10),
+                        Text(
+                          '${newEndDate.day}/${newEndDate.month}/${newEndDate.year}',
+                          style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1B1B1B)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(ctx, false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF5F5F5),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Center(
+                            child: Text('Cancel',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF888888))),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(ctx, true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          decoration: BoxDecoration(
+                            color: _green,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Center(
+                            child: Text('Save',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel',
-                  style: TextStyle(color: Color(0xFF888888))),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save',
-                  style: TextStyle(
-                      color: _green, fontWeight: FontWeight.w700)),
-            ),
-          ],
         ),
       ),
     );
@@ -1640,188 +1767,44 @@ class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
                 ],
               ),
             ),
-            PopupMenuButton<String>(
-              onSelected: (val) {
-                if (val == 'edit') _editPlan(plan);
-                if (val == 'delete') _deletePlan(plan);
+            GestureDetector(
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  backgroundColor: Colors.transparent,
+                  builder: (sheetCtx) => _ActionsSheet(
+                    actions: [
+                      _SheetAction(
+                        label: 'Edit Plan',
+                        icon: Icons.edit_outlined,
+                        onTap: () {
+                          Navigator.pop(sheetCtx);
+                          _editPlan(plan);
+                        },
+                      ),
+                      _SheetAction(
+                        label: 'Delete Plan',
+                        icon: Icons.delete_outline_rounded,
+                        isDestructive: true,
+                        onTap: () {
+                          Navigator.pop(sheetCtx);
+                          _deletePlan(plan);
+                        },
+                      ),
+                    ],
+                  ),
+                );
               },
-              icon: const Icon(Icons.more_vert,
-                  color: Color(0xFFAAAAAA), size: 20),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: 'edit',
-                  child: Row(
-                    children: [
-                      Icon(Icons.edit_outlined,
-                          color: Color(0xFF555555), size: 18),
-                      SizedBox(width: 10),
-                      Text('Edit plan'),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline, color: Colors.red, size: 18),
-                      SizedBox(width: 10),
-                      Text('Delete plan',
-                          style: TextStyle(color: Colors.red)),
-                    ],
-                  ),
-                ),
-              ],
+              child: const Padding(
+                padding: EdgeInsets.all(8),
+                child: Icon(Icons.more_vert,
+                    color: Color(0xFFAAAAAA), size: 20),
+              ),
             ),
           ],
         ),
       ),
     );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Suggestions bottom sheet
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _SuggestionsSheet extends StatelessWidget {
-  final String mealType;
-  final List<SuggestedMeal> suggestions;
-  final void Function(SuggestedMeal) onPick;
-
-  const _SuggestionsSheet({
-    required this.mealType,
-    required this.suggestions,
-    required this.onPick,
-  });
-
-  static const _green = Color(0xFF78B13F);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFF5F7F5),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 10),
-          Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: const Color(0xFFDDDDDD),
-                  borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                const Icon(Icons.auto_awesome, color: _green, size: 18),
-                const SizedBox(width: 8),
-                Text('AI Suggestions — $mealType',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.5),
-            child: ListView.separated(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-              itemCount: suggestions.length,
-              separatorBuilder: (ctx, i) => const SizedBox(height: 10),
-              itemBuilder: (ctx, i) {
-                final m = suggestions[i];
-                return GestureDetector(
-                  onTap: () => onPick(m),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFEEEEEE)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(m.name,
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF1B1B1B))),
-                              const SizedBox(height: 5),
-                              Wrap(
-                                spacing: 8,
-                                children: [
-                                  _chip('${m.calories} kcal',
-                                      const Color(0xFF1B1B1B)),
-                                  _chip('P ${m.proteinGrams.toInt()}g',
-                                      Colors.blue),
-                                  _chip('C ${m.carbGrams.toInt()}g',
-                                      Colors.orange),
-                                  _chip('F ${m.fatGrams.toInt()}g',
-                                      Colors.redAccent),
-                                ],
-                              ),
-                              const SizedBox(height: 5),
-                              Row(
-                                children: [
-                                  const Icon(Icons.timer_outlined,
-                                      size: 12, color: Color(0xFF888888)),
-                                  const SizedBox(width: 3),
-                                  Text('${m.estimatedTimeMin} min',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF888888))),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                      '${m.servingSize.toInt()} ${m.servingUnit}',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF888888))),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF3FFE4),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.add,
-                              color: _green, size: 20),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _chip(String text, Color color) {
-    return Text(text,
-        style: TextStyle(
-            fontSize: 11, color: color, fontWeight: FontWeight.w600));
   }
 }
 
@@ -2070,5 +2053,101 @@ class _RecipesPickerSheetState extends State<_RecipesPickerSheet> {
     return Text(text,
         style: TextStyle(
             fontSize: 11, color: color, fontWeight: FontWeight.w600));
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reusable actions bottom sheet
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SheetAction {
+  final String label;
+  final IconData icon;
+  final bool isDestructive;
+  final VoidCallback onTap;
+
+  const _SheetAction({
+    required this.label,
+    required this.icon,
+    this.isDestructive = false,
+    required this.onTap,
+  });
+}
+
+class _ActionsSheet extends StatelessWidget {
+  final List<_SheetAction> actions;
+
+  const _ActionsSheet({required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+          20, 12, 20, 20 + MediaQuery.of(context).padding.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE0E0E0),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          ...actions.map(_tile),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(_SheetAction action) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GestureDetector(
+        onTap: action.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          decoration: BoxDecoration(
+            color: action.isDestructive
+                ? const Color(0xFFFFF5F5)
+                : const Color(0xFFF5F5F5),
+            borderRadius: BorderRadius.circular(16),
+            border: action.isDestructive
+                ? Border.all(color: const Color(0xFFFFCDD2))
+                : null,
+          ),
+          child: Row(
+            children: [
+              Text(
+                action.label,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: action.isDestructive
+                      ? Colors.red
+                      : const Color(0xFF1B1B1B),
+                ),
+              ),
+              const Spacer(),
+              Icon(
+                action.icon,
+                color: action.isDestructive
+                    ? Colors.red
+                    : const Color(0xFF444444),
+                size: 22,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

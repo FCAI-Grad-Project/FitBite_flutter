@@ -124,6 +124,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
     _type        = meal.type;
     _servingUnit = meal.servingUnit;
     _isPublic    = meal.isPublic;
+    _existingPhotoUrl = meal.photoUrl;
 
     for (final i in meal.ingredients) {
       final q = i.quantity > 0 ? i.quantity : 1;
@@ -298,6 +299,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
 
       if (_image != null) {
         await _mealService.uploadMealPhoto(saved.id, _image!);
+        saved = await _mealService.getMealById(saved.id);
       }
 
       if (!mounted) return;
@@ -720,6 +722,9 @@ class _PhotoCard extends StatelessWidget {
         child: Stack(fit: StackFit.expand, children: [
           if (image != null)
             Image.file(image!, fit: BoxFit.cover)
+          else if (existingUrl != null && existingUrl!.isNotEmpty)
+            Image.network(existingUrl!, fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, size: 40, color: Colors.grey)))
           else
             Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Container(
@@ -730,7 +735,7 @@ class _PhotoCard extends StatelessWidget {
               const SizedBox(height: 10),
               const Text('Add Meal Photo', style: TextStyle(fontSize: 13, color: kTeal, fontWeight: FontWeight.w700)),
             ]),
-          if (image != null)
+          if (image != null || (existingUrl != null && existingUrl!.isNotEmpty))
             Positioned(
               bottom: 10, right: 10,
               child: Container(

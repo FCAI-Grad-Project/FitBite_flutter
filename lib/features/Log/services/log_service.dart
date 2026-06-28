@@ -32,6 +32,19 @@ class LogService {
 
   // ── Meal Logging ──────────────────────────────────────────────
 
+  Future<Map<String, dynamic>> logMealFromPlan(String planEntryId) async {
+    final uri = Uri.parse("$baseUrl/api/logs/from-plan/$planEntryId");
+    try {
+      final response = await ApiClient.post(uri, body: '{}');
+      final res = jsonDecode(response.body) as Map<String, dynamic>;
+      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
+      throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
+    } catch (e) {
+      debugPrint("Error logging meal from plan: $e");
+      throw Exception(e.toString());
+    }
+  }
+
   Future<Map<String, dynamic>> logMeal({
     required DateTime date,
     required String mealId,
@@ -45,9 +58,17 @@ class LogService {
         'meal_type': mealType,
         'portion_multiplier': portionMultiplier,
       }));
+      if (!_isSuccess(response.statusCode)) {
+        try {
+          final res = jsonDecode(response.body) as Map<String, dynamic>;
+          throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
+        } catch (parseErr) {
+          if (parseErr is Exception) rethrow;
+          throw Exception("HTTP ${response.statusCode}");
+        }
+      }
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
-      throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
+      return res['data'] as Map<String, dynamic>? ?? {};
     } catch (e) {
       debugPrint("Error logging meal: $e");
       throw Exception(e.toString());

@@ -54,8 +54,16 @@ class ProfileService {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return jsonDecode(response.body);
     } else {
-      final error = jsonDecode(response.body);
-      throw Exception(error['message'] ?? error['error'] ?? 'Failed to setup profile');
+      final body = jsonDecode(response.body);
+      // Extract Prisma error code from errors array if present
+      final errors = body['errors'] as List?;
+      final prismaCode = errors != null && errors.isNotEmpty
+          ? errors[0]['code'] as String?
+          : null;
+      final message = body['message'] as String? ??
+          body['error'] as String? ??
+          'Failed to setup profile';
+      throw Exception(prismaCode != null ? '$message [code:$prismaCode]' : message);
     }
   }
   Future<UserProfileData> getMe() async {
@@ -82,8 +90,8 @@ class ProfileService {
         final body = jsonDecode(response.body);
         final profile = body['data']?['profile'];
         return profile != null;
-      } else if (response.statusCode == 401) {
-        return null; // token expired or invalid
+      } else if (response.statusCode == 401 || response.statusCode == 404) {
+        return null; // token invalid, expired, or user no longer exists in DB
       }
       return false;
     } catch (_) {

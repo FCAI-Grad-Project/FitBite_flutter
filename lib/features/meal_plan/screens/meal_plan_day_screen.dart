@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import '../../nutration/services/goals_service.dart';
+import '../../Log/services/log_service.dart';
 
 class MealPlanDayScreen extends StatefulWidget {
   final MealPlan plan;
@@ -22,6 +23,7 @@ class _MealPlanDayScreenState extends State<MealPlanDayScreen> {
 
   final _service = MealPlanService();
   final _goalsService = GoalsService();
+  final _logService = LogService();
 
   late DateTime _selectedDate;
   late DateTime _weekStart; // Monday of visible week
@@ -97,6 +99,8 @@ class _MealPlanDayScreenState extends State<MealPlanDayScreen> {
         plannedDate: date,
         mealType: mealType,
       );
+      // Log meal from the plan entry
+      await _logService.logMealFromPlan(entry.id);
       if (!mounted) return;
       setState(() {
         _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;

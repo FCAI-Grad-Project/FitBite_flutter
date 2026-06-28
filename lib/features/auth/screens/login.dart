@@ -397,10 +397,20 @@ class _LoginScreenState extends State<LoginScreen> {
             context,
             MaterialPageRoute(builder: (_) => const HomeScreen()),
           );
-        } else {
+        } else if (profileExists == false) {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (_) => const ProfileSetup1ScreenRefactored()),
+          );
+        } else {
+          // null → user account not found in DB (stale token / DB reset)
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove('access_token');
+          await prefs.remove('refresh_token');
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
           );
         }
       } else {

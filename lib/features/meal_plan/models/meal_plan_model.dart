@@ -76,20 +76,40 @@ class MealPlanEntry {
   final String mealId;
   final String plannedDate;
   final String mealType;
+  final String? mealName;
+  final int? mealCalories;
 
   MealPlanEntry({
     required this.id,
     required this.mealId,
     required this.plannedDate,
     required this.mealType,
+    this.mealName,
+    this.mealCalories,
   });
 
   factory MealPlanEntry.fromJson(Map<String, dynamic> json) {
+    String? mealName;
+    int? mealCalories;
+    String mealId = json['meal_id']?.toString() ?? '';
+
+    final meal = json['meal'];
+    if (meal is Map) {
+      mealName = meal['name']?.toString();
+      if (mealId.isEmpty) mealId = meal['id']?.toString() ?? '';
+      final protein = (meal['protein_grams'] as num? ?? 0).toDouble();
+      final carbs = (meal['carb_grams'] as num? ?? 0).toDouble();
+      final fat = (meal['fat_grams'] as num? ?? 0).toDouble();
+      mealCalories = (protein * 4 + carbs * 4 + fat * 9).toInt();
+    }
+
     return MealPlanEntry(
       id: json['id'] ?? '',
-      mealId: json['meal_id'] ?? '',
+      mealId: mealId,
       plannedDate: json['planned_date'] ?? '',
       mealType: json['meal_type'] ?? '',
+      mealName: mealName,
+      mealCalories: mealCalories,
     );
   }
 }
@@ -107,7 +127,7 @@ MealPlanSuggestions parseSuggestions(Map<String, dynamic> data) {
     if (dayData is! Map) continue;
     final dayMap = <String, List<SuggestedMeal>>{};
     for (final typeEntry in dayData.entries) {
-      final mealType = typeEntry.key;
+      final mealType = typeEntry.key.toUpperCase();
       final meals = typeEntry.value;
       // API can return a single meal object OR a list of meal objects per slot
       List<dynamic> rawList = const [];

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 import '../models/meal_plan_model.dart';
@@ -110,6 +111,16 @@ class MealPlanService {
     }
   }
 
+  Future<MealPlan> autofillPlan(String planId) async {
+    final uri = Uri.parse('$_base/api/meal-plan/$planId/autofill');
+    final response = await ApiClient.post(uri, body: '{}');
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    if (_ok(response.statusCode)) {
+      return MealPlan.fromJson(body['data'] as Map<String, dynamic>);
+    }
+    throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
+  }
+
   Future<MealPlanSuggestions> getSuggestions(String id) async {
     final uri = Uri.parse('$_base/api/meal-plan/$id/suggest');
     final response = await ApiClient.get(uri);
@@ -134,12 +145,14 @@ class MealPlanService {
     required DateTime plannedDate,
     required String mealType,
   }) async {
-    final uri = Uri.parse('$_base/api/meal-plans/$planId/meals');
+    final uri = Uri.parse('$_base/api/meal-plan/$planId/meals');
+    debugPrint('[addMealEntry] POST $uri | planId=$planId mealId=$mealId');
     final response = await ApiClient.post(uri, body: jsonEncode({
       'meal_id': mealId,
       'planned_date': _fmt(plannedDate),
       'meal_type': mealType,
     }));
+    debugPrint('[addMealEntry] ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 300))}');
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
       return MealPlanEntry.fromJson(body['data'] as Map<String, dynamic>);
@@ -153,7 +166,7 @@ class MealPlanService {
     DateTime? plannedDate,
     String? mealType,
   }) async {
-    final uri = Uri.parse('$_base/api/meal-plans/$planId/meals/$entryId');
+    final uri = Uri.parse('$_base/api/meal-plan/$planId/meals/$entryId');
     final payload = <String, dynamic>{};
     if (plannedDate != null) payload['planned_date'] = _fmt(plannedDate);
     if (mealType != null) payload['meal_type'] = mealType;
@@ -169,7 +182,7 @@ class MealPlanService {
     required String planId,
     required String entryId,
   }) async {
-    final uri = Uri.parse('$_base/api/meal-plans/$planId/meals/$entryId');
+    final uri = Uri.parse('$_base/api/meal-plan/$planId/meals/$entryId');
     final response = await ApiClient.delete(uri);
     if (!_ok(response.statusCode)) {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
@@ -179,19 +192,15 @@ class MealPlanService {
 
   Future<List<MealPlanEntry>> getMealEntries(String planId) async {
     try {
-      final uri = Uri.parse('$_base/api/meal-plans/$planId/meals');
+      final uri = Uri.parse('$_base/api/meal-plan/$planId');
       final response = await ApiClient.get(uri);
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (_ok(response.statusCode)) {
-        final raw = body['data'];
+        final data = body['data'];
         List<dynamic>? list;
-        if (raw is List) {
-          list = raw;
-        } else if (raw is Map) {
-          for (final key in ['data', 'meals', 'items', 'entries']) {
-            final v = raw[key];
-            if (v is List) { list = v; break; }
-          }
+        if (data is Map) {
+          final raw = data['meals'];
+          if (raw is List) list = raw;
         }
         if (list == null) return [];
         final result = <MealPlanEntry>[];

@@ -71,13 +71,13 @@ class OnboardingScreen1 extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Column(
             children: [
-              const SizedBox(height: 120),
+              const SizedBox(height: 80),
               Image.asset('assets/images/FitBite Logo.png', height: 140),
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
               RichText(
                 textAlign: TextAlign.center,
                 text: const TextSpan(
@@ -258,9 +258,9 @@ class OnboardingScreen2 extends StatelessWidget {
                           text: 'Got It!  →',
                           onTap: () => _goToNext(context),
                         ),
-                        const SizedBox(height: 20),
-                        const DotsIndicator(currentIndex: 1, count: 3),
                         const SizedBox(height: 16),
+                        const DotsIndicator(currentIndex: 1, count: 3),
+                        const SizedBox(height: 8),
                       ],
                     ),
                   ),
@@ -377,9 +377,9 @@ class OnboardingScreen3 extends StatelessWidget {
                           text: 'Start Tracking  →',
                           onTap: () => _finishOnboarding(context),
                         ),
-                        const SizedBox(height: 20),
-                        const DotsIndicator(currentIndex: 2, count: 3),
                         const SizedBox(height: 16),
+                        const DotsIndicator(currentIndex: 2, count: 3),
+                        const SizedBox(height: 8),
                       ],
                     ),
                   ),

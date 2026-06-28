@@ -1036,7 +1036,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (index == 2) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const MealPlanScreen()));
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const MealPlanScreen()))
+          .then((_) => _loadLog());
       return;
     }
     if (index == 3) {

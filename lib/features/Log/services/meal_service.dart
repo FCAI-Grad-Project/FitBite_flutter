@@ -107,7 +107,7 @@ class MealService {
   }
 
   // Photo upload uses multipart — still needs manual auth header
-  Future<void> uploadMealPhoto(String mealId, File photo) async {
+  Future<String?> uploadMealPhoto(String mealId, File photo) async {
     final token = await ApiClient.getAccessToken();
     final uri = Uri.parse("$baseUrl/api/meals/$mealId/photo");
     try {
@@ -116,7 +116,7 @@ class MealService {
       final request = http.MultipartRequest('POST', uri)
         ..headers['Authorization'] = 'Bearer $token'
         ..files.add(await http.MultipartFile.fromPath(
-          'file',
+          'photo',
           photo.path,
           contentType: MediaType('image', mime),
         ));
@@ -133,6 +133,13 @@ class MealService {
           if (body.isNotEmpty) msg = body;
         }
         throw Exception(msg);
+      }
+      try {
+        final decoded = jsonDecode(body) as Map<String, dynamic>;
+        final data = decoded['data'] as Map<String, dynamic>?;
+        return data?['photo_url'] as String? ?? data?['image_url'] as String?;
+      } catch (_) {
+        return null;
       }
     } catch (e) {
       debugPrint("Error uploading photo for meal $mealId: $e");
