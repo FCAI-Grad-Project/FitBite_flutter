@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 
-import 'package:cached_network_image/cached_network_image.dart';
+
 
 class ChangeProfilePhotoSheet extends StatefulWidget {
   final String? currentImageUrl;
@@ -186,12 +186,7 @@ class _ChangeProfilePhotoSheetState extends State<ChangeProfilePhotoSheet> {
 
     if (path.startsWith('http')) {
       // ✅ errorListener بيقبل Object
-      return CachedNetworkImageProvider(
-        path,
-        errorListener: (error) {
-          debugPrint('❌ Failed to load image: $error');
-        },
-      );
+      return NetworkImage(path);
     }
 
     return FileImage(File(path));

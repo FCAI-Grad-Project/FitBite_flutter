@@ -155,43 +155,43 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
   Future<void> _pickImage() async {
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+      builder: (_) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library, color: kTeal),
+            title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
+            onTap: () async {
+              Navigator.pop(context);
+              final f = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+              if (f != null) setState(() => _image = File(f.path));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.camera_alt, color: kTeal),
+            title: const Text('Take a Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+            onTap: () async {
+              Navigator.pop(context);
+              final f = await _picker.pickImage(source: ImageSource.camera, imageQuality: 80);
+              if (f != null) setState(() => _image = File(f.path));
+            },
+          ),
+          if (_image != null || _existingPhotoUrl != null)
             ListTile(
-              leading: const Icon(Icons.photo_library, color: kTeal),
-              title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () async {
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: const Text('Remove Photo', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+              onTap: () {
                 Navigator.pop(context);
-                final f = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-                if (f != null) setState(() => _image = File(f.path));
+                setState(() { _image = null; _existingPhotoUrl = null; });
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.camera_alt, color: kTeal),
-              title: const Text('Take a Photo', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () async {
-                Navigator.pop(context);
-                final f = await _picker.pickImage(source: ImageSource.camera, imageQuality: 80);
-                if (f != null) setState(() => _image = File(f.path));
-              },
-            ),
-            if (_image != null || _existingPhotoUrl != null)
-              ListTile(
-                leading: const Icon(Icons.delete_outline, color: Colors.red),
-                title: const Text('Remove Photo', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
-                onTap: () {
-                  Navigator.pop(context);
-                  setState(() { _image = null; _existingPhotoUrl = null; });
-                },
-              ),
-          ],
-        ),
+          const SizedBox(height: 8),
+        ],
       ),
     );
   }

@@ -1,99 +1,60 @@
-// ─── meals_api_service.dart ────────────────────────────────────────────────
-// Talks to GET /api/meals.
-//
-// Two distinct query paths now:
-//   1) getMealsByType(...)   -> used by the bottom "Breakfast/Lunch/.." arrow
-//      section. Filters server-side with `type=`, one page at a time.
-//   2) searchMeals(...)      -> used by the search/filter panel. Combines
-//      search / ingredients / tag / min_coverage in a single request, with
-//      page/limit for explicit pagination (no auto-loading).
-//
-// Empty/null filters are simply omitted from the query string - never sent
-// as empty params (matches the curl example: `&ingredients&min_coverage&...`
-// with nothing after `=` means "not really set").
-
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import '../../../core/constants/api_constants.dart';
+import '../../../core/services/api_client.dart';
 import '../models/recipe_model.dart';
 
 class MealsApiService {
   final String baseUrl;
-  final String? authToken;
 
-  MealsApiService({
-    this.baseUrl = 'http://localhost:3000',
-    this.authToken,
-  });
+  MealsApiService({this.baseUrl = ApiConstants.baseUrl});
 
-  Map<String, String> get _headers => {
-    'Content-Type': 'application/json',
-    if (authToken != null) 'authorization': 'Bearer $authToken',
-  };
-
-  Future<MealsResponse> _get(Map<String, String> queryParams) async {
+  Future<MealsResponse> _getPagedMeals(Map<String, String> queryParams) async {
     final uri = Uri.parse('$baseUrl/api/meals').replace(
       queryParameters: queryParams.isEmpty ? null : queryParams,
     );
-    final response = await http.get(uri, headers: _headers);
-
+    final response = await ApiClient.get(uri);
     if (response.statusCode != 200) {
-      throw Exception(
-          'Failed to load meals (status ${response.statusCode})');
+      throw Exception('Failed to load meals (status ${response.statusCode})');
     }
     return MealsResponse.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
   }
 
-  /// Plain page fetch, no filters. Kept for any existing caller that just
-  /// wants "everything".
-  Future<MealsResponse> getMealsPage({int page = 1, int limit = 50}) async {
-    return _get({'page': '$page', 'limit': '$limit'});
-  }
-
-  /// Fetches every page and returns the full flat list of meals.
-  /// Kept for compatibility with any existing caller; the bottom
-  /// "Breakfast/Lunch/.." section no longer uses this (see
-  /// [getMealsByType]) since that filter is now server-side.
-  Future<List<Meal>> getAllMeals({int pageSize = 100}) async {
-    final List<Meal> all = [];
-    int page = 1;
-    bool hasNext = true;
-    while (hasNext) {
-      final res = await getMealsPage(page: page, limit: pageSize);
-      all.addAll(res.data.meals);
-      hasNext = res.data.meta.hasNext;
-      page++;
+  Future<SimpleRecipesResponse> getFeaturedMeals() async {
+    final uri = Uri.parse('$baseUrl/api/recipes/featured');
+    final response = await ApiClient.get(uri);
+    if (response.statusCode != 200) {
+      throw Exception(
+          'Failed to load featured meals (status ${response.statusCode})');
     }
-    return all;
+    return SimpleRecipesResponse.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
   }
 
-  /// "Recommended for you" section. One page at a time (no `type` filter,
-  /// no client-side aggregation) - same pattern as [getMealsByType].
-  Future<MealsResponse> getRecommendedMeals({
-    int page = 1,
-    int limit = 20,
-  }) async {
-    return _get({'page': '$page', 'limit': '$limit'});
+  Future<SimpleRecipesResponse> getRecommendedMeals() async {
+    final uri = Uri.parse('$baseUrl/api/recipes/recommended');
+    final response = await ApiClient.get(uri);
+    if (response.statusCode != 200) {
+      throw Exception(
+          'Failed to load recommended meals (status ${response.statusCode})');
+    }
+    return SimpleRecipesResponse.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
   }
 
-  /// Bottom section ("Breakfast/Lunch/Dinner/Snack" + arrow).
-  /// Server-side `type=` filter, one page at a time - separate from search.
   Future<MealsResponse> getMealsByType({
-    required String type, // 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK'
+    String? type,
     int page = 1,
     int limit = 10,
   }) async {
-    return _get({
-      'page': '$page',
-      'limit': '$limit',
-      'type': type,
-    });
+    final params = <String, String>{'page': '$page', 'limit': '$limit'};
+    if (type != null) params['type'] = type;
+    return _getPagedMeals(params);
   }
 
-  /// Search/filter panel. All filters are optional and combine with AND
-  /// logic server-side (per the API): name, ingredients, tag, min_coverage
-  /// can all be sent together in one request.
   Future<MealsResponse> searchMeals({
     int page = 1,
     int limit = 10,
@@ -120,6 +81,6 @@ class MealsApiService {
       params['min_coverage'] = minCoverage.toString();
     }
 
-    return _get(params);
+    return _getPagedMeals(params);
   }
 }

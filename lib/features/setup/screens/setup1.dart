@@ -12,7 +12,6 @@ import '../service/profile_service.dart';
 import '../../../features/nutration/screens/nutrationHome.dart'; // استيراد HomeScreen
 import 'package:country_picker/country_picker.dart';
 import 'package:country_to_timezone/country_to_timezone.dart';
-import 'package:image/image.dart' as img;
 import 'avtarsheet.dart';
 import 'setup2.dart';
  import '../widgets/widgetSetup1.dart';
@@ -109,19 +108,7 @@ class _ProfileSetup1ScreenRefactoredState extends State<ProfileSetup1ScreenRefac
     if (pickedFile != null) {
       setState(() => _isUploading = true);
       try {
-        final originalBytes = await File(pickedFile.path).readAsBytes();
-        final decodedImage = img.decodeImage(originalBytes);
-        if (decodedImage == null) throw Exception('Failed to decode image');
-        final jpegBytes = img.encodeJpg(decodedImage, quality: 85);
-
-        final jpegPath = pickedFile.path.replaceAll(
-          RegExp(r'\.[^.]+$'),
-          '_converted.jpg',
-        );
-        final jpegFile = File(jpegPath);
-        await jpegFile.writeAsBytes(jpegBytes);
-
-        setState(() => _selectedImage = jpegFile);
+        setState(() => _selectedImage = File(pickedFile.path));
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

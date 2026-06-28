@@ -320,6 +320,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     }
     final leave = await showModalBottomSheet<bool>(
       context: context,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _DiscardSheet(itemCount: _pendingCount),
     );
@@ -432,65 +433,62 @@ class _DiscardSheet extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40, height: 4,
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
-            ),
-            Container(
-              width: 64, height: 64,
-              decoration: const BoxDecoration(color: Color(0xFFFFECE8), shape: BoxShape.circle),
-              child: const Icon(Icons.exit_to_app_rounded, color: Color(0xFFE53935), size: 30),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Leave without saving?',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'You have $itemCount unsaved item${itemCount == 1 ? '' : 's'}.\nGoing back will discard them.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.black87,
-                      side: BorderSide(color: Colors.grey.shade300),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: const Text('Keep Adding', style: TextStyle(fontWeight: FontWeight.w600)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40, height: 4,
+            margin: const EdgeInsets.only(bottom: 20),
+            decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+          ),
+          Container(
+            width: 64, height: 64,
+            decoration: const BoxDecoration(color: Color(0xFFFFECE8), shape: BoxShape.circle),
+            child: const Icon(Icons.exit_to_app_rounded, color: Color(0xFFE53935), size: 30),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Leave without saving?',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'You have $itemCount unsaved item${itemCount == 1 ? '' : 's'}.\nGoing back will discard them.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, color: Colors.grey),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.black87,
+                    side: BorderSide(color: Colors.grey.shade300),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
+                  child: const Text('Keep Adding', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFE53935),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: const Text('Leave', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFE53935),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
+                  child: const Text('Leave', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1068,6 +1066,7 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
                 final item = _favIngredients[i];
                 final confirmed = await showModalBottomSheet<bool>(
                   context: context,
+                  useSafeArea: true,
                   backgroundColor: Colors.transparent,
                   builder: (d) => Container(
                     decoration: const BoxDecoration(
@@ -1075,65 +1074,62 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
                       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                     ),
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-                    child: SafeArea(
-                      top: false,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 40, height: 4,
-                            margin: const EdgeInsets.only(bottom: 20),
-                            decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
-                          ),
-                          Container(
-                            width: 64, height: 64,
-                            decoration: const BoxDecoration(color: Color(0xFFFFECE8), shape: BoxShape.circle),
-                            child: const Icon(Icons.favorite_border_rounded, color: Color(0xFFE53935), size: 30),
-                          ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Remove from favourites',
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Remove "${item.name}" from your favourites?',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 14, color: Colors.grey),
-                          ),
-                          const SizedBox(height: 24),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () => Navigator.pop(d, false),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.black87,
-                                    side: BorderSide(color: Colors.grey.shade300),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                  ),
-                                  child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 40, height: 4,
+                          margin: const EdgeInsets.only(bottom: 20),
+                          decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+                        ),
+                        Container(
+                          width: 64, height: 64,
+                          decoration: const BoxDecoration(color: Color(0xFFFFECE8), shape: BoxShape.circle),
+                          child: const Icon(Icons.favorite_border_rounded, color: Color(0xFFE53935), size: 30),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Remove from favourites',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Remove "${item.name}" from your favourites?',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 14, color: Colors.grey),
+                        ),
+                        const SizedBox(height: 24),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.pop(d, false),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.black87,
+                                  side: BorderSide(color: Colors.grey.shade300),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
                                 ),
+                                child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () => Navigator.pop(d, true),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFFE53935),
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                  ),
-                                  child: const Text('Remove', style: TextStyle(fontWeight: FontWeight.w600)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: () => Navigator.pop(d, true),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFE53935),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
                                 ),
+                                child: const Text('Remove', style: TextStyle(fontWeight: FontWeight.w600)),
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -1910,37 +1906,36 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
   void _pickMealType(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 12),
-            const Text('Log to Meal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            for (int i = 0; i < _kTypes.length; i++)
-              ListTile(
-                leading: Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(color: _kColors[i].withValues(alpha: 0.12), shape: BoxShape.circle),
-                  child: Icon(_kIcons[i], color: _kColors[i], size: 20),
-                ),
-                title: Text(_kTypes[i], style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: mealTitle.toLowerCase() == _kTypes[i].toLowerCase()
-                    ? const Icon(Icons.check_rounded, color: Color(0xFF8BC53F))
-                    : null,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onMealTypeChanged?.call(_kTypes[i]);
-                },
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 8),
+          Container(width: 40, height: 4,
+              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: 12),
+          const Text('Log to Meal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          for (int i = 0; i < _kTypes.length; i++)
+            ListTile(
+              leading: Container(
+                width: 36, height: 36,
+                decoration: BoxDecoration(color: _kColors[i].withValues(alpha: 0.12), shape: BoxShape.circle),
+                child: Icon(_kIcons[i], color: _kColors[i], size: 20),
               ),
-            const SizedBox(height: 8),
-          ],
-        ),
+              title: Text(_kTypes[i], style: const TextStyle(fontWeight: FontWeight.w600)),
+              trailing: mealTitle.toLowerCase() == _kTypes[i].toLowerCase()
+                  ? const Icon(Icons.check_rounded, color: Color(0xFF8BC53F))
+                  : null,
+              onTap: () {
+                Navigator.pop(ctx);
+                onMealTypeChanged?.call(_kTypes[i]);
+              },
+            ),
+          const SizedBox(height: 8),
+        ],
       ),
     );
   }

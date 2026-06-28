@@ -1,10 +1,3 @@
-// ─── meals_cubit.dart ──────────────────────────────────────────────────────
-import 'package:flutter_bloc/flutter_bloc.dart';
-import '../models/recipe_model.dart';
-import '../service/recipe_service.dart';
- import 'recipe_state.dart';
-
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../models/recipe_model.dart';
 import '../service/recipe_service.dart';
@@ -15,28 +8,29 @@ class MealsCubit extends Cubit<MealsState> {
 
   final Map<String, MealsResponse> _typeCache = {};
 
-  static const int _typePageLimit = 20;
+  static const int _typePageLimit = 10;
   static const int _searchPageLimit = 10;
 
   MealsCubit({required this.service}) : super(const MealsInitial());
 
-  static const int _recommendedPageLimit = 10;
-
   Future<void> loadMeals({
-    MealTypeFilter initialType = MealTypeFilter.breakfast,
+    MealTypeFilter initialType = MealTypeFilter.all,
   }) async {
     emit(const MealsLoading());
     try {
-      final results = await Future.wait([
-        service.getRecommendedMeals(page: 1, limit: _recommendedPageLimit),
+      final results = await Future.wait<Object>([
+        service.getFeaturedMeals(),
+        service.getRecommendedMeals(),
         _fetchTypePage(initialType, page: 1),
       ]);
-      final recommendedRes = results[0];
-      final typeRes = results[1];
+
+      final featuredRes = results[0] as SimpleRecipesResponse;
+      final recommendedRes = results[1] as SimpleRecipesResponse;
+      final typeRes = results[2] as MealsResponse;
 
       emit(MealsLoaded(
-        recommendedMeals: recommendedRes.data.meals,
-        recommendedMeta: recommendedRes.data.meta,
+        featuredMeals: featuredRes.meals,
+        recommendedMeals: recommendedRes.meals,
         currentType: initialType,
         typeMeals: typeRes.data.meals,
         typeMeta: typeRes.data.meta,
@@ -46,54 +40,32 @@ class MealsCubit extends Cubit<MealsState> {
     }
   }
 
-  Future<void> goToRecommendedPage(int page) async {
+  Future<void> selectMealType(MealTypeFilter type) async {
     final current = state;
     if (current is! MealsLoaded) return;
+    if (current.currentType == type) return;
 
-    emit(current.copyWith(isRecommendedLoading: true));
+    emit(current.copyWith(
+      currentType: type,
+      isTypeLoading: true,
+      typeMeals: const [],
+      typeCurrentPage: 1,
+      clearTypeMeta: true,
+    ));
+
     try {
-      final res = await service.getRecommendedMeals(
-        page: page,
-        limit: _recommendedPageLimit,
-      );
+      final res = await _fetchTypePage(type, page: 1);
       final latest = state;
       if (latest is! MealsLoaded) return;
       emit(latest.copyWith(
-        recommendedMeals: res.data.meals,
-        recommendedMeta: res.data.meta,
-        isRecommendedLoading: false,
-      ));
-    } catch (e) {
-      final latest = state;
-      if (latest is MealsLoaded) {
-        emit(latest.copyWith(isRecommendedLoading: false));
-      }
-      emit(MealsError(e.toString()));
-    }
-  }
-
-  Future<void> nextMealType() async {
-    final current = state;
-    if (current is! MealsLoaded) return;
-
-    final nextType = current.currentType.next;
-    emit(current.copyWith(isTypeLoading: true));
-
-    try {
-      final res = await _fetchTypePage(nextType, page: 1);
-      final latest = state;
-      if (latest is! MealsLoaded) return;
-      emit(latest.copyWith(
-        currentType: nextType,
         typeMeals: res.data.meals,
         typeMeta: res.data.meta,
+        typeCurrentPage: 1,
         isTypeLoading: false,
       ));
     } catch (e) {
       final latest = state;
-      if (latest is MealsLoaded) {
-        emit(latest.copyWith(isTypeLoading: false));
-      }
+      if (latest is MealsLoaded) emit(latest.copyWith(isTypeLoading: false));
       emit(MealsError(e.toString()));
     }
   }
@@ -121,14 +93,42 @@ class MealsCubit extends Cubit<MealsState> {
     }
   }
 
+  Future<void> loadMoreTypeMeals() async {
+    final current = state;
+    if (current is! MealsLoaded) return;
+    if (current.isTypeLoading) return;
+    final meta = current.typeMeta;
+    if (meta == null || !meta.hasNext) return;
+
+    final nextPage = current.typeCurrentPage + 1;
+    emit(current.copyWith(isTypeLoading: true));
+
+    try {
+      final res = await _fetchTypePage(current.currentType, page: nextPage);
+      final latest = state;
+      if (latest is! MealsLoaded) return;
+      emit(latest.copyWith(
+        typeMeals: [...latest.typeMeals, ...res.data.meals],
+        typeMeta: res.data.meta,
+        typeCurrentPage: nextPage,
+        isTypeLoading: false,
+      ));
+    } catch (e) {
+      final latest = state;
+      if (latest is MealsLoaded) emit(latest.copyWith(isTypeLoading: false));
+      emit(MealsError(e.toString()));
+    }
+  }
+
   Future<MealsResponse> _fetchTypePage(MealTypeFilter type,
       {required int page}) async {
-    final cacheKey = '${type.apiValue}-$page';
+    final apiType = type.apiValue; // null for MealTypeFilter.all
+    final cacheKey = '${apiType ?? "all"}-$page';
     final cached = _typeCache[cacheKey];
     if (cached != null) return cached;
 
     final res = await service.getMealsByType(
-      type: type.apiValue,
+      type: apiType,
       page: page,
       limit: _typePageLimit,
     );

@@ -4,9 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 
-import 'package:cached_network_image/cached_network_image.dart';
-
-
 
 class ProfileAvatar extends StatelessWidget {
   final String? imageUrl;
@@ -88,12 +85,7 @@ class ProfileAvatar extends StatelessWidget {
 
     if (imageUrl!.startsWith('http')) {
       // ✅ errorListener بيقبل Object
-      return CachedNetworkImageProvider(
-        imageUrl!,
-        errorListener: (error) {
-          debugPrint('❌ Failed to load image: $error');
-        },
-      );
+      return NetworkImage(imageUrl!);
     }
 
     return FileImage(File(imageUrl!));
