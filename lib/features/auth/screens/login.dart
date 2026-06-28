@@ -397,7 +397,6 @@ class _LoginScreenState extends State<LoginScreen> {
             context,
             MaterialPageRoute(builder: (_) => const HomeScreen()),
           );
-<<<<<<< HEAD
         } else if (profileExists == false) {
           await setup1.loadLibrary();
           if (!mounted) return;
