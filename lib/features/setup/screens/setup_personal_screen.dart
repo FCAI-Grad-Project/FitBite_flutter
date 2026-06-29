@@ -1,29 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../cubits/profile_cubit.dart';
 import '../cubits/profile_state.dart';
-import '../widgets/profile_widget.dart';
+import '../widgets/setup_common_widgets.dart';
 import '../service/profile_service.dart';
-import '../../../features/nutration/screens/nutrationHome.dart'; // استيراد HomeScreen
+import '../../../features/nutration/screens/nutrationHome.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:country_to_timezone/country_to_timezone.dart';
-import 'avtarsheet.dart';
-import 'setup2.dart';
- import '../widgets/widgetSetup1.dart';
+import 'avatar_sheet.dart';
+import 'setup_goals_screen.dart';
+import '../widgets/personal_form_widgets.dart';
 
-class ProfileSetup1ScreenRefactored extends StatefulWidget {
-  const ProfileSetup1ScreenRefactored({super.key});
+class SetupPersonalScreen extends StatefulWidget {
+  const SetupPersonalScreen({super.key});
 
   @override
-  State<ProfileSetup1ScreenRefactored> createState() => _ProfileSetup1ScreenRefactoredState();
+  State<SetupPersonalScreen> createState() => _SetupPersonalScreenState();
 }
 
-class _ProfileSetup1ScreenRefactoredState extends State<ProfileSetup1ScreenRefactored> {
+class _SetupPersonalScreenState extends State<SetupPersonalScreen> {
   static const Color primaryGreen = Color(0xFF78B13F);
 
   final TextEditingController _usernameController = TextEditingController();
@@ -167,7 +165,7 @@ class _ProfileSetup1ScreenRefactoredState extends State<ProfileSetup1ScreenRefac
 
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const ProfileSetup2Screen()),
+        MaterialPageRoute(builder: (_) => const SetupGoalsScreen()),
       );
     }
   }

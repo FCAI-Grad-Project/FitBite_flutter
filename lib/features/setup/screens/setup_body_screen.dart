@@ -1,26 +1,19 @@
-
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 
 import '../cubits/profile_cubit.dart';
-import '../widgets/profile_widget.dart';
+import '../widgets/setup_common_widgets.dart';
 
-import 'setup4.dart';
+import 'setup_targets_screen.dart';
 
-
-
-
-class ProfileSetup3Screen extends StatefulWidget {
-  const ProfileSetup3Screen({super.key});
+class SetupBodyScreen extends StatefulWidget {
+  const SetupBodyScreen({super.key});
 
   @override
-  State<ProfileSetup3Screen> createState() => _ProfileSetup3ScreenState();
+  State<SetupBodyScreen> createState() => _SetupBodyScreenState();
 }
 
-class _ProfileSetup3ScreenState extends State<ProfileSetup3Screen> {
-  static const Color primaryGreen = Color(0xFF78B13F);
-
+class _SetupBodyScreenState extends State<SetupBodyScreen> {
   double height = 175;
   double weight = 70;
   String heightUnit = 'cm';
@@ -119,7 +112,7 @@ class _ProfileSetup3ScreenState extends State<ProfileSetup3Screen> {
                           );
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => const ProfileSetup4Screen()),
+                            MaterialPageRoute(builder: (_) => const SetupTargetsScreen()),
                           );
                         },
                       ),
@@ -135,5 +128,3 @@ class _ProfileSetup3ScreenState extends State<ProfileSetup3Screen> {
     );
   }
 }
-
-

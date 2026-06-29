@@ -1,9 +1,5 @@
-// widgets/custom_text_field.dart
 import 'package:flutter/material.dart';
-
 import 'dart:io';
-
-
 
 class CustomTextField extends StatelessWidget {
   final String label;
@@ -164,7 +160,6 @@ class CountryPickerWidget extends StatelessWidget {
   }
 }
 
-
 class GenderSelector extends StatelessWidget {
   final String selectedGender;
   final ValueChanged<String> onGenderSelected;
@@ -227,7 +222,6 @@ class GenderSelector extends StatelessWidget {
     );
   }
 }
-
 
 class ProfileImagePicker extends StatelessWidget {
   final File? selectedImage;

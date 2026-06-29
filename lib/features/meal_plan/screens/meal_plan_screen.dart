@@ -4,10 +4,11 @@ import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import '../../nutration/services/goals_service.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
+import '../../../core/utils/add_food_sheet.dart';
 import '../../recipes/screens/recipes_screen.dart';
-import '../../chat/screens/chat_screen.dart';
-import '../../chat/cubits/chat_sessions_cubit.dart';
-import '../../chat/cubits/conversation_cubit.dart';
+import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
+import '../../chat/cubits/chat_sessions_cubit.dart' deferred as chat_sessions;
+import '../../chat/cubits/conversation_cubit.dart' deferred as chat_conv;
 import '../../Log/services/log_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -435,24 +436,32 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       ),
       bottomNavigationBar: CustomBottomNav(
         currentIndex: 2,
-        onTap: (i) {
+        onAddTap: () => AddFoodSheet.show(context),
+        onTap: (i) async {
+          if (i == 2) return;
           if (i == 0) {
-            Navigator.pop(context);
+            Navigator.popUntil(context, (route) => route.isFirst);
           } else if (i == 1) {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (_) => const RecipesScreen()),
             );
           } else if (i == 3) {
-            Navigator.push(
+            await Future.wait([
+              chat_screen.loadLibrary(),
+              chat_sessions.loadLibrary(),
+              chat_conv.loadLibrary(),
+            ]);
+            if (!context.mounted) return;
+            Navigator.pushReplacement(
               context,
               MaterialPageRoute(
                 builder: (_) => MultiBlocProvider(
                   providers: [
-                    BlocProvider(create: (_) => ChatSessionsCubit()),
-                    BlocProvider(create: (_) => ConversationCubit()),
+                    BlocProvider(create: (_) => chat_sessions.ChatSessionsCubit()),
+                    BlocProvider(create: (_) => chat_conv.ConversationCubit()),
                   ],
-                  child: const ChatScreen(),
+                  child: chat_screen.ChatScreen(),
                 ),
               ),
             );

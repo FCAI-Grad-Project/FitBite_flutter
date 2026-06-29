@@ -1,6 +1,4 @@
-// lib/features/profile/widgets/allergies_section.dart
 import 'package:flutter/material.dart';
-
 
 class AllergiesSection extends StatelessWidget {
   final List<String> selectedAllergyNames;
@@ -53,7 +51,7 @@ class AllergiesSection extends StatelessWidget {
           runSpacing: 8,
           children: [
             ...selectedAllergyNames.map(
-                  (allergy) => AllergyChip(
+              (allergy) => AllergyChip(
                 label: allergy,
                 removable: true,
                 onRemove: () => onRemoveAllergy(allergy),
@@ -66,8 +64,6 @@ class AllergiesSection extends StatelessWidget {
     );
   }
 }
-// lib/features/profile/widgets/add_allergy_button.dart
-
 
 class AddAllergyButton extends StatelessWidget {
   final VoidCallback onTap;
@@ -117,8 +113,6 @@ class AddAllergyButton extends StatelessWidget {
     );
   }
 }
-// lib/features/profile/widgets/allergy_chip.dart
-
 
 class AllergyChip extends StatelessWidget {
   final String label;

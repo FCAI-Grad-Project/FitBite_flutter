@@ -1,8 +1,4 @@
-// lib/features/profile/widgets/generic_numeric_field.dart
-
 import 'package:flutter/material.dart';
-
-
 
 class GenericDropdown<T> extends StatelessWidget {
   final T? value;
@@ -146,7 +142,6 @@ class GenderButton extends StatelessWidget {
     );
   }
 }
-
 
 class CountryPickerField extends StatelessWidget {
   final String selectedCountryName;

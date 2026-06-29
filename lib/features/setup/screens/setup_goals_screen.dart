@@ -1,19 +1,17 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import '../cubits/profile_cubit.dart';
-import '../widgets/profile_widget.dart';
-import 'setup3.dart';
+import '../widgets/setup_common_widgets.dart';
+import 'setup_body_screen.dart';
 
-
-
-class ProfileSetup2Screen extends StatefulWidget {
-  const ProfileSetup2Screen({super.key});
+class SetupGoalsScreen extends StatefulWidget {
+  const SetupGoalsScreen({super.key});
 
   @override
-  State<ProfileSetup2Screen> createState() => _ProfileSetup2ScreenState();
+  State<SetupGoalsScreen> createState() => _SetupGoalsScreenState();
 }
 
-class _ProfileSetup2ScreenState extends State<ProfileSetup2Screen> {
+class _SetupGoalsScreenState extends State<SetupGoalsScreen> {
   static const Color primaryGreen = Color(0xFF78B13F);
   String selectedGoal = 'Lose Weight';
 
@@ -125,7 +123,7 @@ class _ProfileSetup2ScreenState extends State<ProfileSetup2Screen> {
                             context.read<ProfileCubit>().saveStep2Data(goal: selectedGoal);
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => const ProfileSetup3Screen()),
+                              MaterialPageRoute(builder: (_) => const SetupBodyScreen()),
                             );
                           } else {
                             ScaffoldMessenger.of(context).showSnackBar(

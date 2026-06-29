@@ -1,5 +1,3 @@
-// lib/features/profile/widgets/profile_menu_card.dart
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -41,7 +39,6 @@ class ProfileMenuCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              // Icon Container
               Container(
                 width: 46,
                 height: 46,
@@ -56,8 +53,6 @@ class ProfileMenuCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-
-              // Text Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,8 +82,6 @@ class ProfileMenuCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-
-              // Chevron Icon
               const Icon(
                 Icons.chevron_right,
                 size: 20,
@@ -101,9 +94,6 @@ class ProfileMenuCard extends StatelessWidget {
     );
   }
 }
-
-
-
 
 class ProfileSectionTitle extends StatelessWidget {
   final String title;
@@ -129,10 +119,6 @@ class ProfileSectionTitle extends StatelessWidget {
   }
 }
 
-
-
-
-
 class GenericNumericField extends StatelessWidget {
   final TextEditingController controller;
   final String hintText;
@@ -155,9 +141,6 @@ class GenericNumericField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ تأكد إن readOnly بتجيلها القيمة الصح
-    print('🔄 [DEBUG] GenericNumericField build, readOnly: $readOnly');
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -183,7 +166,7 @@ class GenericNumericField extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
-                  readOnly: readOnly, // ✅ ده بيمنع/يسمح التعديل
+                  readOnly: readOnly,
                   keyboardType: TextInputType.number,
                   autofillHints: const [],
                   enableSuggestions: false,
@@ -257,9 +240,6 @@ class CustomProfileField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ تأكد إن readOnly بتجيلها القيمة الصح
-    print('🔄 [DEBUG] CustomProfileField build, readOnly: $readOnly');
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -279,7 +259,7 @@ class CustomProfileField extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
-                  readOnly: readOnly, // ✅ ده بيمنع/يسمح التعديل
+                  readOnly: readOnly,
                   onTap: onTap,
                   autofillHints: const [],
                   enableSuggestions: false,
@@ -328,10 +308,6 @@ class CustomProfileField extends StatelessWidget {
     );
   }
 }
-
-
-
-
 
 class AutoAgeCard extends StatelessWidget {
   final int? age;
@@ -415,6 +391,3 @@ class AutoAgeCard extends StatelessWidget {
     );
   }
 }
-
-
-

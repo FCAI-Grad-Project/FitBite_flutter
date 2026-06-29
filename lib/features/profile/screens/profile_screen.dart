@@ -1,17 +1,13 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/profile_cubit.dart';
-import 'photosheet.dart';
-import 'editAllergy.dart';
-import 'editProfile.dart';
+import 'photo_sheet.dart';
+import 'edit_allergy_screen.dart';
+import 'edit_profile_screen.dart';
 import '../widgets/shared.dart';
-import '../widgets/profile1.dart';
+import '../widgets/profile_menu_card.dart';
 import 'dart:io';
 import '../services/profile_service.dart';
-
-
-
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -22,6 +18,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   ProfileLoaded? _lastLoaded;
+  String? _localAvatarPath;
 
   @override
   void initState() {
@@ -42,6 +39,7 @@ class _ProfilePageState extends State<ProfilePage> {
           );
         }
         if (state is AvatarUploadSuccess) {
+          setState(() => _localAvatarPath = null);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Photo updated successfully!'),
@@ -92,7 +90,6 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             children: [
               const SizedBox(height: 16),
-
               Row(
                 children: [
                   GestureDetector(
@@ -105,16 +102,13 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 10),
-
               ProfileAvatar(
-                imageUrl: state.avatarUrl,
+                imageUrl: _localAvatarPath ?? state.avatarUrl,
                 onEditTap: () => _handleAvatarEdit(context),
+                onViewTap: () => _handleAvatarView(context, _localAvatarPath ?? state.avatarUrl),
               ),
-
               const SizedBox(height: 16),
-
               Text(
                 profile.name ?? 'User',
                 style: const TextStyle(
@@ -123,9 +117,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   color: Color(0xFF1A1A1A),
                 ),
               ),
-
               const SizedBox(height: 10),
-
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
@@ -153,9 +145,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 16),
-
               const Text(
                 'One step at a time, one better you.',
                 style: TextStyle(
@@ -163,9 +153,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   color: Color(0xFF9E9E9E),
                 ),
               ),
-
               const SizedBox(height: 24),
-
               ProfileMenuCard(
                 icon: Icons.person_outline,
                 title: 'Edit Profile',
@@ -179,9 +167,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   );
                 },
               ),
-
               const SizedBox(height: 14),
-
               ProfileMenuCard(
                 icon: Icons.ac_unit,
                 title: 'Allergies & Intolerances',
@@ -195,24 +181,19 @@ class _ProfilePageState extends State<ProfilePage> {
                   );
                 },
               ),
-
               const SizedBox(height: 14),
-
               ProfileMenuCard(
                 icon: Icons.notifications_none_outlined,
                 title: 'Notifications Preferences',
                 subtitle: 'Manage your meal, water and streak reminders',
                 onTap: () {},
               ),
-
               const SizedBox(height: 28),
-
-              // ✅ Log Out Button
               SizedBox(
                 width: double.infinity,
                 height: 54,
                 child: ElevatedButton.icon(
-                  onPressed: () => _handleLogout(context),
+                  onPressed: _handleLogout,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFFFF0F0),
                     foregroundColor: const Color(0xFFD32F2F),
@@ -236,7 +217,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 24),
             ],
           ),
@@ -245,24 +225,20 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  // ========== 🚪 Handle Logout ==========
-  Future<void> _handleLogout(BuildContext context) async {
-    // 1️⃣ مربع حوار تأكيد
+  Future<void> _handleLogout() async {
     final shouldLogout = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: const Text('Log Out'),
         content: const Text('Are you sure you want to log out?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Log Out'),
           ),
         ],
@@ -270,51 +246,79 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     if (shouldLogout != true) return;
+    if (!mounted) return;
 
-    // 2️⃣ مؤشر تحميل
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(
-        child: CircularProgressIndicator(),
-      ),
+      builder: (ctx) => const Center(child: CircularProgressIndicator()),
     );
 
     try {
-      // 3️⃣ ✅ استدعاء الـ Service (لاحظ: logservice بحرف l صغير)
-      final logService = LogoutService();  // ✅ التصحيح هنا
+      final logService = LogoutService();
       await logService.logout();
-
-      // 4️⃣ إغلاق المؤشر
       if (mounted) Navigator.pop(context);
-
-      // 5️⃣ التنقل لشاشة Login
       if (mounted) {
-        Navigator.pushNamedAndRemoveUntil(
-          context,
-          '/login',
-              (route) => false,
-        );
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
       }
     } catch (e) {
-      // 4️⃣ إغلاق المؤشر في حالة الخطأ
       if (mounted) Navigator.pop(context);
-
-      // 5️⃣ عرض رسالة الخطأ
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Logout failed: $e'),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text('Logout failed: $e'), backgroundColor: Colors.red),
         );
       }
     }
   }
 
-  // ========== 🖼️ Handle Avatar Edit ==========
+  void _handleAvatarView(BuildContext context, String? imageUrl) {
+    if (imageUrl == null) return;
+
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close',
+      barrierColor: Colors.black87,
+      transitionDuration: const Duration(milliseconds: 200),
+      transitionBuilder: (ctx, anim, _, child) =>
+          FadeTransition(opacity: anim, child: child),
+      pageBuilder: (ctx, _, _) {
+        return SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: InteractiveViewer(
+                  child: imageUrl.startsWith('http')
+                      ? Image.network(imageUrl, fit: BoxFit.contain)
+                      : Image.file(File(imageUrl), fit: BoxFit.contain),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(ctx),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.close, color: Colors.white, size: 20),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _handleAvatarEdit(BuildContext context) async {
     final currentImageUrl = _lastLoaded?.avatarUrl;
+    final cubit = context.read<ProfileCubit2>();
 
     final result = await showModalBottomSheet<String>(
       context: context,
@@ -328,10 +332,14 @@ class _ProfilePageState extends State<ProfilePage> {
     if (result == 'remove') {
       // TODO: Implement remove avatar
     } else if (result != null && result.startsWith('/')) {
+      setState(() => _localAvatarPath = result);
       try {
-        await context.read<ProfileCubit2>().uploadAvatar(File(result));
+        await cubit.uploadAvatar(File(result));
+        // On success, _localAvatarPath is cleared by the AvatarUploadSuccess listener
+        // after _lastLoaded has been updated with the new avatar URL.
       } catch (_) {
-        // الرسالة اتعرضت بالفعل عن طريق الـ listener فوق (ProfileError)
+        // error shown via ProfileError listener
+        if (mounted) setState(() => _localAvatarPath = null);
       }
     }
   }

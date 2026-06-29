@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+
 class AllergiesSheet extends StatefulWidget {
   final List<String> selectedAllergies;
 

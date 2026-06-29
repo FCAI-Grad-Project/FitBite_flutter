@@ -341,7 +341,7 @@ import '../services/auth.dart';
 import 'signup.dart';
 import 'forget_pass.dart';
 import '../../nutration/screens/nutrationHome.dart';
-import '../../../features/setup/screens/setup1.dart' deferred as setup1;
+import '../../../features/setup/screens/setup_personal_screen.dart' deferred as setup1;
 import '../../../features/setup/service/profile_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -402,7 +402,7 @@ class _LoginScreenState extends State<LoginScreen> {
           if (!mounted) return;
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => setup1.ProfileSetup1ScreenRefactored()),
+            MaterialPageRoute(builder: (_) => setup1.SetupPersonalScreen()),
           );
         } else {
           // null → user account not found in DB (stale token / DB reset)

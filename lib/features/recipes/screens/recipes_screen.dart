@@ -9,6 +9,7 @@ import '../themes/recipe_theme.dart';
 import '../widgets/recipe_widgets.dart';
 import 'recipe_detail_screen.dart';
 import '../../../../core/widgets/custom_bottom_nav.dart';
+import '../../../../core/utils/add_food_sheet.dart';
 import '../../meal_plan/screens/meal_plan_screen.dart' deferred as meal_plan;
 import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
 import '../../chat/cubits/chat_sessions_cubit.dart' deferred as chat_sessions;
@@ -104,13 +105,13 @@ class _RecipesBodyState extends State<_RecipesBody> {
   Future<void> _handleNavTap(int index) async {
     if (index == 1) return; // already on recipes
     if (index == 0) {
-      Navigator.pop(context); // go back to home
+      Navigator.popUntil(context, (route) => route.isFirst);
       return;
     }
     if (index == 2) {
       await meal_plan.loadLibrary();
       if (!mounted) return;
-      Navigator.push(context,
+      Navigator.pushReplacement(context,
           MaterialPageRoute(builder: (_) => meal_plan.MealPlanScreen()));
       return;
     }
@@ -121,7 +122,7 @@ class _RecipesBodyState extends State<_RecipesBody> {
         chat_conv.loadLibrary(),
       ]);
       if (!mounted) return;
-      Navigator.push(
+      Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => MultiBlocProvider(
@@ -143,6 +144,7 @@ class _RecipesBodyState extends State<_RecipesBody> {
       bottomNavigationBar: CustomBottomNav(
         currentIndex: 1,
         onTap: _handleNavTap,
+        onAddTap: () => AddFoodSheet.show(context),
       ),
       body: SafeArea(
         child: BlocBuilder<MealsCubit, MealsState>(

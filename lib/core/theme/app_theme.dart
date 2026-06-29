@@ -7,6 +7,7 @@ class AppTheme {
   static const Color errorRed = Color(0xFFE57373);
   static const Color background = Color(0xFFF5F7F5);
   static const Color surface = Colors.white;
+  static const Color brandGreen = Color(0xFF8BC53F);
 
   static ThemeData get lightTheme {
     final base = ThemeData(
@@ -39,6 +40,9 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
         ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: brandGreen,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

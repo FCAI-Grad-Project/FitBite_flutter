@@ -1,9 +1,6 @@
-// lib/widgets/widgets.dart
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// ============= STEP INDICATOR =============
 class StepIndicator extends StatelessWidget {
   final int currentStep;
   final int totalSteps;
@@ -74,7 +71,6 @@ class StepIndicator extends StatelessWidget {
   }
 }
 
-// ============= CUSTOM GRADIENT BUTTON =============
 class CustomGradientButton extends StatelessWidget {
   final String text;
   final VoidCallback onTap;
@@ -119,7 +115,6 @@ class CustomGradientButton extends StatelessWidget {
   }
 }
 
-// ============= ACTIVITY LEVEL =============
 class ActivityLevel extends StatefulWidget {
   final ValueChanged<int> onLevelChanged;
   final int initialLevel;
@@ -244,7 +239,6 @@ class _ActivityItem {
   const _ActivityItem({required this.label, required this.icon});
 }
 
-// ============= RULER MEASUREMENT =============
 class RulerMeasurement extends StatefulWidget {
   final IconData icon;
   final String label;
@@ -378,7 +372,7 @@ class _RulerMeasurementState extends State<RulerMeasurement> {
               borderRadius: BorderRadius.circular(6),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
+                  color: Colors.black.withValues(alpha: 0.06),
                   offset: const Offset(0, 4),
                   blurRadius: 10,
                   spreadRadius: -2,
@@ -538,5 +532,3 @@ class _RulerPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RulerPainter old) => old.currentValue != currentValue;
 }
-
-

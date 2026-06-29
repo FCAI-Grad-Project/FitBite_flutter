@@ -1,17 +1,14 @@
-
-
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/profile_cubit.dart';
-
 import '../models/profile_model.dart';
-
 import '../widgets/shared.dart';
-import'photosheet.dart';
-import 'editBody.dart';
-import 'editGoal.dart';
-import 'editpersonal.dart';
+import 'photo_sheet.dart';
+import 'edit_body_screen.dart';
+import 'edit_goal_screen.dart';
+import 'edit_personal_screen.dart';
+
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
 
@@ -50,39 +47,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
   bool _isBodyValid = true;
   bool _isGoalValid = true;
 
-  // ✅ تحويل التاريخ للصيغة المطلوبة (YYYY-M-D)
   String? _convertDateToISO(String? date) {
     if (date == null || date.isEmpty) return null;
-
-    // لو بالفعل YYYY-M-D
-    if (RegExp(r'^\d{4}-\d{1,2}-\d{1,2}$').hasMatch(date)) {
-      return date;
-    }
-
-    // لو DD/MM/YYYY → YYYY-M-D
+    if (RegExp(r'^\d{4}-\d{1,2}-\d{1,2}$').hasMatch(date)) return date;
     final parts = date.split('/');
     if (parts.length != 3) return date;
-
-    final day = parts[0]; // مش بنضيف padLeft
-    final month = parts[1]; // مش بنضيف padLeft
-    final year = parts[2];
-
-    return '$year-$month-$day';  // ✅ 2005-6-19
+    return '${parts[2]}-${parts[1]}-${parts[0]}';
   }
 
   String? _convertISOToDisplay(String? iso) {
     if (iso == null || iso.isEmpty) return null;
     if (iso.contains('/')) return iso;
-
     final datePart = iso.split('T').first;
     final parts = datePart.split('-');
     if (parts.length != 3) return iso;
-
-    final year = parts[0];
-    final month = parts[1];
-    final day = parts[2];
-
-    return '$day/$month/$year';
+    return '${parts[2]}/${parts[1]}/${parts[0]}';
   }
 
   String? _mapActivityLevel(String? value) {
@@ -129,7 +108,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _selectedPace = _mapProgressPace(profile.progressPace);
     _age = profile.age;
 
-    // API values are always in kg/cm — reset unit toggles
     _weightUnit = 'kg';
     _heightUnit = 'cm';
     _waistUnit = 'cm';
@@ -138,7 +116,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
   bool get _isFormValid => _isPersonalValid && _isBodyValid && _isGoalValid;
 
   void _toggleEditMode() {
-    print('🔄 [DEBUG] _toggleEditMode() called, isEditing: $_isEditing → ${!_isEditing}');
     setState(() {
       _isEditing = !_isEditing;
       if (!_isEditing && _lastLoaded != null) {
@@ -207,7 +184,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -228,16 +204,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 20),
-
               ProfileTabBar(
                 activeTab: _currentTab,
                 onTabChanged: (newTab) => setState(() => _currentTab = newTab),
               ),
-
               const SizedBox(height: 28),
-
               if (_currentTab == 'Personal') ...[
                 EditPersonalTab(
                   usernameController: _usernameController,
@@ -306,7 +278,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   onValidationChanged: (isValid) => setState(() => _isGoalValid = isValid),
                 ),
               ],
-
               if (_isEditing) ...[
                 const SizedBox(height: 30),
                 SizedBox(
@@ -340,7 +311,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   ),
                 ),
               ],
-
               const SizedBox(height: 40),
             ],
           ),
@@ -349,9 +319,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  // ============================================
-  // ✅ Save + Recalculate
-  // ============================================
   Future<void> _saveAndRecalculate() async {
     if (!_isFormValid) {
       final invalidTab = !_isPersonalValid
@@ -367,8 +334,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       return;
     }
 
-    // Snapshot all user selections NOW before any await can let the
-    // BlocConsumer listener overwrite them via _fillControllers.
     final snapshotGoalType = _selectedGoal?.toUpperCase();
     final snapshotDiet = _selectedDiet?.toUpperCase();
     final snapshotTargetWeight = double.tryParse(_targetWeightController.text);
@@ -412,9 +377,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             dietaryType: snapshotDiet,
           );
           await cubit.updateGoals(goals);
-        } catch (_) {
-          // goals update failed silently — profile was already saved
-        }
+        } catch (_) {}
       }
 
       setState(() => _isEditing = false);
@@ -428,13 +391,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
         ),
       );
     } catch (e) {
-      print('❌ Save error: $e');
-      if (_lastLoaded != null) {
-        _fillControllers(_lastLoaded!);
-      }
+      if (_lastLoaded != null) _fillControllers(_lastLoaded!);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('❌ Error: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -453,6 +413,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
       return;
     }
 
+    final cubit = context.read<ProfileCubit2>();
+
     final result = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -463,17 +425,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
 
     if (result == 'remove') {
-      // TODO: Implement remove avatar
+      // remove avatar not yet implemented
     } else if (result != null && result.startsWith('/')) {
       setState(() => _tempAvatarPath = result);
-
       try {
-        await context.read<ProfileCubit2>().uploadAvatar(File(result));
-        await context.read<ProfileCubit2>().loadProfile();
-        setState(() => _tempAvatarPath = null);
-      } catch (e) {
-        print('❌ Avatar upload error: $e');
-        setState(() => _tempAvatarPath = null);
+        await cubit.uploadAvatar(File(result));
+        await cubit.loadProfile();
+        if (mounted) setState(() => _tempAvatarPath = null);
+      } catch (_) {
+        if (mounted) setState(() => _tempAvatarPath = null);
       }
     }
   }

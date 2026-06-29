@@ -18,7 +18,7 @@ import 'meal_detail_screen.dart';
 import 'edit_goal_screen.dart';
 import 'date_picker_modal.dart';
 import '../../setup/service/profile_service.dart';
-import '../../profile/screens/profile1.dart' deferred as profile_screen;
+import '../../profile/screens/profile_screen.dart' deferred as profile_screen;
 import '../../recipes/screens/recipes_screen.dart' deferred as recipes_screen;
 import '../../meal_plan/screens/meal_plan_screen.dart' deferred as meal_plan_screen;
 import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
@@ -192,16 +192,18 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: const Center(child: Icon(Icons.local_fire_department, size: 28, color: green)),
                           ),
                           const SizedBox(width: 14),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '$_streakDays Day Streak',
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: darkGreen),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(_streakMotivation(), style: const TextStyle(fontSize: 12, color: green)),
-                            ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '$_streakDays Day Streak',
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: darkGreen),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(_streakMotivation(), style: const TextStyle(fontSize: 12, color: green)),
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -652,23 +654,25 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _weightKg = newWeight);
     _weightDebounce?.cancel();
     _weightDebounce = Timer(const Duration(milliseconds: 600), () async {
+      if (!mounted) return;
       if (_heightCm <= 0 || _waistCm <= 0) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Complete your measurements in Body Measurements first'),
-              backgroundColor: Color(0xFF8BC53F),
-            ),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Complete your measurements in Body Measurements first'),
+            backgroundColor: Color(0xFF8BC53F),
+          ),
+        );
         return;
       }
-      final saved = await BodyService().saveBodyLog(
-        _date, _weightKg, _heightCm, _waistCm,
-        existingId: _bodyLogId,
-      );
-      if (saved != null) _bodyLogId = saved.id;
-      _loadBodyData();
+      try {
+        final saved = await BodyService().saveBodyLog(
+          _date, _weightKg, _heightCm, _waistCm,
+          existingId: _bodyLogId,
+        );
+        if (saved != null && mounted) _bodyLogId = saved.id;
+      } catch (_) {}
+      // Do NOT call _loadBodyData() — it would overwrite the user's local change
+      // with whatever the backend currently has, making buttons appear broken.
     });
   }
 

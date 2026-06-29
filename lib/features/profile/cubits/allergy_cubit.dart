@@ -5,7 +5,7 @@ import 'package:equatable/equatable.dart';
 import '../models/profile_model.dart';
 import '../services/profile_service.dart';
 
-part 'allargy_state.dart';
+part 'allergy_state.dart';
 
 class AllergyCubit extends Cubit<AllergyState> {
   final AllergyService2 _allergyService;

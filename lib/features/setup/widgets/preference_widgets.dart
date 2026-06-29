@@ -1,4 +1,3 @@
-// lib/features/profile/widgets/option_selector.dart
 import 'package:flutter/material.dart';
 
 class OptionSelector extends StatelessWidget {
@@ -101,8 +100,6 @@ class OptionSelector extends StatelessWidget {
     );
   }
 }
-// lib/features/profile/widgets/diet_list.dart
-
 
 class DietList extends StatelessWidget {
   final List<Map<String, dynamic>> diets;
@@ -138,7 +135,7 @@ class DietList extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        ...diets.map((diet) {
+        ...diets.map<Widget>((diet) {
           final isSelected = selectedDiet == diet['title'];
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -207,7 +204,7 @@ class DietList extends StatelessWidget {
               ),
             ),
           );
-        }).toList(),
+        }),
       ],
     );
   }
