@@ -1,11 +1,8 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../widgets/profile2.dart';
+import '../widgets/profile_form_widgets.dart';
 import '../widgets/shared.dart';
-import '../widgets/profile1.dart';
-
+import '../widgets/profile_menu_card.dart';
 
 class EditBodyTab extends StatefulWidget {
   final TextEditingController weightController;
@@ -85,7 +82,6 @@ class _EditBodyTabState extends State<EditBodyTab> {
     super.dispose();
   }
 
-  // Convert displayed value to base unit (kg / cm) for validation
   String _toKg(String text) {
     if (widget.weightUnit == 'kg') return text;
     final v = double.tryParse(text);
@@ -242,8 +238,6 @@ class _EditBodyTabState extends State<EditBodyTab> {
     );
   }
 }
-
-// ─── Section title row with unit toggle ────────────────────────────────────
 
 class _SectionRow extends StatelessWidget {
   final String title;

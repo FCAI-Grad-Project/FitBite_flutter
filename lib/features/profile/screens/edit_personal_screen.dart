@@ -1,15 +1,7 @@
-// lib/features/profile/views/edit_personal_tab.dart
-
 import 'package:flutter/material.dart';
-
-import'../widgets/profile1.dart';
-import'../widgets/profile2.dart';
-
-
-import'../widgets/shared.dart';
-
-
-
+import '../widgets/profile_menu_card.dart';
+import '../widgets/profile_form_widgets.dart';
+import '../widgets/shared.dart';
 
 class EditPersonalTab extends StatefulWidget {
   final TextEditingController usernameController;
@@ -134,9 +126,6 @@ class _EditPersonalTabState extends State<EditPersonalTab> {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ تأكد إن isEditing بتجيلها القيمة الصح
-    print('🔄 [DEBUG] EditPersonalTab build, isEditing: ${widget.isEditing}');
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -151,7 +140,7 @@ class _EditPersonalTabState extends State<EditPersonalTab> {
         const ProfileSectionTitle(title: 'Username'),
         CustomProfileField(
           controller: widget.usernameController,
-          readOnly: !widget.isEditing, // ✅ يتحرر لما isEditing = true
+          readOnly: !widget.isEditing,
           suffixIcon: widget.isEditing
               ? const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF7CB342))
               : null,
@@ -163,7 +152,7 @@ class _EditPersonalTabState extends State<EditPersonalTab> {
         CustomProfileField(
           controller: widget.birthDateController,
           hintText: 'DD/MM/YYYY',
-          readOnly: !widget.isEditing, // ✅ يتحرر لما isEditing = true
+          readOnly: !widget.isEditing,
           onTap: widget.isEditing ? () => _selectDate(context) : null,
           suffixIcon: widget.isEditing
               ? const Icon(Icons.calendar_month_outlined, size: 20, color: Color(0xFF7CB342))
@@ -189,11 +178,11 @@ class _EditPersonalTabState extends State<EditPersonalTab> {
                 isSelected: widget.selectedGender == 'MALE',
                 onTap: widget.isEditing
                     ? () {
-                  widget.onGenderChanged('MALE');
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) _validateForm();
-                  });
-                }
+                        widget.onGenderChanged('MALE');
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _validateForm();
+                        });
+                      }
                     : () {},
               ),
             ),
@@ -205,11 +194,11 @@ class _EditPersonalTabState extends State<EditPersonalTab> {
                 isSelected: widget.selectedGender == 'FEMALE',
                 onTap: widget.isEditing
                     ? () {
-                  widget.onGenderChanged('FEMALE');
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) _validateForm();
-                  });
-                }
+                        widget.onGenderChanged('FEMALE');
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _validateForm();
+                        });
+                      }
                     : () {},
               ),
             ),

@@ -1,19 +1,18 @@
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import '../cubits/profile_cubit.dart';
-import '../widgets/profile_widget.dart';
+import '../widgets/setup_common_widgets.dart';
 import 'review.dart';
-import '../widgets/widgetSetup5.dart';
+import '../widgets/preference_widgets.dart';
 
-class ProfileSetup5Screen extends StatefulWidget {
-  const ProfileSetup5Screen({super.key});
+class SetupPreferencesScreen extends StatefulWidget {
+  const SetupPreferencesScreen({super.key});
 
   @override
-  State<ProfileSetup5Screen> createState() => _ProfileSetup5ScreenState();
+  State<SetupPreferencesScreen> createState() => _SetupPreferencesScreenState();
 }
 
-class _ProfileSetup5ScreenState extends State<ProfileSetup5Screen> {
+class _SetupPreferencesScreenState extends State<SetupPreferencesScreen> {
   static const Color primaryGreen = Color(0xFF78B13F);
 
   String selectedDiet = 'Mediterranean';
@@ -96,7 +95,6 @@ class _ProfileSetup5ScreenState extends State<ProfileSetup5Screen> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              // Back Button
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 child: Align(
@@ -111,12 +109,8 @@ class _ProfileSetup5ScreenState extends State<ProfileSetup5Screen> {
                   ),
                 ),
               ),
-
-              // Step Indicator
               const StepIndicator(currentStep: 5, totalSteps: 5),
               const SizedBox(height: 24),
-
-              // Header
               const Text(
                 'Almost there!',
                 style: TextStyle(
@@ -134,14 +128,11 @@ class _ProfileSetup5ScreenState extends State<ProfileSetup5Screen> {
                 ),
               ),
               const SizedBox(height: 20),
-
-              // Main Content
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Diet Preference
                     DietList(
                       diets: diets,
                       selectedDiet: selectedDiet,
@@ -149,8 +140,6 @@ class _ProfileSetup5ScreenState extends State<ProfileSetup5Screen> {
                       primaryGreen: primaryGreen,
                     ),
                     const SizedBox(height: 25),
-
-                    // Cooking Skill
                     OptionSelector(
                       title: 'Cooking Skill',
                       titleIcon: Icons.restaurant,
@@ -160,8 +149,6 @@ class _ProfileSetup5ScreenState extends State<ProfileSetup5Screen> {
                       primaryGreen: primaryGreen,
                     ),
                     const SizedBox(height: 25),
-
-                    // Progress Pace
                     OptionSelector(
                       title: 'Progress Pace',
                       titleIcon: Icons.speed,
@@ -171,8 +158,6 @@ class _ProfileSetup5ScreenState extends State<ProfileSetup5Screen> {
                       primaryGreen: primaryGreen,
                     ),
                     const SizedBox(height: 40),
-
-                    // Next Button
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -192,5 +177,3 @@ class _ProfileSetup5ScreenState extends State<ProfileSetup5Screen> {
     );
   }
 }
-
-

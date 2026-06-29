@@ -1,5 +1,3 @@
-// lib/features/profile/widgets/allergies_chip.dart
-
 import 'package:flutter/material.dart';
 
 class AllergiesChip extends StatelessWidget {

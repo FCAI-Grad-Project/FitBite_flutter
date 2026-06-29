@@ -5,6 +5,10 @@ import '../cubits/chat_sessions_state.dart';
 import '../cubits/conversation_cubit.dart';
 import '../cubits/conversation_state.dart';
 import '../models/chat_models.dart';
+import '../../../core/widgets/custom_bottom_nav.dart';
+import '../../../core/utils/add_food_sheet.dart';
+import '../../recipes/screens/recipes_screen.dart' deferred as recipes_screen;
+import '../../meal_plan/screens/meal_plan_screen.dart' deferred as meal_plan_screen;
 
 // ─── FitBite palette ──────────────────────────────────────────────────────────
 const _bg = Color(0xFFF5F7F5);
@@ -96,6 +100,31 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_activeSessionId == session.id) _startNewChat();
   }
 
+  Future<void> _handleNavTap(int index) async {
+    if (index == 3) return;
+    if (index == 0) {
+      Navigator.popUntil(context, (route) => route.isFirst);
+      return;
+    }
+    if (index == 1) {
+      await recipes_screen.loadLibrary();
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => recipes_screen.RecipesScreen()),
+      );
+      return;
+    }
+    if (index == 2) {
+      await meal_plan_screen.loadLibrary();
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => meal_plan_screen.MealPlanScreen()),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -112,6 +141,11 @@ class _ChatScreenState extends State<ChatScreen> {
             context.read<ChatSessionsCubit>().renameSession(session.id, title),
       ),
       appBar: _buildAppBar(),
+      bottomNavigationBar: CustomBottomNav(
+        currentIndex: 3,
+        onTap: _handleNavTap,
+        onAddTap: () => AddFoodSheet.show(context),
+      ),
       body: BlocListener<ConversationCubit, ConversationState>(
         listenWhen: (prev, curr) =>
             prev is ConversationReady &&
@@ -255,16 +289,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Container(
       color: _white,
-      padding: EdgeInsets.only(
-        left: 14,
-        right: 14,
-        top: 10,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 14,
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             // Text field — uses TextField's own OutlineInputBorder, green on focus
             Expanded(
@@ -313,7 +340,6 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 

@@ -1,7 +1,5 @@
-
 import 'package:flutter/material.dart';
 import 'dart:io';
-
 
 class ChangeProfilePhotoSheet extends StatelessWidget {
   final String? currentLocalImagePath;
@@ -62,8 +60,8 @@ class ChangeProfilePhotoSheet extends StatelessWidget {
             padding: const EdgeInsets.all(5.0),
             child: CircleAvatar(
               backgroundColor: const Color(0xFFE0E0E0),
-              child: currentLocalImagePath == null ? const Icon(Icons.person, size: 65, color: Colors.white) : null,
               backgroundImage: currentLocalImagePath != null ? FileImage(File(currentLocalImagePath!)) : null,
+              child: currentLocalImagePath == null ? const Icon(Icons.person, size: 65, color: Colors.white) : null,
             ),
           ),
         ),

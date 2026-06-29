@@ -1,49 +1,38 @@
-
-
-import '../widgets/widgetSetup4.dart';
+import '../widgets/allergy_widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 
-
 import '../cubits/profile_cubit.dart';
-
-import '../widgets/profile_widget.dart';
+import '../widgets/setup_common_widgets.dart';
 import '../service/profile_service.dart';
 
-import 'setup5.dart';
-import 'allgerysheet.dart';
+import 'setup_preferences_screen.dart';
+import 'allergy_sheet.dart';
 
-
-
-
-class ProfileSetup4Screen extends StatefulWidget {
-  const ProfileSetup4Screen({super.key});
+class SetupTargetsScreen extends StatefulWidget {
+  const SetupTargetsScreen({super.key});
 
   @override
-  State<ProfileSetup4Screen> createState() => _ProfileSetup4ScreenState();
+  State<SetupTargetsScreen> createState() => _SetupTargetsScreenState();
 }
 
-class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
+class _SetupTargetsScreenState extends State<SetupTargetsScreen> {
   static const Color primaryGreen = Color(0xFF78B13F);
 
-  // Measurements
   double waistline = 90;
   double targetWeight = 75;
   String waistUnit = 'cm';
   String weightUnit = 'kg';
 
-  // Allergies
   List<String> selectedAllergyNames = [];
   List<String> selectedAllergyIds = [];
 
-  // دالة التحويل
   void _convertNamesToIds() {
     selectedAllergyIds = selectedAllergyNames
         .map((name) => AllergyService.getAllergyIdByName(name))
         .where((id) => id != null)
         .cast<String>()
         .toList();
-    print('✅ Converted: $selectedAllergyNames → $selectedAllergyIds');
   }
 
   void _openAllergiesSheet() async {
@@ -99,11 +88,11 @@ class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
       context.read<ProfileCubit>().saveStep4Data(
         waistline: waistline,
         targetWeight: targetWeight,
-        allergyIds: selectedAllergyIds, // IDs مش أسماء
+        allergyIds: selectedAllergyIds,
       );
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const ProfileSetup5Screen()),
+        MaterialPageRoute(builder: (_) => const SetupPreferencesScreen()),
       );
     }
   }
@@ -123,7 +112,6 @@ class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              // Back Button
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 child: Align(
@@ -138,12 +126,8 @@ class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
                   ),
                 ),
               ),
-
-              // Step Indicator
               const StepIndicator(currentStep: 4, totalSteps: 5),
               const SizedBox(height: 24),
-
-              // Header
               const Text(
                 'Your Preferences',
                 style: TextStyle(
@@ -161,14 +145,11 @@ class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
                 ),
               ),
               const SizedBox(height: 20),
-
-              // Main Content
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Ruler Measurement 1
                     RulerMeasurement(
                       icon: Icons.straighten,
                       label: 'Waistline',
@@ -181,8 +162,6 @@ class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
                       onUnitChanged: (u) => setState(() => waistUnit = u),
                     ),
                     const SizedBox(height: 40),
-
-                    // Ruler Measurement 2
                     RulerMeasurement(
                       icon: Icons.track_changes,
                       label: 'Target Weight',
@@ -195,8 +174,6 @@ class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
                       onUnitChanged: (u) => setState(() => weightUnit = u),
                     ),
                     const SizedBox(height: 50),
-
-                    // Allergies Section
                     AllergiesSection(
                       selectedAllergyNames: selectedAllergyNames,
                       onAddAllergy: _openAllergiesSheet,
@@ -204,8 +181,6 @@ class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
                       primaryGreen: primaryGreen,
                     ),
                     const SizedBox(height: 40),
-
-                    // Next Button
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -225,16 +200,3 @@ class _ProfileSetup4ScreenState extends State<ProfileSetup4Screen> {
     );
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

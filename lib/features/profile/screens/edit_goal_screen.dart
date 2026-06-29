@@ -1,9 +1,7 @@
-
-
 import 'package:flutter/material.dart';
-import '../widgets/profile2.dart';
+import '../widgets/profile_form_widgets.dart';
 import '../widgets/shared.dart';
-import '../widgets/profile1.dart';
+import '../widgets/profile_menu_card.dart';
 
 class EditGoalTab extends StatefulWidget {
   final TextEditingController targetWeightController;
@@ -160,7 +158,6 @@ class _EditGoalTabState extends State<EditGoalTab> {
           hint: 'Select progress pace',
           errorText: _paceError,
         ),
-
       ],
     );
   }

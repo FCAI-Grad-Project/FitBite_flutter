@@ -15,7 +15,7 @@ import 'features/profile/services/profile_service.dart';
 
 // Only loaded when the user actually reaches these screens
 import 'features/onboarding/screens/intro_screens.dart' deferred as intro;
-import 'features/setup/screens/setup1.dart' deferred as setup;
+import 'features/setup/screens/setup_personal_screen.dart' deferred as setup;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -148,7 +148,7 @@ class _StartupScreenState extends State<_StartupScreen> {
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => setup.ProfileSetup1ScreenRefactored()),
+      MaterialPageRoute(builder: (_) => setup.SetupPersonalScreen()),
     );
   }
 

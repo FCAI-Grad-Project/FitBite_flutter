@@ -62,7 +62,7 @@ class ProfileData2 {
   factory ProfileData2.fromJson(Map<String, dynamic> json) {
     return ProfileData2(
       name: json['name'],
-      imageUrl: json['image_url'],
+      imageUrl: json['image_url'] as String?,
       gender: json['gender'],
       dateOfBirth: json['date_of_birth'],
       age: json['age'],

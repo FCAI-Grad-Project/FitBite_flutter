@@ -1,11 +1,8 @@
-// lib/features/profile/widgets/change_profile_photo_sheet.dart
+// lib/features/profile/screens/photo_sheet.dart
 
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-
-
-
 
 class ChangeProfilePhotoSheet extends StatefulWidget {
   final String? currentImageUrl;
@@ -77,7 +74,7 @@ class _ChangeProfilePhotoSheetState extends State<ChangeProfilePhotoSheet> {
             iconColor: const Color(0xFF7CB342),
             onTap: () async {
               await _pickImage(ImageSource.camera);
-              if (_selectedImagePath != null) {
+              if (context.mounted && _selectedImagePath != null) {
                 Navigator.pop(context, _selectedImagePath);
               }
             },
@@ -90,7 +87,7 @@ class _ChangeProfilePhotoSheetState extends State<ChangeProfilePhotoSheet> {
             iconColor: const Color(0xFF7CB342),
             onTap: () async {
               await _pickImage(ImageSource.gallery);
-              if (_selectedImagePath != null) {
+              if (context.mounted && _selectedImagePath != null) {
                 Navigator.pop(context, _selectedImagePath);
               }
             },
@@ -170,10 +167,10 @@ class _ChangeProfilePhotoSheetState extends State<ChangeProfilePhotoSheet> {
             padding: const EdgeInsets.all(5.0),
             child: CircleAvatar(
               backgroundColor: const Color(0xFFE0E0E0),
+              backgroundImage: _getImageProvider(imageToShow),
               child: imageToShow == null
                   ? const Icon(Icons.person, size: 65, color: Colors.white)
                   : null,
-              backgroundImage: _getImageProvider(imageToShow),
             ),
           ),
         ),
@@ -183,12 +180,7 @@ class _ChangeProfilePhotoSheetState extends State<ChangeProfilePhotoSheet> {
 
   ImageProvider? _getImageProvider(String? path) {
     if (path == null) return null;
-
-    if (path.startsWith('http')) {
-      // ✅ errorListener بيقبل Object
-      return NetworkImage(path);
-    }
-
+    if (path.startsWith('http')) return NetworkImage(path);
     return FileImage(File(path));
   }
 }

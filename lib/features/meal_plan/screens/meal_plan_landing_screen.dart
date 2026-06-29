@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
+import '../../../core/utils/add_food_sheet.dart';
 import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import 'meal_plan_day_screen.dart';
 import '../../recipes/screens/recipes_screen.dart';
+import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
+import '../../chat/cubits/chat_sessions_cubit.dart' deferred as chat_sessions;
+import '../../chat/cubits/conversation_cubit.dart' deferred as chat_conv;
 
 class MealPlanLandingScreen extends StatefulWidget {
   const MealPlanLandingScreen({super.key});
@@ -112,10 +117,10 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> {
     });
   }
 
-  void _handleNavTap(int index) {
+  Future<void> _handleNavTap(int index) async {
     if (index == _navIndex) return;
     if (index == 0) {
-      Navigator.pop(context);
+      Navigator.popUntil(context, (route) => route.isFirst);
       return;
     }
     if (index == 1) {
@@ -125,7 +130,26 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> {
       );
       return;
     }
-    setState(() => _navIndex = index);
+    if (index == 3) {
+      await Future.wait([
+        chat_screen.loadLibrary(),
+        chat_sessions.loadLibrary(),
+        chat_conv.loadLibrary(),
+      ]);
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MultiBlocProvider(
+            providers: [
+              BlocProvider(create: (_) => chat_sessions.ChatSessionsCubit()),
+              BlocProvider(create: (_) => chat_conv.ConversationCubit()),
+            ],
+            child: chat_screen.ChatScreen(),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -169,6 +193,7 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> {
       bottomNavigationBar: CustomBottomNav(
         currentIndex: _navIndex,
         onTap: _handleNavTap,
+        onAddTap: () => AddFoodSheet.show(context),
       ),
     );
   }

@@ -5,47 +5,82 @@ import 'package:flutter/material.dart';
 
 
 
-class ProfileAvatar extends StatelessWidget {
+class ProfileAvatar extends StatefulWidget {
   final String? imageUrl;
   final VoidCallback onEditTap;
+  final VoidCallback? onViewTap;
 
   const ProfileAvatar({
     super.key,
     this.imageUrl,
     required this.onEditTap,
+    this.onViewTap,
   });
+
+  @override
+  State<ProfileAvatar> createState() => _ProfileAvatarState();
+}
+
+class _ProfileAvatarState extends State<ProfileAvatar> {
+  bool _imageError = false;
+
+  @override
+  void didUpdateWidget(ProfileAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imageUrl != widget.imageUrl) {
+      _imageError = false;
+    }
+  }
+
+  ImageProvider? _getImageProvider() {
+    if (widget.imageUrl == null) return null;
+    if (widget.imageUrl!.startsWith('http')) {
+      return NetworkImage(widget.imageUrl!);
+    }
+    return FileImage(File(widget.imageUrl!));
+  }
 
   @override
   Widget build(BuildContext context) {
     const brandGreen = Color(0xFF7CB342);
+    final provider = _getImageProvider();
+    final showImage = provider != null && !_imageError;
 
     return SizedBox(
       width: 145,
       height: 145,
       child: Stack(
         children: [
-          Container(
-            width: 140,
-            height: 140,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: brandGreen,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(3.0),
-              child: Container(
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(6.0),
-                  child: CircleAvatar(
-                    backgroundColor: const Color(0xFFE0E0E0),
-                    child: imageUrl == null
-                        ? const Icon(Icons.person, size: 75, color: Colors.white)
-                        : null,
-                    backgroundImage: _getImageProvider(),
+          GestureDetector(
+            onTap: showImage ? widget.onViewTap : null,
+            child: Container(
+              width: 140,
+              height: 140,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: brandGreen,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3.0),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6.0),
+                    child: CircleAvatar(
+                      backgroundColor: const Color(0xFFE0E0E0),
+                      backgroundImage: showImage ? provider : null,
+                      onBackgroundImageError: showImage
+                          ? (_, _) {
+                              if (mounted) setState(() => _imageError = true);
+                            }
+                          : null,
+                      child: !showImage
+                          ? const Icon(Icons.person, size: 75, color: Colors.white)
+                          : null,
+                    ),
                   ),
                 ),
               ),
@@ -55,7 +90,7 @@ class ProfileAvatar extends StatelessWidget {
             bottom: 8,
             right: 8,
             child: GestureDetector(
-              onTap: onEditTap,
+              onTap: widget.onEditTap,
               child: Container(
                 width: 34,
                 height: 34,
@@ -65,7 +100,7 @@ class ProfileAvatar extends StatelessWidget {
                   border: Border.all(color: Colors.white, width: 2.0),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -78,17 +113,6 @@ class ProfileAvatar extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  ImageProvider? _getImageProvider() {
-    if (imageUrl == null) return null;
-
-    if (imageUrl!.startsWith('http')) {
-      // ✅ errorListener بيقبل Object
-      return NetworkImage(imageUrl!);
-    }
-
-    return FileImage(File(imageUrl!));
   }
 }
 

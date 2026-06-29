@@ -1,15 +1,10 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/allergy_cubit.dart';
- import 'allergy.dart';
-
- import '../models/profile_model.dart';
-
+import 'allergy.dart';
+import '../models/profile_model.dart';
 import '../widgets/shared.dart';
-import '../widgets/profile3.dart';
-
+import '../widgets/allergy_chip.dart';
 
 class EditAllergiesPage extends StatefulWidget {
   const EditAllergiesPage({super.key});
@@ -88,8 +83,6 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 24),
-
-                  // App Bar
                   Row(
                     children: [
                       GestureDetector(
@@ -107,9 +100,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 40),
-
                   const Text(
                     'YOUR ALLERGIES',
                     style: TextStyle(
@@ -119,10 +110,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                       letterSpacing: 0.5,
                     ),
                   ),
-
                   const SizedBox(height: 12),
-
-                  // 🏷️ Allergies Chips
                   if (userAllergies.isNotEmpty)
                     Wrap(
                       spacing: 8.0,
@@ -150,10 +138,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                         style: TextStyle(color: Colors.grey),
                       ),
                     ),
-
                   const SizedBox(height: 30),
-
-                  // ➕ Add Allergies Button
                   OutlinedButton(
                     onPressed: () => _openAddAllergiesSheet(
                       context,
@@ -168,9 +153,9 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                       ),
                       backgroundColor: Colors.white,
                     ),
-                    child: Row(
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
-                      children: const [
+                      children: [
                         Icon(Icons.add, color: Color(0xFF1A1A1A), size: 20),
                         SizedBox(width: 8),
                         Text(
@@ -184,10 +169,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                       ],
                     ),
                   ),
-
                   const SizedBox(height: 35),
-
-                  // 📝 Note Box
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -195,9 +177,9 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: const Color(0xFFFFE5D3), width: 1),
                     ),
-                    child: Row(
+                    child: const Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Padding(
                           padding: EdgeInsets.only(top: 2),
                           child: Icon(
@@ -234,13 +216,10 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                       ],
                     ),
                   ),
-
                   const SizedBox(height: 120),
                 ],
               ),
             ),
-
-            // 💾 Save Button
             Positioned(
               bottom: 24,
               left: 24,
@@ -258,12 +237,11 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
     );
   }
 
-  // ========== 📋 Open Add Allergies Sheet ==========
   void _openAddAllergiesSheet(
-      BuildContext context,
-      List<Allergy2> allAllergies,
-      List<UserAllergy2> selectedAllergies,
-      ) {
+    BuildContext context,
+    List<Allergy2> allAllergies,
+    List<UserAllergy2> selectedAllergies,
+  ) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
