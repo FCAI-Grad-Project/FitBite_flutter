@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/services/notification_service.dart';
 import '../models/app_settings.dart';
 import '../services/settings_service.dart';
 
@@ -30,6 +31,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _update(AppSettings updated) async {
     setState(() { _saving = true; _settings = updated; });
     await _service.updateSettings(updated);
+    await NotificationService.applySettings(updated);
     if (mounted) setState(() => _saving = false);
   }
 

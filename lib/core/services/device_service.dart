@@ -7,14 +7,20 @@ class DeviceService {
   static const String _base = ApiConstants.baseUrl;
 
   static Future<void> registerToken(String fcmToken) async {
-    try {
-      final r = await ApiClient.post(
-        Uri.parse('$_base/api/devices/token'),
-        body: jsonEncode({'token': fcmToken, 'platform': 'android'}),
-      );
-      debugPrint('DeviceService.registerToken ${r.statusCode}');
-    } catch (e) {
-      debugPrint('DeviceService.registerToken error: $e');
+    for (int attempt = 1; attempt <= 3; attempt++) {
+      try {
+        final r = await ApiClient.post(
+          Uri.parse('$_base/api/devices/token'),
+          body: jsonEncode({'token': fcmToken, 'platform': 'android'}),
+        );
+        debugPrint('DeviceService.registerToken ${r.statusCode}');
+        return;
+      } catch (e) {
+        debugPrint('DeviceService.registerToken attempt $attempt error: $e');
+        if (attempt < 3) {
+          await Future.delayed(Duration(seconds: attempt * 5));
+        }
+      }
     }
   }
 

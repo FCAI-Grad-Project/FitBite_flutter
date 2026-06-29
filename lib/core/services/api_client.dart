@@ -136,6 +136,6 @@ class ApiClient {
       _enqueue((h) async {
         final req = http.Request('DELETE', uri)..headers.addAll(h);
         if (body != null) req.body = body;
-        return http.Response.fromStream(await req.send());
+        return http.Response.fromStream(await req.send().timeout(_timeout));
       });
 }

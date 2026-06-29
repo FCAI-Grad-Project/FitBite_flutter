@@ -137,6 +137,7 @@ class _StartupScreenState extends State<_StartupScreen> {
   }
 
   void _goToHome() {
+    NotificationService.applyFromServer(); // fire-and-forget: schedule reminders
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const HomeScreen()),
@@ -153,6 +154,7 @@ class _StartupScreenState extends State<_StartupScreen> {
   }
 
   void _goToLogin() {
+    NotificationService.cancelAllReminders(); // clear reminders when logged out
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
