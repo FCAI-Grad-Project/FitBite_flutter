@@ -9,6 +9,9 @@ import '../widgets/shared.dart';
 import '../widgets/profile1.dart';
 import 'dart:io';
 import '../services/profile_service.dart';
+import '../../settings/screens/settings_screen.dart';
+import '../../../core/services/notification_service.dart';
+import '../../../core/services/device_service.dart';
 
 
 
@@ -202,7 +205,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 icon: Icons.notifications_none_outlined,
                 title: 'Notifications Preferences',
                 subtitle: 'Manage your meal, water and streak reminders',
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                ),
               ),
 
               const SizedBox(height: 28),
@@ -282,7 +288,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
     try {
       // 3️⃣ ✅ استدعاء الـ Service (لاحظ: logservice بحرف l صغير)
-      final logService = LogoutService();  // ✅ التصحيح هنا
+      final fcmToken = await NotificationService.getToken();
+      if (fcmToken != null) await DeviceService.unregisterToken(fcmToken);
+      final logService = LogoutService();
       await logService.logout();
 
       // 4️⃣ إغلاق المؤشر

@@ -8,7 +8,7 @@ import '../service/recipe_service.dart';
 import '../themes/recipe_theme.dart';
 import '../widgets/recipe_widgets.dart';
 import 'recipe_detail_screen.dart';
-import '../../../../core/widgets/custom_bottom_nav.dart';
+import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../meal_plan/screens/meal_plan_screen.dart' deferred as meal_plan;
 import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
 import '../../chat/cubits/chat_sessions_cubit.dart' deferred as chat_sessions;

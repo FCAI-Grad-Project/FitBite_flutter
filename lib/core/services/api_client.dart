@@ -115,20 +115,22 @@ class ApiClient {
   }
 
   // ── Public API ────────────────────────────────────────────────────────────
+  static const _timeout = Duration(seconds: 15);
+
   static Future<http.Response> get(Uri uri) =>
-      _enqueue((h) => http.get(uri, headers: h));
+      _enqueue((h) => http.get(uri, headers: h).timeout(_timeout));
 
   static Future<http.Response> post(Uri uri, {Object? body}) =>
-      _enqueue((h) => http.post(uri, headers: h, body: body));
+      _enqueue((h) => http.post(uri, headers: h, body: body).timeout(_timeout));
 
   static Future<http.Response> put(Uri uri, {Object? body}) =>
-      _enqueue((h) => http.put(uri, headers: h, body: body));
+      _enqueue((h) => http.put(uri, headers: h, body: body).timeout(_timeout));
 
   static Future<http.Response> patch(Uri uri, {Object? body}) =>
-      _enqueue((h) => http.patch(uri, headers: h, body: body));
+      _enqueue((h) => http.patch(uri, headers: h, body: body).timeout(_timeout));
 
   static Future<http.Response> delete(Uri uri) =>
-      _enqueue((h) => http.delete(uri, headers: h));
+      _enqueue((h) => http.delete(uri, headers: h).timeout(_timeout));
 
   static Future<http.Response> deleteWithBody(Uri uri, {String? body}) =>
       _enqueue((h) async {

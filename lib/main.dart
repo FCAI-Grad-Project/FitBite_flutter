@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/services/notification_service.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login.dart';
@@ -16,7 +17,9 @@ import 'features/profile/services/profile_service.dart';
 import 'features/onboarding/screens/intro_screens.dart' deferred as intro;
 import 'features/setup/screens/setup1.dart' deferred as setup;
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.initialize();
   runApp(const FitBiteApp());
 }
 
@@ -129,7 +132,7 @@ class _StartupScreenState extends State<_StartupScreen> {
       }
     } catch (_) {
       if (!mounted) return;
-      _goToHome();
+      _goToLogin();
     }
   }
 

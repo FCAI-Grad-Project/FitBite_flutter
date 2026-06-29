@@ -420,9 +420,13 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } catch (e) {
       if (!mounted) return;
+      final msg = e.toString();
+      final display = (msg.contains('TimeoutException') || msg.contains('SocketException') || msg.contains('Connection refused'))
+          ? 'Cannot reach server. Check your connection and try again.'
+          : msg.replaceAll('Exception: ', '');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.toString().replaceAll('Exception: ', '')),
+          content: Text(display),
           backgroundColor: Colors.redAccent,
         ),
       );
