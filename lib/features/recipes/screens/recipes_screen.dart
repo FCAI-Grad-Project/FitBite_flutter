@@ -17,13 +17,17 @@ import '../../chat/cubits/conversation_cubit.dart' deferred as chat_conv;
 // ─── Entry point — provides the cubit ────────────────────────────────────────
 
 class RecipesScreen extends StatelessWidget {
-  const RecipesScreen({super.key});
+  final String? planId;
+  final DateTime? planDate;
+  final String? mealType;
+
+  const RecipesScreen({super.key, this.planId, this.planDate, this.mealType});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => MealsCubit(service: MealsApiService())..loadMeals(),
-      child: const _RecipesBody(),
+      child: _RecipesBody(planId: planId, planDate: planDate, mealType: mealType),
     );
   }
 }
@@ -31,7 +35,11 @@ class RecipesScreen extends StatelessWidget {
 // ─── Stateful body ────────────────────────────────────────────────────────────
 
 class _RecipesBody extends StatefulWidget {
-  const _RecipesBody();
+  final String? planId;
+  final DateTime? planDate;
+  final String? mealType;
+
+  const _RecipesBody({this.planId, this.planDate, this.mealType});
 
   @override
   State<_RecipesBody> createState() => _RecipesBodyState();
@@ -69,10 +77,27 @@ class _RecipesBodyState extends State<_RecipesBody> {
     super.dispose();
   }
 
+  String _mealTypeLabel(String type) {
+    switch (type.toUpperCase()) {
+      case 'BREAKFAST': return 'Breakfast';
+      case 'LUNCH':     return 'Lunch';
+      case 'DINNER':    return 'Dinner';
+      case 'SNACK':     return 'Snack';
+      default:          return type;
+    }
+  }
+
   void _openDetail(BuildContext context, Meal meal) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => RecipeDetailScreen(meal: meal)),
+      MaterialPageRoute(
+        builder: (_) => RecipeDetailScreen(
+          meal: meal,
+          planId: widget.planId,
+          planDate: widget.planDate,
+          mealType: widget.mealType,
+        ),
+      ),
     );
   }
 
@@ -144,6 +169,36 @@ class _RecipesBodyState extends State<_RecipesBody> {
                     child: const Text('Recipes', style: AppTextStyles.h1),
                   ),
                 ),
+
+                // Pick-mode banner
+                if (widget.planId != null)
+                  SliverToBoxAdapter(
+                    child: Container(
+                      margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3FFE4),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFB5D98C)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.playlist_add, color: Color(0xFF78B13F), size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Choose a recipe to add as ${widget.mealType != null ? _mealTypeLabel(widget.mealType!) : "a meal"} replacement',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF3A6B1A),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
 
                 // Search bar
                 SliverToBoxAdapter(

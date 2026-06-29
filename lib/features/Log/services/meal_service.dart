@@ -82,12 +82,58 @@ class MealService {
   Future<Meal> updateMeal(String id, Map<String, dynamic> data) async {
     final uri = Uri.parse("$baseUrl/api/meals/$id");
     try {
-      final response = await ApiClient.put(uri, body: jsonEncode(data));
+      // Try PUT first, fall back to PATCH if the server prefers it
+      var response = await ApiClient.put(uri, body: jsonEncode(data));
+      if (response.statusCode == 405) {
+        response = await ApiClient.patch(uri, body: jsonEncode(data));
+      }
+      debugPrint("updateMeal status: ${response.statusCode}");
+      debugPrint("updateMeal body: ${response.body}");
       final res = jsonDecode(response.body);
-      if (_isSuccess(response.statusCode)) return Meal.fromJson(res['data'] as Map<String, dynamic>);
+      if (_isSuccess(response.statusCode)) {
+        final raw = res['data'];
+        if (raw is Map<String, dynamic>) return Meal.fromJson(raw);
+        // data field missing or null — fetch fresh copy
+        return getMealById(id);
+      }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
       debugPrint("Error updating meal $id: $e");
+      throw Exception(e.toString());
+    }
+  }
+
+  Future<List<Meal>> getMyMeals({
+    int page = 1,
+    int limit = 20,
+    String search = '',
+  }) async {
+    final uri = Uri.parse("$baseUrl/api/meals/mine").replace(queryParameters: {
+      'page': page.toString(),
+      'limit': limit.toString(),
+      if (search.isNotEmpty) 'search': search,
+    });
+    try {
+      final response = await ApiClient.get(uri);
+      debugPrint("getMyMeals status: ${response.statusCode}");
+      if (_isSuccess(response.statusCode)) {
+        final Map<String, dynamic> responseData = jsonDecode(response.body);
+        final data = responseData['data'];
+        List<dynamic> mealsList;
+        if (data is List) {
+          mealsList = data;
+        } else if (data is Map && data['meals'] != null) {
+          mealsList = data['meals'] as List<dynamic>;
+        } else if (data is Map && data['data'] != null) {
+          mealsList = data['data'] as List<dynamic>;
+        } else {
+          return [];
+        }
+        return mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
+      }
+      throw Exception("HTTP ${response.statusCode}: ${response.body}");
+    } catch (e) {
+      debugPrint("Error fetching my meals: $e");
       throw Exception(e.toString());
     }
   }

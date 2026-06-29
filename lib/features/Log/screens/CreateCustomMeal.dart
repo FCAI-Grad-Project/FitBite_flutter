@@ -74,6 +74,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
   bool _isLoading  = false;
   bool _isFav      = false;
   bool _favLoading = false;
+  bool _viewMode   = false; // true = read-only view, false = editable
 
   final _mealService = MealService();
   final _favService  = FavouriteService();
@@ -92,6 +93,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
     if (_isEdit) {
       _prefill(widget.meal!);
       _loadFav();
+      _viewMode = true; // start in view mode when editing
     }
   }
 
@@ -306,7 +308,21 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
       _snack(_isEdit ? 'Meal updated!' : 'Meal created!');
       Navigator.pop(context, saved);
     } catch (e) {
-      if (mounted) _snack(e.toString().replaceAll('Exception: ', ''), isError: true);
+      if (!mounted) return;
+      final msg = e.toString().replaceAll('Exception: ', '');
+      showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Save Failed'),
+          content: Text(msg),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -334,11 +350,13 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
           onPressed: () => Navigator.maybePop(context),
         ),
         title: Text(
-          _isEdit ? 'Edit Meal' : 'Create Custom Meal',
+          _isEdit
+              ? (_viewMode ? 'Meal Details' : 'Edit Meal')
+              : 'Create Custom Meal',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.black87),
         ),
         actions: [
-          if (_isEdit)
+          if (_isEdit && !_viewMode)
             _favLoading
                 ? const Padding(
                     padding: EdgeInsets.all(14),
@@ -359,7 +377,9 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
               : Padding(
                   padding: const EdgeInsets.fromLTRB(0, 8, 12, 8),
                   child: GestureDetector(
-                    onTap: _save,
+                    onTap: _viewMode
+                        ? () => setState(() => _viewMode = false)
+                        : _save,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                       decoration: BoxDecoration(
@@ -370,8 +390,10 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
                         ),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Text('Save',
-                          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        _viewMode ? 'Edit' : 'Save',
+                        style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                 ),
@@ -398,7 +420,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
           _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _label('Meal Type'),
             const SizedBox(height: 8),
-            _TypeDropdown(value: _type, onChanged: (v) => setState(() => _type = v!)),
+            _TypeDropdown(value: _type, onChanged: _viewMode ? (_) {} : (v) => setState(() => _type = v!)),
             const Divider(height: 24),
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -410,7 +432,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _label('Unit'),
                 const SizedBox(height: 8),
-                _UnitDropdown(value: _servingUnit, onChanged: (v) => setState(() => _servingUnit = v!)),
+                _UnitDropdown(value: _servingUnit, onChanged: _viewMode ? (_) {} : (v) => setState(() => _servingUnit = v!)),
               ])),
             ]),
             const Divider(height: 24),
@@ -422,14 +444,14 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
               max: 120,
               units: const ['min'],
               selectedUnit: 'min',
-              onValueChanged: (v) => setState(() => _estimatedTime = v.toInt()),
+              onValueChanged: _viewMode ? (_) {} : (v) => setState(() => _estimatedTime = v.toInt()),
               onUnitChanged: (_) {},
             ),
             const Divider(height: 24),
             Row(children: [
               const Expanded(child: Text('Share with Community', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
               Text(_isPublic ? 'Public' : 'Private', style: const TextStyle(fontSize: 13, color: kTeal, fontWeight: FontWeight.w600)),
-              Switch(value: _isPublic, onChanged: (v) => setState(() => _isPublic = v), activeThumbColor: kTeal),
+              Switch(value: _isPublic, onChanged: _viewMode ? null : (v) => setState(() => _isPublic = v), activeThumbColor: kTeal),
             ]),
           ])),
           const SizedBox(height: 14),
@@ -454,12 +476,13 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
           _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               const Expanded(child: Text('Ingredients', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-              TextButton.icon(
-                onPressed: _addIngredient,
-                icon: const Icon(Icons.add, size: 16, color: kTeal),
-                label: const Text('Add', style: TextStyle(color: kTeal, fontWeight: FontWeight.w700)),
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              ),
+              if (!_viewMode)
+                TextButton.icon(
+                  onPressed: _addIngredient,
+                  icon: const Icon(Icons.add, size: 16, color: kTeal),
+                  label: const Text('Add', style: TextStyle(color: kTeal, fontWeight: FontWeight.w700)),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                ),
             ]),
             if (_ingredients.isEmpty)
               const Padding(
@@ -484,10 +507,11 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
                         ]),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () => _removeIngredient(i),
-                      child: const Icon(Icons.close, size: 18, color: Colors.grey),
-                    ),
+                    if (!_viewMode)
+                      GestureDetector(
+                        onTap: () => _removeIngredient(i),
+                        child: const Icon(Icons.close, size: 18, color: Colors.grey),
+                      ),
                   ]),
                 );
               }),
@@ -501,6 +525,7 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
             TextField(
               controller: _directionsCtrl,
               maxLines: 5,
+              readOnly: _viewMode,
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
                 hintText: '1. Step one\n2. Step two...',
@@ -526,12 +551,13 @@ class _CreateMealScreenState extends State<CreateMealScreen> {
       controller: ctrl,
       maxLines: maxLines,
       keyboardType: keyboardType,
+      readOnly: _viewMode,
       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.black87),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: Color(0xFFBBBBBB), fontWeight: FontWeight.w400, fontSize: 15),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: _viewMode ? const Color(0xFFF8F8F8) : Colors.white,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: Color(0xFFDDDDDD), width: 1),

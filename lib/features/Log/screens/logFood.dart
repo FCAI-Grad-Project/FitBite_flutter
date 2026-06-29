@@ -8,6 +8,7 @@ import '../services/favourite_service.dart';
 import '../services/log_service.dart';
 import 'food_details_sheet.dart' as detail;
 import 'CreateCustomMeal.dart';
+import '../../recipes/screens/recipes_screen.dart' deferred as recipes_lib;
 
 class FoodLogScreen extends StatefulWidget {
   final String mealTitle;
@@ -84,7 +85,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
   Future<void> _loadMeals() async {
     setState(() { _mealsLoading = true; _mealsError = null; });
     try {
-      final meals = await _mealService.getMeals(
+      final meals = await _mealService.getMyMeals(
         search: _query,
         limit: _query.isEmpty ? 20 : 50,
       );
@@ -589,7 +590,15 @@ class _MealsTabContentState extends State<_MealsTabContent> {
                     icon: Icons.soup_kitchen_outlined,
                     label: 'Discover\nMeals',
                     color: kPurple,
-                    onTap: () {},
+                    onTap: () async {
+                      await recipes_lib.loadLibrary();
+                      if (context.mounted) {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => recipes_lib.RecipesScreen()),
+                        );
+                      }
+                    },
                   ),
                 ),
               ],
@@ -793,7 +802,9 @@ class _MealCardState extends State<_MealCard> {
     final icon   = _typeIcons[widget.meal.type.toUpperCase()] ?? Icons.restaurant_menu_rounded;
     final count  = widget.meal.ingredients.length;
 
-    return Padding(
+    return GestureDetector(
+      onTap: widget.onEdit,
+      child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -884,24 +895,18 @@ class _MealCardState extends State<_MealCard> {
                       ),
                     ),
               const SizedBox(width: 4),
-              // Popup: Edit + Delete — constrained to avoid oversized touch target overlapping + button
               SizedBox(
                 width: 32, height: 32,
                 child: PopupMenuButton<String>(
                   icon: Icon(Icons.more_vert, size: 20, color: Colors.grey[400]),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   onSelected: (val) {
-                    if (val == 'edit') widget.onEdit?.call();
                     if (val == 'delete') widget.onDelete?.call();
                   },
                   itemBuilder: (_) => [
-                    if (widget.onEdit != null)
-                      const PopupMenuItem(value: 'edit', child: Row(children: [
-                        Icon(Icons.edit_outlined, size: 18, color: Colors.black54),
-                        SizedBox(width: 10),
-                        Text('Edit', style: TextStyle(fontWeight: FontWeight.w600)),
-                      ])),
                     if (widget.onDelete != null)
                       const PopupMenuItem(value: 'delete', child: Row(children: [
                         Icon(Icons.delete_outline, size: 18, color: Colors.red),
@@ -915,6 +920,7 @@ class _MealCardState extends State<_MealCard> {
           ),
         ],
       ),
+    ),
     );
   }
 }

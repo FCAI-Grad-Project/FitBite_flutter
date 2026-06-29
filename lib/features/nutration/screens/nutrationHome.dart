@@ -2,6 +2,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
@@ -1413,7 +1414,7 @@ class _HomeScreenState extends State<HomeScreen> {
       (MealType.breakfast, 'Breakfast', '🌅', 'assets/images/meal_breakfast.png', Color(0xFFFF8F00)),
       (MealType.lunch,     'Lunch',     '☀️', 'assets/images/meal_lunch.png',     Color(0xFF8BC53F)),
       (MealType.dinner,    'Dinner',    '🌙', 'assets/images/meal_dinner.png',    Color(0xFF1565C0)),
-      (MealType.snacks,    'Snacks',    '🍎', 'assets/images/meal_snacks.jpg',    Color(0xFFE91E63)),
+      (MealType.snacks,    'Snacks',    '🍎', 'assets/images/meal_snacks.svg',    Color(0xFFE91E63)),
     ];
 
     return Container(
@@ -1513,9 +1514,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   Positioned.fill(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(18),
-                      child: Image.asset(imagePath, fit: BoxFit.cover,
-                        errorBuilder: (ctx, err, st) => Container(color: color),
-                      ),
+                      child: imagePath.endsWith('.svg')
+                          ? SvgPicture.asset(imagePath, fit: BoxFit.cover)
+                          : Image.asset(imagePath, fit: BoxFit.cover,
+                              errorBuilder: (ctx, err, st) => Container(color: color),
+                            ),
                     ),
                   ),
                   if (hasFood)

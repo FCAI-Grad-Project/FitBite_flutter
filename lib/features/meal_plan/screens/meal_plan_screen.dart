@@ -1,12 +1,9 @@
-import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import '../../nutration/services/goals_service.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
-import '../../../core/services/api_client.dart';
-import '../../../core/constants/api_constants.dart';
 import '../../recipes/screens/recipes_screen.dart';
 import '../../chat/screens/chat_screen.dart';
 import '../../chat/cubits/chat_sessions_cubit.dart';
@@ -20,46 +17,6 @@ class _MealDisplay {
   const _MealDisplay(this.name, this.calories);
 }
 
-class _PickerMeal {
-  final String id;
-  final String name;
-  final int calories;
-  final int protein;
-  final int carbs;
-  final int fat;
-
-  const _PickerMeal({
-    required this.id,
-    required this.name,
-    required this.calories,
-    required this.protein,
-    required this.carbs,
-    required this.fat,
-  });
-
-  static _PickerMeal? tryFromJson(dynamic json) {
-    try {
-      if (json is! Map) return null;
-      final id = json['id']?.toString() ?? '';
-      final name = json['name']?.toString() ?? '';
-      if (id.isEmpty) return null;
-      final protein = (json['protein_grams'] as num? ?? 0).toInt();
-      final carbs = (json['carb_grams'] as num? ?? 0).toInt();
-      final fat = (json['fat_grams'] as num? ?? 0).toInt();
-      final calories = protein * 4 + carbs * 4 + fat * 9;
-      return _PickerMeal(
-        id: id,
-        name: name.isEmpty ? 'Unknown' : name,
-        calories: calories,
-        protein: protein,
-        carbs: carbs,
-        fat: fat,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-}
 
 class MealPlanScreen extends StatefulWidget {
   const MealPlanScreen({super.key});
@@ -278,6 +235,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     }
   }
 
+
   Future<void> _addMealToSlot(
       DateTime date, String mealType, SuggestedMeal meal) async {
     if (_plan == null) return;
@@ -317,59 +275,37 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     }
   }
 
-  Future<void> _addMealFromRecipe(
-      DateTime date, String mealType, _PickerMeal meal) async {
-    final key = _slotKey(date, mealType);
-    setState(() => _addingSlots.add(key));
-    try {
-      if (_plan != null) {
-        final entry = await _service.addMealEntry(
-          planId: _plan!.id,
-          mealId: meal.id,
-          plannedDate: date,
-          mealType: mealType,
-        );
-        if (mounted) {
-          setState(() {
-            _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;
-            _deletedSlots[_plan!.id]?.remove(_slotKey(date, mealType));
-            _plannedDisplay.putIfAbsent(_dateKey(date), () => {})[mealType] =
-                _MealDisplay(meal.name, meal.calories);
-          });
-        }
-      } else {
-        // No active plan — fall back to regular meal log
-        await _logService.logMeal(date: date, mealId: meal.id, mealType: mealType);
-        if (!mounted) return;
-        setState(() {
-          _plannedDisplay.putIfAbsent(_dateKey(date), () => {})[mealType] =
-              _MealDisplay(meal.name, meal.calories);
-        });
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
-      );
-    } finally {
-      if (mounted) setState(() => _addingSlots.remove(key));
-    }
-  }
-
   Future<void> _removeEntry(DateTime date, String mealType) async {
     final entry = _entryFor(date, mealType);
     if (entry == null || _plan == null) return;
+    final slot = _slotKey(date, mealType);
+    final planId = _plan!.id;
     try {
-      await _service.deleteMealEntry(planId: _plan!.id, entryId: entry.id);
+      await _service.deleteMealEntry(planId: planId, entryId: entry.id);
       if (!mounted) return;
-      final slot = _slotKey(date, mealType);
-      final planId = _plan!.id;
       setState(() {
         _entries[_dateKey(date)]?.remove(mealType);
         _plannedDisplay[_dateKey(date)]?.remove(mealType);
         // Remember this deletion so the suggestion doesn't reappear after returning
         _deletedSlots.putIfAbsent(planId, () => {}).add(slot);
       });
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RecipesScreen(
+            planId: planId,
+            planDate: date,
+            mealType: mealType,
+          ),
+        ),
+      );
+      // Reload entries after returning so a newly added replacement meal appears
+      if (!mounted) return;
+      _entries.remove(_dateKey(date));
+      _plannedDisplay.remove(_dateKey(date));
+      _deletedSlots[planId]?.remove(slot);
+      await _loadEntriesFor(planId);
+      if (mounted) setState(() {});
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -411,21 +347,6 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
     } finally {
       if (mounted) setState(() => _addingSlots.remove(key));
     }
-  }
-
-  void _showRecipesPickerSheet(DateTime date, String mealType) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _RecipesPickerSheet(
-        mealType: _mealLabels[mealType] ?? mealType,
-        onPick: (meal) {
-          Navigator.pop(context);
-          _addMealFromRecipe(date, mealType, meal);
-        },
-      ),
-    );
   }
 
   void _showPreviousPlansSheet() {
@@ -822,11 +743,23 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                 ? () => _logMealDirectly(_selectedDate, type)
                 : suggestions.isNotEmpty
                     ? () => _addMealToSlot(_selectedDate, type, suggestions.first)
-                    : () => _showRecipesPickerSheet(_selectedDate, type),
+                    : () => Navigator.push(context, MaterialPageRoute(
+                          builder: (_) => RecipesScreen(
+                            planId: _plan?.id,
+                            planDate: _selectedDate,
+                            mealType: type,
+                          ),
+                        )),
             onDelete: () => _removeEntry(_selectedDate, type),
             onRemoveSuggestion: () => _removeSuggestion(_selectedDate, type),
             onTapCard: !isPlanned
-                ? () => _showRecipesPickerSheet(_selectedDate, type)
+                ? () => Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => RecipesScreen(
+                        planId: _plan?.id,
+                        planDate: _selectedDate,
+                        mealType: type,
+                      ),
+                    ))
                 : null,
           ),
         );
@@ -1805,254 +1738,6 @@ class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
         ),
       ),
     );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Recipes Picker bottom sheet
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _RecipesPickerSheet extends StatefulWidget {
-  final String mealType;
-  final void Function(_PickerMeal) onPick;
-
-  const _RecipesPickerSheet({
-    required this.mealType,
-    required this.onPick,
-  });
-
-  @override
-  State<_RecipesPickerSheet> createState() => _RecipesPickerSheetState();
-}
-
-class _RecipesPickerSheetState extends State<_RecipesPickerSheet> {
-  static const _green = Color(0xFF78B13F);
-
-  List<_PickerMeal> _meals = [];
-  List<_PickerMeal> _filtered = [];
-  bool _loading = true;
-  String? _error;
-  final _searchCtrl = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadMeals();
-    _searchCtrl.addListener(_onSearch);
-  }
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadMeals() async {
-    try {
-      final uri = Uri.parse('${ApiConstants.baseUrl}/api/meals')
-          .replace(queryParameters: {'page': '1', 'limit': '100'});
-      final response = await ApiClient.get(uri);
-      final body = jsonDecode(response.body);
-      if (body is! Map) throw Exception('Unexpected response format');
-
-      // Navigate response: body.data can be a List or a Map with a meals/data key
-      final data = body['data'];
-      List<dynamic> rawList = const [];
-      if (data is List) {
-        rawList = data;
-      } else if (data is Map) {
-        final meals = data['meals'];
-        final inner = data['data'];
-        if (meals is List) {
-          rawList = meals;
-        } else if (inner is List) {
-          rawList = inner;
-        }
-      }
-
-      final picked = rawList
-          .map(_PickerMeal.tryFromJson)
-          .whereType<_PickerMeal>()
-          .toList();
-
-      if (mounted) {
-        setState(() {
-          _meals = picked;
-          _filtered = picked;
-          _loading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); _loading = false; });
-    }
-  }
-
-  void _onSearch() {
-    final q = _searchCtrl.text.trim().toLowerCase();
-    setState(() {
-      _filtered = q.isEmpty
-          ? _meals
-          : _meals.where((m) => m.name.toLowerCase().contains(q)).toList();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
-      child: Column(
-        children: [
-          const SizedBox(height: 10),
-          Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-                color: const Color(0xFFDDDDDD),
-                borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                const Icon(Icons.restaurant_menu_outlined,
-                    color: _green, size: 20),
-                const SizedBox(width: 8),
-                Text('Recipes — ${widget.mealType}',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Search recipes...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                filled: true,
-                fillColor: const Color(0xFFF5F7F5),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_loading)
-            const Expanded(
-              child: Center(
-                  child: CircularProgressIndicator(color: _green)),
-            )
-          else if (_error != null)
-            Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(_error!,
-                      style: const TextStyle(color: Colors.red),
-                      textAlign: TextAlign.center),
-                ),
-              ),
-            )
-          else if (_filtered.isEmpty)
-            const Expanded(
-              child: Center(
-                child: Text('No recipes found',
-                    style: TextStyle(color: Color(0xFF888888))),
-              ),
-            )
-          else
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                itemCount: _filtered.length,
-                separatorBuilder: (_, i) => const SizedBox(height: 10),
-                itemBuilder: (ctx, i) => _recipeTile(_filtered[i]),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _recipeTile(_PickerMeal meal) {
-    return GestureDetector(
-      onTap: () => widget.onPick(meal),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF9FBF5),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE0EDD0)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3FFE4),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.restaurant_outlined,
-                  color: _green, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(meal.name,
-                      style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1B1B1B)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      _chip('${meal.calories} kcal',
-                          const Color(0xFF555555)),
-                      _chip('P ${meal.protein}g', Colors.blue),
-                      _chip('C ${meal.carbs}g', Colors.orange),
-                      _chip('F ${meal.fat}g', Colors.redAccent),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3FFE4),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.add, color: _green, size: 18),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _chip(String text, Color color) {
-    return Text(text,
-        style: TextStyle(
-            fontSize: 11, color: color, fontWeight: FontWeight.w600));
   }
 }
 

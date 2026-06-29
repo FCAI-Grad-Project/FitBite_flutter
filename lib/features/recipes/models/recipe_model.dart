@@ -139,13 +139,13 @@ class Meal {
         name: json['name'] as String? ?? '',
         description: json['description'] as String?,
         type: json['type'] as String? ?? 'SNACK',
-        proteinGrams: json['protein_grams'] as int? ?? 0,
-        carbGrams: json['carb_grams'] as int? ?? 0,
-        fatGrams: json['fat_grams'] as int? ?? 0,
-        servingSize: json['serving_size'] as int? ?? 0,
+        proteinGrams: (json['protein_grams'] as num?)?.toInt() ?? 0,
+        carbGrams: (json['carb_grams'] as num?)?.toInt() ?? 0,
+        fatGrams: (json['fat_grams'] as num?)?.toInt() ?? 0,
+        servingSize: (json['serving_size'] as num?)?.toInt() ?? 0,
         servingUnit: json['serving_unit'] as String? ?? '',
         estimatedTimeToPrepareMin:
-            json['estimated_time_to_prepare_min'] as int? ?? 0,
+            (json['estimated_time_to_prepare_min'] as num?)?.toInt() ?? 0,
         recipeInstructions: json['recipe_instructions'] as String?,
         createdBy: json['created_by'] as String? ?? '',
         createdAt: _parseDate(json['created_at']),
@@ -165,7 +165,8 @@ class Meal {
             : MealVisibility.fromJson(
                 json['visibility'] as Map<String, dynamic>),
         favoritesCount:
-            (json['_count'] as Map<String, dynamic>?)?['favorites'] as int? ??
+            ((json['_count'] as Map<String, dynamic>?)?['favorites'] as num?)
+                ?.toInt() ??
                 0,
         imageUrl: json['image_url'] as String? ?? json['image_key'] as String?,
         directCalories: (json['calories'] as num?)?.toInt(),

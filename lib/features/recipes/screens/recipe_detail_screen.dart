@@ -4,12 +4,24 @@ import '../themes/recipe_theme.dart';
 import '../widgets/recipe_widgets.dart';
 import '../../Log/services/log_service.dart';
 import '../../Log/services/favourite_service.dart';
+import '../../meal_plan/services/meal_plan_service.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 class RecipeDetailScreen extends StatefulWidget {
   final Meal meal;
-  const RecipeDetailScreen({super.key, required this.meal});
+  // When set, shows "Add to Meal Plan" button to replace a deleted slot
+  final String? planId;
+  final DateTime? planDate;
+  final String? mealType;
+
+  const RecipeDetailScreen({
+    super.key,
+    required this.meal,
+    this.planId,
+    this.planDate,
+    this.mealType,
+  });
 
   @override
   State<RecipeDetailScreen> createState() => _RecipeDetailScreenState();
@@ -18,7 +30,9 @@ class RecipeDetailScreen extends StatefulWidget {
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   bool _isFav = false;
   bool _favLoading = true;
+  bool _addingToPlan = false;
   final _favService = FavouriteService();
+  final _planService = MealPlanService();
 
   @override
   void initState() {
@@ -37,6 +51,36 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       }
     } catch (_) {
       if (mounted) setState(() => _favLoading = false);
+    }
+  }
+
+  Future<void> _addToPlan() async {
+    if (_addingToPlan || widget.planId == null || widget.planDate == null || widget.mealType == null) return;
+    setState(() => _addingToPlan = true);
+    try {
+      await _planService.addMealEntry(
+        planId: widget.planId!,
+        mealId: widget.meal.id,
+        plannedDate: widget.planDate!,
+        mealType: widget.mealType!,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Meal added to plan!'),
+          backgroundColor: Color(0xFF78B13F),
+        ),
+      );
+      // Pop both detail and recipes screens back to meal plan
+      int count = 0;
+      Navigator.popUntil(context, (_) => count++ >= 2);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _addingToPlan = false);
     }
   }
 
@@ -304,10 +348,36 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: CustomGradientButton(
-            text: 'Add to Daily Log',
-            onTap: () => showAddToLogSheet(context, meal),
-          ),
+          child: widget.planId != null
+              ? ElevatedButton.icon(
+                  onPressed: _addingToPlan ? null : _addToPlan,
+                  icon: _addingToPlan
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.playlist_add, color: Colors.white),
+                  label: const Text(
+                    'Add to Meal Plan',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF78B13F),
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                    elevation: 0,
+                  ),
+                )
+              : CustomGradientButton(
+                  text: 'Add to Daily Log',
+                  onTap: () => showAddToLogSheet(context, meal),
+                ),
         ),
       ),
     );

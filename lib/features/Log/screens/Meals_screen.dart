@@ -5,10 +5,10 @@ import '../services/meal_service.dart';
 import '../services/log_service.dart';
 import '../services/favourite_service.dart';
 import 'CreateCustomMeal.dart';
+import '../../recipes/screens/recipes_screen.dart' deferred as recipes_lib;
 
 const _kGreen  = Color(0xFF8BC53F);
 const _kGreenD = Color(0xFF78B13F);
-const _kBg     = Color(0xFFF5F7F5);
 const _kText   = Color(0xFF1A1A1A);
 const _kBorder = Color(0xFFE8EDE8);
 
@@ -62,7 +62,7 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
   Future<void> _loadMeals() async {
     setState(() { _isLoading = true; _errorMessage = null; });
     try {
-      final meals = await _mealService.getMeals(
+      final meals = await _mealService.getMyMeals(
         search: _query,
         limit: _query.isEmpty ? 20 : 50,
       );
@@ -86,7 +86,7 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
     final displayTitle = widget.mealTitle[0].toUpperCase() +
         widget.mealTitle.substring(1).toLowerCase();
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -148,10 +148,19 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
                   ),
                 ),
                 const SizedBox(width: 14),
-                const Expanded(
+                Expanded(
                   child: _ActionCard(
                     icon: Icons.soup_kitchen_outlined,
                     label: 'Discover\nMeals',
+                    onTap: () async {
+                      await recipes_lib.loadLibrary();
+                      if (context.mounted) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => recipes_lib.RecipesScreen()),
+                        );
+                      }
+                    },
                   ),
                 ),
               ],
@@ -354,7 +363,9 @@ class _MealCardState extends State<_MealCard> {
     final name  = widget.meal.name;
     final count = widget.meal.ingredients.length;
 
-    return Padding(
+    return GestureDetector(
+      onTap: widget.onEdit,
+      child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -448,17 +459,12 @@ class _MealCardState extends State<_MealCard> {
                   icon: Icon(Icons.more_vert, size: 20, color: Colors.grey[400]),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   onSelected: (val) {
-                    if (val == 'edit') widget.onEdit?.call();
                     if (val == 'delete') widget.onDelete?.call();
                   },
                   itemBuilder: (_) => [
-                    if (widget.onEdit != null)
-                      const PopupMenuItem(value: 'edit', child: Row(children: [
-                        Icon(Icons.edit_outlined, size: 18, color: Colors.black54),
-                        SizedBox(width: 10),
-                        Text('Edit', style: TextStyle(fontWeight: FontWeight.w600)),
-                      ])),
                     if (widget.onDelete != null)
                       const PopupMenuItem(value: 'delete', child: Row(children: [
                         Icon(Icons.delete_outline, size: 18, color: Colors.red),
@@ -472,7 +478,8 @@ class _MealCardState extends State<_MealCard> {
           ),
         ],
       ),
-    );
+    ),
+  );
   }
 }
 
