@@ -42,7 +42,6 @@ class _ProfilePageState extends State<ProfilePage> {
           );
         }
         if (state is AvatarUploadSuccess) {
-          setState(() => _localAvatarPath = null);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Photo updated successfully!'),
