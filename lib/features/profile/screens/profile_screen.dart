@@ -8,7 +8,7 @@ import '../widgets/shared.dart';
 import '../widgets/profile_menu_card.dart';
 import 'dart:io';
 import '../services/profile_service.dart';
-import '../../settings/screens/settings_screen.dart';
+import 'settings_screen.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/services/device_service.dart';
 
@@ -109,7 +109,10 @@ class _ProfilePageState extends State<ProfilePage> {
               ProfileAvatar(
                 imageUrl: _localAvatarPath ?? state.avatarUrl,
                 onEditTap: () => _handleAvatarEdit(context),
-                onViewTap: () => _handleAvatarView(context, _localAvatarPath ?? state.avatarUrl),
+                onViewTap: () => _handleAvatarView(
+                  context,
+                  _localAvatarPath ?? state.avatarUrl,
+                ),
               ),
               const SizedBox(height: 16),
               Text(
@@ -122,7 +125,10 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F8F1),
                   borderRadius: BorderRadius.circular(24),
@@ -138,7 +144,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      context.read<ProfileCubit2>().getGoalDisplay(goals?.goalType),
+                      context.read<ProfileCubit2>().getGoalDisplay(
+                        goals?.goalType,
+                      ),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -151,10 +159,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 16),
               const Text(
                 'One step at a time, one better you.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF9E9E9E),
-                ),
+                style: TextStyle(fontSize: 14, color: Color(0xFF9E9E9E)),
               ),
               const SizedBox(height: 24),
               ProfileMenuCard(
@@ -273,7 +278,10 @@ class _ProfilePageState extends State<ProfilePage> {
       if (mounted) Navigator.pop(context);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Logout failed: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Logout failed: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -313,7 +321,11 @@ class _ProfilePageState extends State<ProfilePage> {
                       color: Colors.black54,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.close, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                 ),
               ),
@@ -332,9 +344,8 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => ChangeProfilePhotoSheet(
-        currentImageUrl: currentImageUrl,
-      ),
+      builder: (context) =>
+          ChangeProfilePhotoSheet(currentImageUrl: currentImageUrl),
     );
 
     if (result == 'remove') {

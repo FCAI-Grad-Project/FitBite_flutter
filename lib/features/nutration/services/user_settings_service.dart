@@ -88,7 +88,9 @@ class UserSettingsService {
       debugPrint('saveSettings ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;
-        return UserSettings.fromJson(data);
+        // PATCH response may nest the settings object under a 'settings' key
+        final inner = data['settings'] as Map<String, dynamic>? ?? data;
+        return UserSettings.fromJson(inner);
       }
     } catch (e) {
       debugPrint('UserSettingsService.saveSettings: $e');

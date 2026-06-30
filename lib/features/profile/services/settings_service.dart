@@ -9,9 +9,7 @@ class SettingsService {
 
   Future<AppSettings> getSettings() async {
     try {
-      final r = await ApiClient.get(
-        Uri.parse('$_base/api/users/me/settings'),
-      );
+      final r = await ApiClient.get(Uri.parse('$_base/api/users/me/settings'));
       debugPrint('SettingsService.getSettings ${r.statusCode}');
       if (r.statusCode >= 200 && r.statusCode < 300) {
         final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;

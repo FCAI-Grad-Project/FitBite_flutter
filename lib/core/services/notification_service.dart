@@ -5,8 +5,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'device_service.dart';
-import '../../features/settings/models/app_settings.dart';
-import '../../features/settings/services/settings_service.dart';
+import '../../features/profile/models/app_settings.dart';
+import '../../features/profile/services/settings_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -27,9 +27,9 @@ class NotificationService {
 
   // Notification IDs for the four daily reminders
   static const int _breakfastId = 100;
-  static const int _lunchId    = 101;
-  static const int _dinnerId   = 102;
-  static const int _waterId    = 103;
+  static const int _lunchId = 101;
+  static const int _dinnerId = 102;
+  static const int _waterId = 103;
 
   // ── Initialisation ────────────────────────────────────────────────────────
 
@@ -47,13 +47,12 @@ class NotificationService {
 
     await _local
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.createNotificationChannel(_channel);
 
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    await _local.initialize(
-      const InitializationSettings(android: androidInit),
-    );
+    await _local.initialize(const InitializationSettings(android: androidInit));
 
     // Initialise timezone database (location resolved per-call via UTC offset)
     tz.initializeTimeZones();
@@ -83,7 +82,9 @@ class NotificationService {
       if (token != null) DeviceService.registerToken(token);
     });
 
-    FirebaseMessaging.instance.onTokenRefresh.listen(DeviceService.registerToken);
+    FirebaseMessaging.instance.onTokenRefresh.listen(
+      DeviceService.registerToken,
+    );
   }
 
   static Future<String?> getToken() async {
@@ -156,7 +157,7 @@ class NotificationService {
     String time,
   ) async {
     final parts = time.split(':');
-    final hour   = int.tryParse(parts[0]) ?? 8;
+    final hour = int.tryParse(parts[0]) ?? 8;
     final minute = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
 
     // Dart's DateTime.now() is already in the device's local timezone.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/notification_service.dart';
 import '../services/user_settings_service.dart';
 
 class WaterSettingsScreen extends StatefulWidget {
@@ -195,6 +196,7 @@ class _WaterSettingsScreenState extends State<WaterSettingsScreen> {
     setState(() => _saving = false);
     if (saved != null) {
       widget.onSaved(saved);
+      NotificationService.applyFromServer();
       Navigator.pop(context);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
