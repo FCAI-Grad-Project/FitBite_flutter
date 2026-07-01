@@ -67,8 +67,6 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
   final _favService = FavouriteService();
   final _qtyController = TextEditingController();
 
-  static const _availableUnits = ['g', 'ml', 'oz', 'cup', 'tbsp', 'tsp', 'piece'];
-
   static const _mealOptions = [
     ('Breakfast', 'BREAKFAST'),
     ('Lunch',     'LUNCH'),
@@ -80,11 +78,14 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
   static const kBg      = Color(0xFFF5F7F5);
   static const kCardBg  = Color(0xFFEFF7E3);
 
+  List<String> get _availableUnits => widget.item.availableUnits;
+
   @override
   void initState() {
     super.initState();
     _quantity = widget.item.quantity > 0 ? widget.item.quantity : 100;
-    _unit     = widget.item.unit.contains('ml') ? 'ml' : 'g';
+    final itemUnit = widget.item.unit.contains('ml') ? 'ml' : 'g';
+    _unit = _availableUnits.contains(itemUnit) ? itemUnit : _availableUnits.first;
     _qtyController.text = _quantity.toInt().toString();
     _isStarred = widget.item.isStarred;
     _loadStarred();
@@ -136,6 +137,7 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
     if (widget.onSaveWithMealType != null) {
       if (widget.showMealPicker && _selectedMealType == null) return;
       widget.item.quantity = _quantity;
+      widget.item.unit = _unit;
       setState(() => _saving = true);
       try {
         await widget.onSaveWithMealType!(
@@ -154,6 +156,7 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
     } else {
       widget.item.isAdded = true;
       widget.item.quantity = _quantity;
+      widget.item.unit = _unit;
       widget.onSaveToMeal(widget.item, _quantity);
       Navigator.pop(context);
     }
@@ -168,10 +171,11 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final kcal    = widget.item.scaledKcal(_quantity);
-    final protein = widget.item.scaledProtein(_quantity);
-    final fat     = widget.item.scaledFat(_quantity);
-    final carbs   = widget.item.scaledCarbs(_quantity);
+    final grams   = widget.item.gramsFor(_quantity, _unit) ?? _quantity;
+    final kcal    = widget.item.scaledKcal(grams);
+    final protein = widget.item.scaledProtein(grams);
+    final fat     = widget.item.scaledFat(grams);
+    final carbs   = widget.item.scaledCarbs(grams);
 
     return Container(
       // Same background as home screen
@@ -363,18 +367,6 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
                           fontWeight: FontWeight.w800,
                           color: kGreen,
                           letterSpacing: 0.8,
-                        ),
-                      ),
-                      const Spacer(),
-                      GestureDetector(
-                        onTap: () => setState(() => _unit = _unit == 'g' ? 'ml' : 'g'),
-                        child: const Text(
-                          'Change unit',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: kGreen,
-                          ),
                         ),
                       ),
                     ],

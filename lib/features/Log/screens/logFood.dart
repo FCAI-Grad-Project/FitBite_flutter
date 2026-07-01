@@ -194,7 +194,8 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     });
   }
 
-  double get _totalKcal => _loggedEntries.fold(0.0, (sum, f) => sum + f.scaledKcal(f.quantity));
+  double get _totalKcal => _loggedEntries.fold(
+      0.0, (sum, f) => sum + f.scaledKcal(f.gramsFor(f.quantity, f.unit) ?? f.quantity));
 
   void _openFoodDetails(FoodItem item) {
     if (!mounted) return;
@@ -214,6 +215,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
             proteinPer100: updatedItem.proteinPer100,
             fatPer100: updatedItem.fatPer100,
             unit: updatedItem.unit,
+            portions: updatedItem.portions,
             emoji: updatedItem.emoji,
             imageUrl: updatedItem.imageUrl,
             typeName: updatedItem.typeName,
@@ -289,6 +291,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
               proteinPer100: updatedItem.proteinPer100,
               fatPer100: updatedItem.fatPer100,
               unit: updatedItem.unit,
+              portions: updatedItem.portions,
               emoji: updatedItem.emoji,
               imageUrl: updatedItem.imageUrl,
               typeName: updatedItem.typeName,
@@ -392,7 +395,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                         id: item.id, name: item.name,
                         kcalPer100: item.kcalPer100, carbsPer100: item.carbsPer100,
                         proteinPer100: item.proteinPer100, fatPer100: item.fatPer100,
-                        unit: item.unit, emoji: item.emoji, imageUrl: item.imageUrl,
+                        unit: item.unit, portions: item.portions, emoji: item.emoji, imageUrl: item.imageUrl,
                         typeName: item.typeName,
                         quantity: qty, logId: item.logId,
                         logMealType: _mealTitle,
@@ -2381,7 +2384,7 @@ class _LoggedItemsSheet extends StatelessWidget {
               separatorBuilder: (ctx2, i2) => const Divider(height: 1),
               itemBuilder: (ctx, i) {
                 final item = entries[i];
-                final kcal = item.scaledKcal(item.quantity);
+                final kcal = item.scaledKcal(item.gramsFor(item.quantity, item.unit) ?? item.quantity);
                 return ListTile(
                   contentPadding: const EdgeInsets.symmetric(vertical: 4),
                   leading: Container(
