@@ -41,6 +41,8 @@ class SuggestedMeal {
   final String servingUnit;
   final int estimatedTimeMin;
   final int calories;
+  final String? imageUrl;
+  final String? emoji;
 
   SuggestedMeal({
     required this.id,
@@ -53,6 +55,8 @@ class SuggestedMeal {
     required this.servingUnit,
     required this.estimatedTimeMin,
     required this.calories,
+    this.imageUrl,
+    this.emoji,
   });
 
   factory SuggestedMeal.fromJson(Map<String, dynamic> json) {
@@ -67,6 +71,15 @@ class SuggestedMeal {
       servingUnit: json['serving_unit'] ?? 'g',
       estimatedTimeMin: (json['estimated_time_to_prepare_min'] ?? 0).toInt(),
       calories: (json['calories'] ?? 0).toInt(),
+      imageUrl: () {
+        final r = (json['photo_url'] ?? json['image_url'])?.toString();
+        return (r != null && (r.startsWith('http://') || r.startsWith('https://'))) ? r : null;
+      }(),
+      emoji: () {
+        final r = (json['photo_url'] ?? json['image_url'])?.toString();
+        final isUrl = r != null && (r.startsWith('http://') || r.startsWith('https://'));
+        return json['emoji']?.toString() ?? (!isUrl ? r : null);
+      }(),
     );
   }
 }
@@ -78,6 +91,8 @@ class MealPlanEntry {
   final String mealType;
   final String? mealName;
   final int? mealCalories;
+  final String? imageUrl;
+  final String? emoji;
 
   MealPlanEntry({
     required this.id,
@@ -86,12 +101,16 @@ class MealPlanEntry {
     required this.mealType,
     this.mealName,
     this.mealCalories,
+    this.imageUrl,
+    this.emoji,
   });
 
   factory MealPlanEntry.fromJson(Map<String, dynamic> json) {
     String? mealName;
     int? mealCalories;
     String mealId = json['meal_id']?.toString() ?? '';
+    String? imageUrl;
+    String? emoji;
 
     final meal = json['meal'];
     if (meal is Map) {
@@ -101,6 +120,10 @@ class MealPlanEntry {
       final carbs = (meal['carb_grams'] as num? ?? 0).toDouble();
       final fat = (meal['fat_grams'] as num? ?? 0).toDouble();
       mealCalories = (protein * 4 + carbs * 4 + fat * 9).toInt();
+      final rawImg = (meal['photo_url'] ?? meal['image_url'])?.toString();
+      final isUrl = rawImg != null && (rawImg.startsWith('http://') || rawImg.startsWith('https://'));
+      imageUrl = isUrl ? rawImg : null;
+      emoji = meal['emoji']?.toString() ?? (!isUrl ? rawImg : null);
     }
 
     return MealPlanEntry(
@@ -110,6 +133,8 @@ class MealPlanEntry {
       mealType: json['meal_type'] ?? '',
       mealName: mealName,
       mealCalories: mealCalories,
+      imageUrl: imageUrl,
+      emoji: emoji,
     );
   }
 }

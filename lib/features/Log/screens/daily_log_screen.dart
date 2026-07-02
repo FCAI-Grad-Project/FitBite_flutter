@@ -35,6 +35,8 @@ class _LoggedMeal {
   double baseProtein;
   double baseCarbs;
   double baseFat;
+  final String? imageUrl;
+  final String? emoji;
 
   _LoggedMeal({
     required this.id,
@@ -45,6 +47,8 @@ class _LoggedMeal {
     required this.baseProtein,
     required this.baseCarbs,
     required this.baseFat,
+    this.imageUrl,
+    this.emoji,
   });
 
   double get calories => (baseProtein * 4 + baseCarbs * 4 + baseFat * 9) * portionMultiplier;
@@ -63,6 +67,15 @@ class _LoggedMeal {
       baseProtein:       (m['protein_grams'] ?? j['protein_grams'] ?? 0).toDouble(),
       baseCarbs:         (m['carb_grams']    ?? j['carb_grams']    ?? 0).toDouble(),
       baseFat:           (m['fat_grams']     ?? j['fat_grams']     ?? 0).toDouble(),
+      imageUrl:          () {
+        final r = (m['photo_url'] ?? m['image_url'] ?? j['photo_url'] ?? j['image_url'])?.toString();
+        return (r != null && (r.startsWith('http://') || r.startsWith('https://'))) ? r : null;
+      }(),
+      emoji:             () {
+        final r = (m['photo_url'] ?? m['image_url'] ?? j['photo_url'] ?? j['image_url'])?.toString();
+        final isUrl = r != null && (r.startsWith('http://') || r.startsWith('https://'));
+        return (m['emoji'] ?? j['emoji'])?.toString() ?? (!isUrl ? r : null);
+      }(),
     );
   }
 }
@@ -78,6 +91,8 @@ class _LoggedIngredient {
   double carbPer100;
   double fatPer100;
   final String mealType;
+  final String? imageUrl;
+  final String? emoji;
 
   _LoggedIngredient({
     required this.id,
@@ -90,6 +105,8 @@ class _LoggedIngredient {
     required this.carbPer100,
     required this.fatPer100,
     this.mealType = 'BREAKFAST',
+    this.imageUrl,
+    this.emoji,
   });
 
   double get calories => calPer100  * quantity / 100;
@@ -100,6 +117,8 @@ class _LoggedIngredient {
   factory _LoggedIngredient.fromJson(Map<String, dynamic> j) {
     final raw = j['ingredient'];
     final i = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    final rawImg = (i['photo_url'] ?? i['image_url'] ?? j['photo_url'] ?? j['image_url'])?.toString();
+    final isNetworkUrl = rawImg != null && (rawImg.startsWith('http://') || rawImg.startsWith('https://'));
     return _LoggedIngredient(
       id:           j['id']?.toString() ?? '',
       ingredientId: i['id']?.toString() ?? j['ingredient_id']?.toString() ?? j['ingredientId']?.toString() ?? '',
@@ -111,6 +130,8 @@ class _LoggedIngredient {
       protPer100:   (i['protein_per_100g']  ?? i['proteinPer100g']  ?? j['protein_per_100g']  ?? 0).toDouble(),
       carbPer100:   (i['carbs_per_100g']    ?? i['carbsPer100g']    ?? j['carbs_per_100g']    ?? 0).toDouble(),
       fatPer100:    (i['fat_per_100g']      ?? i['fatPer100g']      ?? j['fat_per_100g']      ?? 0).toDouble(),
+      imageUrl:     isNetworkUrl ? rawImg : null,
+      emoji:        (i['emoji'] ?? j['emoji'])?.toString() ?? (!isNetworkUrl ? rawImg : null),
     );
   }
 }
@@ -442,7 +463,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           mealEmoji: '🍽',
           items: const [],
           logDate: _date,
-          onDone: (_, __) => _load(),
+          onDone: (_, added) => _load(),
         ),
       ),
     );
@@ -638,6 +659,8 @@ class _MealLogCard extends StatelessWidget {
     return _LogCard(
       accent: accent,
       icon: icon,
+      imageUrl: meal.imageUrl,
+      emoji: meal.emoji,
       name: meal.name,
       badge: meal.mealType,
       subtitle: '×${meal.portionMultiplier.toStringAsFixed(1)} portion',
@@ -670,7 +693,9 @@ class _IngredientLogCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return _LogCard(
       accent: accent,
-      icon: Icons.grain_rounded,
+      icon: Icons.eco_rounded,
+      imageUrl: ingredient.imageUrl,
+      emoji: ingredient.emoji,
       name: ingredient.name,
       badge: null,
       subtitle: '${ingredient.quantity.toInt()} ${ingredient.unit}',
@@ -689,6 +714,8 @@ class _IngredientLogCard extends StatelessWidget {
 class _LogCard extends StatelessWidget {
   final Color accent;
   final IconData icon;
+  final String? imageUrl;
+  final String? emoji;
   final String name;
   final String? badge;
   final String subtitle;
@@ -702,6 +729,8 @@ class _LogCard extends StatelessWidget {
   const _LogCard({
     required this.accent,
     required this.icon,
+    this.imageUrl,
+    this.emoji,
     required this.name,
     required this.badge,
     required this.subtitle,
@@ -732,11 +761,26 @@ class _LogCard extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                // Icon
-                Container(
-                  width: 44, height: 44,
-                  decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
-                  child: Icon(icon, size: 22, color: accent),
+                // Icon / image / emoji
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 44, height: 44,
+                    color: accent.withValues(alpha: 0.12),
+                    child: imageUrl != null && imageUrl!.isNotEmpty
+                        ? Image.network(
+                            imageUrl!,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (ctx, child, progress) => progress == null
+                                ? child
+                                : Center(child: SizedBox(width: 18, height: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: accent))),
+                            errorBuilder: (ctx, e, st) => Icon(icon, size: 22, color: accent),
+                          )
+                        : emoji != null && emoji!.isNotEmpty
+                            ? Center(child: Text(emoji!, style: const TextStyle(fontSize: 24)))
+                            : Icon(icon, size: 22, color: accent),
+                  ),
                 ),
                 const SizedBox(width: 12),
 

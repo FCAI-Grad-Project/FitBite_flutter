@@ -1,3 +1,28 @@
+/// Ingredient-specific measurable unit (e.g. "1 cup" = 195g of rice).
+/// Mirrors the backend's IngredientPortionResp.
+class Portion {
+  final String id;
+  final String unit;
+  final double gramWeight;
+
+  const Portion({required this.id, required this.unit, required this.gramWeight});
+
+  factory Portion.fromJson(Map<String, dynamic> json) => Portion(
+        id: (json['id'] ?? '').toString(),
+        unit: (json['unit'] ?? '').toString(),
+        gramWeight: (json['gram_weight'] ?? 0).toDouble(),
+      );
+}
+
+/// Universal mass units that convert to grams by a fixed factor, independent
+/// of the ingredient. Mirrors the backend's MASS_UNIT_TO_GRAMS.
+const Map<String, double> massUnitToGrams = {
+  'g': 1,
+  'kg': 1000,
+  'oz': 28.3495,
+  'lb': 453.592,
+};
+
 class FoodItem {
   final String id;
   final String name;
@@ -5,7 +30,8 @@ class FoodItem {
   final double carbsPer100;
   final double proteinPer100;
   final double fatPer100;
-  final String unit;
+  String unit;
+  final List<Portion> portions;
   final String? emoji;
   final String? imageUrl;
   final String? typeName;
@@ -24,6 +50,7 @@ class FoodItem {
     required this.proteinPer100,
     required this.fatPer100,
     required this.unit,
+    this.portions = const [],
     this.emoji,
     this.imageUrl,
     this.typeName,
@@ -41,6 +68,7 @@ class FoodItem {
     // Strip numeric prefixes like "100g" → "g", "100ml" → "ml"
     final strippedUnit = rawUnit.replaceAll(RegExp(r'^\d+'), '');
     final unit = strippedUnit.isNotEmpty ? strippedUnit : 'g';
+    final rawPortions = json['portions'] as List<dynamic>?;
     return FoodItem(
       id: (json['id'] ?? '').toString(),
       name: json['name'] ?? '',
@@ -49,6 +77,11 @@ class FoodItem {
       proteinPer100: (json['protein_per_100g'] ?? 0).toDouble(),
       fatPer100: (json['fat_per_100g'] ?? 0).toDouble(),
       unit: unit,
+      portions: rawPortions == null
+          ? const []
+          : rawPortions
+              .map((p) => Portion.fromJson(p as Map<String, dynamic>))
+              .toList(),
       emoji: json['emoji'] as String?,
       imageUrl: json['image_url'] as String?,
       typeName: type?['name'] as String?,
@@ -57,6 +90,27 @@ class FoodItem {
       isStarred: json['is_starred'] ?? false,
       quantity: (json['quantity'] ?? 100.0).toDouble(),
     );
+  }
+
+  /// All unit strings this ingredient can actually be logged with: the fixed
+  /// mass units (always valid) plus whatever per-ingredient portions the
+  /// backend returned. Mirrors the backend's resolveGrams() resolution order.
+  List<String> get availableUnits => [
+        ...massUnitToGrams.keys,
+        ...portions.map((p) => p.unit).where((u) => !massUnitToGrams.containsKey(u)),
+      ];
+
+  /// Converts a (quantity, unit) pair into grams, the same way the backend's
+  /// resolveGrams() does: fixed factor for mass units, else a matching
+  /// per-ingredient portion's gram_weight. Returns null if the unit isn't
+  /// valid for this ingredient.
+  double? gramsFor(double qty, String unit) {
+    final massFactor = massUnitToGrams[unit];
+    if (massFactor != null) return qty * massFactor;
+    for (final portion in portions) {
+      if (portion.unit == unit) return qty * portion.gramWeight;
+    }
+    return null;
   }
 
   // Calculation helpers

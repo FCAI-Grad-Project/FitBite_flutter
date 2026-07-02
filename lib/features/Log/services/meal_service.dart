@@ -158,11 +158,11 @@ class MealService {
     final uri = Uri.parse("$baseUrl/api/meals/$mealId/photo");
     try {
       final ext = photo.path.split('.').last.toLowerCase();
-      final mime = ext == 'png' ? 'png' : ext == 'gif' ? 'gif' : 'jpeg';
+      final mime = ext == 'png' ? 'png' : ext == 'webp' ? 'webp' : 'jpeg';
       final request = http.MultipartRequest('POST', uri)
         ..headers['Authorization'] = 'Bearer $token'
         ..files.add(await http.MultipartFile.fromPath(
-          'photo',
+          'file',
           photo.path,
           contentType: MediaType('image', mime),
         ));

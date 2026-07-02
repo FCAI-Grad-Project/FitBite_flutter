@@ -15,7 +15,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 class _MealDisplay {
   final String name;
   final int calories;
-  const _MealDisplay(this.name, this.calories);
+  final String? imageUrl;
+  final String? emoji;
+  const _MealDisplay(this.name, this.calories, {this.imageUrl, this.emoji});
 }
 
 
@@ -143,7 +145,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
         _entries.putIfAbsent(dateKey, () => {})[type] = e;
         if (e.mealName != null && e.mealCalories != null) {
           _plannedDisplay.putIfAbsent(dateKey, () => {})[type] =
-              _MealDisplay(e.mealName!, e.mealCalories!);
+              _MealDisplay(e.mealName!, e.mealCalories!, imageUrl: e.imageUrl, emoji: e.emoji);
         }
       }
     } catch (e) {
@@ -254,7 +256,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
           _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;
           _deletedSlots[_plan!.id]?.remove(_slotKey(date, mealType));
           _plannedDisplay.putIfAbsent(_dateKey(date), () => {})[mealType] =
-              _MealDisplay(meal.name, meal.calories);
+              _MealDisplay(meal.name, meal.calories, imageUrl: meal.imageUrl, emoji: meal.emoji);
         });
       }
       await _logService.logMealFromPlan(entry.id);
@@ -744,6 +746,12 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
         final mealCalories = isPlanned
             ? (displayOverride?.calories ?? entry.mealCalories)
             : (suggestions.isNotEmpty ? suggestions.first.calories : null);
+        final mealImageUrl = isPlanned
+            ? (displayOverride?.imageUrl ?? entry.imageUrl)
+            : (suggestions.isNotEmpty ? suggestions.first.imageUrl : null);
+        final mealEmoji = isPlanned
+            ? (displayOverride?.emoji ?? entry.emoji)
+            : (suggestions.isNotEmpty ? suggestions.first.emoji : null);
 
         return Padding(
           padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
@@ -752,6 +760,8 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
             mealIndex: i,
             mealName: mealName,
             mealCalories: mealCalories,
+            mealImageUrl: mealImageUrl,
+            mealEmoji: mealEmoji,
             isPlanned: isPlanned,
             isAdding: isAdding,
             onLog: isPlanned
@@ -787,6 +797,8 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
     required int mealIndex,
     required String? mealName,
     required int? mealCalories,
+    String? mealImageUrl,
+    String? mealEmoji,
     required bool isPlanned,
     required bool isAdding,
     VoidCallback? onLog,
@@ -862,7 +874,19 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
             width: 54,
             height: 54,
             decoration: imgDeco,
-            child: Icon(_iconFor(mealIndex), color: iconColor, size: 24),
+            clipBehavior: Clip.antiAlias,
+            child: mealImageUrl != null && mealImageUrl.isNotEmpty
+                ? Image.network(
+                    mealImageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (ctx, e, st) =>
+                        Icon(_iconFor(mealIndex), color: iconColor, size: 24),
+                  )
+                : mealEmoji != null && mealEmoji.isNotEmpty
+                    ? Center(
+                        child: Text(mealEmoji, style: const TextStyle(fontSize: 28)),
+                      )
+                    : Icon(_iconFor(mealIndex), color: iconColor, size: 24),
           ),
           const SizedBox(width: 12),
           Expanded(
