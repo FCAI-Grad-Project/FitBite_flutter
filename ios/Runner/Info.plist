@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>FitBite uses your camera to scan food and barcodes for logging.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FitBite uses your photo library to log food from existing photos.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -19,6 +19,7 @@ class FoodLogScreen extends StatefulWidget {
   final VoidCallback? onScanCamera;
   final Color addButtonColor;
   final DateTime? logDate;
+  final String? initialSearch;
 
   const FoodLogScreen({
     super.key,
@@ -30,6 +31,7 @@ class FoodLogScreen extends StatefulWidget {
     this.onDone,
     this.onScanCamera,
     this.addButtonColor = const Color(0xFF2DC5A2),
+    this.initialSearch,
   });
 
   @override
@@ -67,6 +69,10 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     _tabController = TabController(length: widget.tabs.length, vsync: this);
     _tabController.addListener(_onTabChanged);
     _displayedItems = List.from(widget.items);
+    if (widget.initialSearch != null && widget.initialSearch!.isNotEmpty) {
+      _query = widget.initialSearch!;
+      _searchController.text = widget.initialSearch!;
+    }
     _loadIngredients();
     _loadMeals();
 

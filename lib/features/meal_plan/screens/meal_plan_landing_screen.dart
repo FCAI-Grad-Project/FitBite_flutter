@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
-import '../../../core/utils/add_food_sheet.dart';
+import '../../../core/widgets/scan_menu_overlay.dart';
 import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import 'meal_plan_day_screen.dart';
@@ -17,7 +17,7 @@ class MealPlanLandingScreen extends StatefulWidget {
   State<MealPlanLandingScreen> createState() => _MealPlanLandingScreenState();
 }
 
-class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> {
+class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> with ScanMenuMixin {
   final _service = MealPlanService();
 
   DateTime _startDate = DateTime.now();
@@ -156,7 +156,9 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7F5),
-      body: SafeArea(
+      body: Stack(
+        children: [
+          SafeArea(
         child: Column(
           children: [
             Expanded(
@@ -190,10 +192,14 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> {
           ],
         ),
       ),
+          Positioned.fill(child: buildScanMenuOverlay()),
+        ],
+      ),
       bottomNavigationBar: CustomBottomNav(
         currentIndex: _navIndex,
         onTap: _handleNavTap,
-        onAddTap: () => AddFoodSheet.show(context),
+        onAddTap: toggleScanMenu,
+        isMenuOpen: isScanMenuOpen,
       ),
     );
   }

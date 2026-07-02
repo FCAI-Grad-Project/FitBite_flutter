@@ -44,6 +44,11 @@ class AppTheme {
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: brandGreen,
       ),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: brandGreen,
+        selectionColor: Color(0x338BC53F),
+        selectionHandleColor: brandGreen,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
@@ -57,7 +62,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primaryTeal),
+          borderSide: const BorderSide(color: brandGreen, width: 2),
         ),
       ),
     );

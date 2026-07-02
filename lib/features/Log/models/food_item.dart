@@ -9,6 +9,7 @@ class FoodItem {
   final String? emoji;
   final String? imageUrl;
   final String? typeName;
+  final String? brand;
   bool isAdded;
   bool isStarred;
   double quantity;
@@ -26,6 +27,7 @@ class FoodItem {
     this.emoji,
     this.imageUrl,
     this.typeName,
+    this.brand,
     this.isAdded = false,
     this.isStarred = false,
     this.quantity = 100.0,
@@ -50,6 +52,7 @@ class FoodItem {
       emoji: json['emoji'] as String?,
       imageUrl: json['image_url'] as String?,
       typeName: type?['name'] as String?,
+      brand: json['brand'] as String?,
       isAdded: json['is_added'] ?? false,
       isStarred: json['is_starred'] ?? false,
       quantity: (json['quantity'] ?? 100.0).toDouble(),

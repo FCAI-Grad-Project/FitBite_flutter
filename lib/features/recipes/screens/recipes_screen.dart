@@ -9,7 +9,7 @@ import '../themes/recipe_theme.dart';
 import '../widgets/recipe_widgets.dart';
 import 'recipe_detail_screen.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
-import '../../../core/utils/add_food_sheet.dart';
+import '../../../core/widgets/scan_menu_overlay.dart';
 import '../../meal_plan/screens/meal_plan_screen.dart' deferred as meal_plan;
 import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
 import '../../chat/cubits/chat_sessions_cubit.dart' deferred as chat_sessions;
@@ -46,7 +46,7 @@ class _RecipesBody extends StatefulWidget {
   State<_RecipesBody> createState() => _RecipesBodyState();
 }
 
-class _RecipesBodyState extends State<_RecipesBody> {
+class _RecipesBodyState extends State<_RecipesBody> with ScanMenuMixin {
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   Timer? _debounce;
@@ -144,9 +144,12 @@ class _RecipesBodyState extends State<_RecipesBody> {
       bottomNavigationBar: CustomBottomNav(
         currentIndex: 1,
         onTap: _handleNavTap,
-        onAddTap: () => AddFoodSheet.show(context),
+        onAddTap: toggleScanMenu,
+        isMenuOpen: isScanMenuOpen,
       ),
-      body: SafeArea(
+      body: Stack(
+        children: [
+          SafeArea(
         child: BlocBuilder<MealsCubit, MealsState>(
           builder: (context, state) {
             if (state is MealsLoading || state is MealsInitial) {
@@ -233,6 +236,9 @@ class _RecipesBodyState extends State<_RecipesBody> {
             );
           },
         ),
+      ),
+          Positioned.fill(child: buildScanMenuOverlay()),
+        ],
       ),
     );
   }

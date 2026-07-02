@@ -1,9 +1,8 @@
 ﻿import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
 import '../../Log/screens/daily_log_screen.dart';
@@ -29,8 +28,8 @@ import '../services/water_service.dart';
 import '../services/body_service.dart';
 import '../services/user_settings_service.dart';
 import '../services/goals_service.dart';
-import '../services/photo_log_service.dart';
 import '../../progress/screens/progress_screen.dart';
+import '../../scan/screens/scan_food_screen.dart';
 
 class _LoggedMeal {
   final String logId;
@@ -72,6 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime _date = DateTime.now();
   int _navIndex = 0;
   bool _logLoading = false;
+  bool _isScanMenuOpen = false;
 
   int _waterMl = 0;
   UserSettings _userSettings = UserSettings.defaults;
@@ -96,7 +96,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _weightDebounce;
 
   final _goalsService  = GoalsService();
-  final _photoService  = PhotoLogService();
 
   String _streakMotivation() {
     if (_streakDays == 0) return 'Log today to start your streak!';
@@ -545,90 +544,136 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
-  Future<void> _openPhotoLog() async {
-    final picker = ImagePicker();
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF8BC53F)),
-            title: const Text('Take Photo', style: TextStyle(fontWeight: FontWeight.w600)),
-            onTap: () => Navigator.pop(ctx, ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF8BC53F)),
-            title: const Text('Choose from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
-            onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-    if (source == null || !mounted) return;
-    final picked = await picker.pickImage(source: source, imageQuality: 80);
-    if (picked == null || !mounted) return;
-    final ok = await _photoService.uploadPhoto(_date, File(picked.path));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ok ? 'Photo logged!' : 'Failed to upload photo.'),
-        backgroundColor: ok ? const Color(0xFF8BC53F) : Colors.red,
-        duration: const Duration(seconds: 2),
-      ));
-    }
+  void _toggleScanMenu() {
+    setState(() => _isScanMenuOpen = !_isScanMenuOpen);
   }
 
-  void _showAddActionSheet() {
-    const mealDefs = [
-      (MealType.breakfast, 'Breakfast', '🌅'),
-      (MealType.lunch,     'Lunch',     '☀️'),
-      (MealType.dinner,    'Dinner',    '🌙'),
-      (MealType.snacks,    'Snacks',    '🍎'),
-    ];
-    showModalBottomSheet(
-      context: context,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+  void _closeScanMenu() {
+    if (_isScanMenuOpen) setState(() => _isScanMenuOpen = false);
+  }
+
+  void _onFoodLogTap() {
+    _closeScanMenu();
+    final hour = DateTime.now().hour;
+    MealType type;
+    String label, emoji;
+    if (hour >= 5 && hour < 11) {
+      type = MealType.breakfast; label = 'Breakfast'; emoji = '🌅';
+    } else if (hour >= 11 && hour < 16) {
+      type = MealType.lunch; label = 'Lunch'; emoji = '☀️';
+    } else if (hour >= 16 && hour < 21) {
+      type = MealType.dinner; label = 'Dinner'; emoji = '🌙';
+    } else {
+      type = MealType.snacks; label = 'Snacks'; emoji = '🍎';
+    }
+    _navigateToAddFood(type, label, emoji);
+  }
+
+  Future<void> _onScanFoodTap() async {
+    _closeScanMenu();
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ScanFoodScreen()),
+    );
+    if (mounted) _loadLog();
+  }
+
+  Widget _scanMenuOption({
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBg,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.10),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 40, height: 4,
-                decoration: BoxDecoration(color: const Color(0xFFE0E0E0), borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 16),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Log Food', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+              child: Icon(icon, color: iconColor, size: 30),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1B1B1B)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _scanMenuOverlay() {
+    return IgnorePointer(
+      ignoring: !_isScanMenuOpen,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOut,
+        opacity: _isScanMenuOpen ? 1 : 0,
+        child: GestureDetector(
+          onTap: _closeScanMenu,
+          behavior: HitTestBehavior.opaque,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: Container(
+              color: Colors.black.withValues(alpha: 0.18),
+              alignment: Alignment.bottomCenter,
+              padding: const EdgeInsets.only(bottom: 130),
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutBack,
+                scale: _isScanMenuOpen ? 1 : 0.85,
+                child: GestureDetector(
+                  onTap: () {},
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.max,
+                      children: [
+                        Expanded(
+                          child: _scanMenuOption(
+                            icon: Icons.restaurant_menu_rounded,
+                            iconColor: const Color(0xFF4A90D9),
+                            iconBg: const Color(0xFFE3F0FB),
+                            label: 'Food log',
+                            onTap: _onFoodLogTap,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: _scanMenuOption(
+                            icon: Icons.camera_alt_rounded,
+                            iconColor: const Color(0xFF2BB6C4),
+                            iconBg: const Color(0xFFDCF6F4),
+                            label: 'Scan food',
+                            onTap: _onScanFoodTap,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            ...mealDefs.map((def) {
-              final (type, label, emoji) = def;
-              return ListTile(
-                leading: Text(emoji, style: const TextStyle(fontSize: 22)),
-                title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _navigateToAddFood(type, label, emoji);
-                },
-              );
-            }),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF8BC53F), size: 26),
-              title: const Text('Log with Photo', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openPhotoLog();
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
+          ),
         ),
       ),
     );
@@ -972,53 +1017,59 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       extendBody: true,
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: const Color(0xFF8BC53F),
-          onRefresh: () async {
-            await Future.wait([
-              _loadLog(),
-              _loadWaterData(),
-              _loadProfileData(),
-              _computeStreak(),
-            ]);
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 16),
-                _header(),
-                const SizedBox(height: 14),
-                GestureDetector(onTap: _showStreakOverlay, child: _streakCard()),
-                const SizedBox(height: 16),
-                if (_logLoading)
-                  const LinearProgressIndicator(color: Color(0xFF8BC53F), backgroundColor: Color(0xFFE0F7F3)),
-                _calorieCard(),
-                const SizedBox(height: 16),
-                _mealsSection(),
-                const SizedBox(height: 16),
-                _AnimatedWaterCard(
-                  waterMl: _waterMl,
-                  goalMl: _userSettings.waterGoalMl,
-                  cupSizeMl: _userSettings.cupSizeMl,
-                  onTap: _openWaterScreen,
-                  onAddCup: _addCup,
+      body: Stack(
+        children: [
+          SafeArea(
+            child: RefreshIndicator(
+              color: const Color(0xFF8BC53F),
+              onRefresh: () async {
+                await Future.wait([
+                  _loadLog(),
+                  _loadWaterData(),
+                  _loadProfileData(),
+                  _computeStreak(),
+                ]);
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 16),
+                    _header(),
+                    const SizedBox(height: 14),
+                    GestureDetector(onTap: _showStreakOverlay, child: _streakCard()),
+                    const SizedBox(height: 16),
+                    if (_logLoading)
+                      const LinearProgressIndicator(color: Color(0xFF8BC53F), backgroundColor: Color(0xFFE0F7F3)),
+                    _calorieCard(),
+                    const SizedBox(height: 16),
+                    _mealsSection(),
+                    const SizedBox(height: 16),
+                    _AnimatedWaterCard(
+                      waterMl: _waterMl,
+                      goalMl: _userSettings.waterGoalMl,
+                      cupSizeMl: _userSettings.cupSizeMl,
+                      onTap: _openWaterScreen,
+                      onAddCup: _addCup,
+                    ),
+                    const SizedBox(height: 16),
+                    _goalProgressCard(),
+                    const SizedBox(height: 100),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                _goalProgressCard(),
-                const SizedBox(height: 100),
-              ],
+              ),
             ),
           ),
-        ),
+          Positioned.fill(child: _scanMenuOverlay()),
+        ],
       ),
       bottomNavigationBar: CustomBottomNav(
         currentIndex: _navIndex,
         onTap: _handleNavTap,
-        onAddTap: _showAddActionSheet,
+        onAddTap: _toggleScanMenu,
+        isMenuOpen: _isScanMenuOpen,
       ),
     );
   }

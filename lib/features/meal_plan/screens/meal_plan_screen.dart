@@ -4,7 +4,7 @@ import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import '../../nutration/services/goals_service.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
-import '../../../core/utils/add_food_sheet.dart';
+import '../../../core/widgets/scan_menu_overlay.dart';
 import '../../recipes/screens/recipes_screen.dart';
 import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
 import '../../chat/cubits/chat_sessions_cubit.dart' deferred as chat_sessions;
@@ -26,7 +26,7 @@ class MealPlanScreen extends StatefulWidget {
   State<MealPlanScreen> createState() => _MealPlanScreenState();
 }
 
-class _MealPlanScreenState extends State<MealPlanScreen> {
+class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
   static const _green = Color(0xFF78B13F);
   static const _gray = Color(0xFF718096);
   static const _bgGreen = Color(0xFFF3FFE4);
@@ -405,7 +405,9 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
+      body: Stack(
+        children: [
+          SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator(color: _green))
             : SingleChildScrollView(
@@ -434,9 +436,13 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                 ),
               ),
       ),
+          Positioned.fill(child: buildScanMenuOverlay()),
+        ],
+      ),
       bottomNavigationBar: CustomBottomNav(
         currentIndex: 2,
-        onAddTap: () => AddFoodSheet.show(context),
+        onAddTap: toggleScanMenu,
+        isMenuOpen: isScanMenuOpen,
         onTap: (i) async {
           if (i == 2) return;
           if (i == 0) {

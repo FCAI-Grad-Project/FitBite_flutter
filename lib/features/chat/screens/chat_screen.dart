@@ -6,7 +6,7 @@ import '../cubits/conversation_cubit.dart';
 import '../cubits/conversation_state.dart';
 import '../models/chat_models.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
-import '../../../core/utils/add_food_sheet.dart';
+import '../../../core/widgets/scan_menu_overlay.dart';
 import '../../recipes/screens/recipes_screen.dart' deferred as recipes_screen;
 import '../../meal_plan/screens/meal_plan_screen.dart' deferred as meal_plan_screen;
 
@@ -29,7 +29,7 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with ScanMenuMixin {
   final _textCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final _focusNode = FocusNode();
@@ -144,9 +144,12 @@ class _ChatScreenState extends State<ChatScreen> {
       bottomNavigationBar: CustomBottomNav(
         currentIndex: 3,
         onTap: _handleNavTap,
-        onAddTap: () => AddFoodSheet.show(context),
+        onAddTap: toggleScanMenu,
+        isMenuOpen: isScanMenuOpen,
       ),
-      body: BlocListener<ConversationCubit, ConversationState>(
+      body: Stack(
+        children: [
+          BlocListener<ConversationCubit, ConversationState>(
         listenWhen: (prev, curr) =>
             prev is ConversationReady &&
             curr is ConversationReady &&
@@ -189,6 +192,9 @@ class _ChatScreenState extends State<ChatScreen> {
             _buildInput(),
           ],
         ),
+      ),
+          Positioned.fill(child: buildScanMenuOverlay()),
+        ],
       ),
     );
   }
