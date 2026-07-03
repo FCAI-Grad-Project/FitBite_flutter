@@ -319,27 +319,70 @@ class AllergyService2 {
     {'id': 'cmqpcvfn000i4eqwy2rikvac', 'name': 'Soy', 'description': 'Soybeans and soy-derived products'},
   ];
 
+  // These have no call sites today, but resolve from _catalogCache first
+  // (real, current IDs) rather than commonAllergies (stale IDs from an old
+  // seed run) — matching the sibling AllergyService in the setup flow,
+  // which hit the exact "Foreign key constraint failed" bug this avoids.
   static String? getAllergyIdByName(String name) {
-    final allergy = commonAllergies.firstWhere(
-          (a) => a['name']?.toLowerCase() == name.toLowerCase(),
-      orElse: () => {},
-    );
-    return allergy['id'];
+    final source = _catalogCache ?? commonAllergies
+        .map((e) => Allergy2(id: e['id']!, name: e['name']!, description: e['description']))
+        .toList();
+    for (final a in source) {
+      if (a.name.toLowerCase() == name.toLowerCase()) return a.id;
+    }
+    return null;
   }
 
   static String getAllergyNameById(String id) {
-    final allergy = commonAllergies.firstWhere(
-          (a) => a['id'] == id,
-      orElse: () => {'name': id},
-    );
-    return allergy['name']!;
+    final source = _catalogCache ?? commonAllergies
+        .map((e) => Allergy2(id: e['id']!, name: e['name']!, description: e['description']))
+        .toList();
+    for (final a in source) {
+      if (a.id == id) return a.name;
+    }
+    return id;
   }
 
   // The user's own allergy list, read repeatedly by allergy_cubit.dart (3
   // call sites). Cached self-contained, invalidated on add/remove below.
   static List<UserAllergy2>? _cached;
 
-  static void clearCache() => _cached = null;
+  // The full allergy catalog (id/name/description) for the "pick an
+  // allergy" UI. `commonAllergies` above hardcodes IDs from an old seed
+  // run that don't match every environment's DB (addAllergy 404s with a
+  // foreign-key error against a re-seeded backend) — this fetches the
+  // live catalog from the server instead, so the IDs are always correct.
+  // Read-only reference data, cached for the app session.
+  static List<Allergy2>? _catalogCache;
+
+  static void clearCache() {
+    _cached = null;
+    _catalogCache = null;
+  }
+
+  // 📥 جلب كتالوج الحساسيات الكامل (بالـ IDs الحقيقية من السيرفر)
+  Future<List<Allergy2>> getAllergyCatalog() async {
+    final cached = _catalogCache;
+    if (cached != null) return cached;
+
+    final token = await _getToken();
+    if (token.isEmpty) throw Exception('User not authenticated');
+
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/users/allergies'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final body = jsonDecode(response.body);
+      final list = body['data']['allergies'] as List;
+      final catalog = list.map((e) => Allergy2.fromJson(e)).toList();
+      _catalogCache = catalog;
+      return catalog;
+    }
+    final error = jsonDecode(response.body);
+    throw Exception(error['message'] ?? 'Failed to fetch allergy catalog');
+  }
 
   Future<String> _getToken() async {
     final prefs = await SharedPreferences.getInstance();

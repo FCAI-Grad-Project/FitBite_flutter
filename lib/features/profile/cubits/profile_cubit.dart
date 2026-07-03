@@ -223,7 +223,9 @@ class ProfileCubit2 extends Cubit<ProfileState> {
         return 'Moderately Active (3-5 days/week)';
       case 'VERY_ACTIVE':
         return 'Very Active (6-7 days/week)';
-      case 'ATHLETE':
+      case 'EXTRA_ACTIVE':
+        return 'Athlete / Heavy Trainer';
+      case 'ATHLETE': // legacy value, kept in case any old stored profile still has it
         return 'Athlete / Heavy Trainer';
       default:
         return 'Moderately Active';

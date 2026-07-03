@@ -20,8 +20,19 @@ class MealPlanLandingScreen extends StatefulWidget {
 class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> with ScanMenuMixin {
   final _service = MealPlanService();
 
-  DateTime _startDate = DateTime.now();
-  DateTime _endDate = DateTime.now().add(const Duration(days: 6));
+  // Midnight-normalized, same as what showDatePicker returns when the user
+  // taps a date. Without this, defaulting to DateTime.now() (with a
+  // time-of-day component) let _startDate/_endDate end up with mismatched
+  // precision after picking just one of them, undercounting _planDays by
+  // one day in the UI (the dates actually sent to the backend were still
+  // correct, since _fmt() only sends Y-M-D — just the preview badge lied).
+  static DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  DateTime _startDate = _today();
+  DateTime _endDate = _today().add(const Duration(days: 6));
 
   bool _generating = false;
   bool _loadingPrev = false;
@@ -58,7 +69,12 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> with Scan
   Future<void> _loadPreviousPlan() async {
     setState(() => _loadingPrev = true);
     try {
-      final result = await _service.getMealPlans(page: 1, limit: 1);
+      // The API's own order isn't creation order (it's start_date), so
+      // fetch a real page and sort by createdAt ourselves — same pattern
+      // as meal_plan_screen.dart's plan restore and its "previous plans"
+      // sheet. limit: 1 would silently return the wrong plan (e.g. one
+      // with a later start_date but created earlier).
+      final result = await _service.getMealPlans(page: 1, limit: 50);
       if (result.plans.isEmpty) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -66,7 +82,9 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> with Scan
         );
         return;
       }
-      final plan = result.plans.first;
+      final sorted = List<MealPlan>.from(result.plans)
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final plan = sorted.first;
       final suggestions = await _service.getSuggestions(plan.id);
       if (!mounted) return;
       _openDayScreen(plan, suggestions);

@@ -1,27 +1,16 @@
-import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/features/profile/services/profile_service.dart';
-import 'package:app/core/constants/api_constants.dart';
-import 'package:app/core/services/api_client.dart';
 import '../helpers/test_auth.dart';
 
 /// See goals_service_test.dart for the real-network-in-flutter-test setup.
 ///
-/// AllergyService2.commonAllergies hardcodes IDs from some earlier seed run
-/// that no longer match this database (adding one 404s with a foreign-key
-/// error) — so this fetches a real ID from GET /api/users/allergies (the
-/// catalog endpoint the app itself doesn't currently call) instead of
-/// trusting that hardcoded list. The chosen allergy is normalized back to
-/// "not present" both before and after the test so it doesn't depend on —
-/// or permanently change — the seeded account's prior state.
-Future<String> _fetchRealAllergyId() async {
-  final uri = Uri.parse('${ApiConstants.baseUrl}/api/users/allergies');
-  final r = await ApiClient.get(uri);
-  final body = jsonDecode(r.body) as Map<String, dynamic>;
-  final list = (body['data'] as Map<String, dynamic>)['allergies'] as List;
-  return (list.first as Map<String, dynamic>)['id'] as String;
-}
-
+/// AllergyService2.commonAllergies hardcoded IDs from an old seed run that
+/// no longer match this database (adding one 404'd with a foreign-key
+/// error) — getAllergyCatalog() fixes that by fetching the live catalog
+/// from GET /api/users/allergies instead, so the IDs are always correct.
+/// The allergy picked from that catalog is normalized back to "not
+/// present" both before and after the add/remove test so it doesn't
+/// depend on — or permanently change — the seeded account's prior state.
 void main() {
   setUpAll(enableRealNetworkForTests);
   late String allergyId;
@@ -29,7 +18,17 @@ void main() {
   setUp(() async {
     AllergyService2.clearCache();
     await signInTestUser();
-    allergyId = await _fetchRealAllergyId();
+    final catalog = await AllergyService2().getAllergyCatalog();
+    allergyId = catalog.first.id;
+  });
+
+  test('getAllergyCatalog caches — second call returns the identical instance', () async {
+    final service = AllergyService2();
+    final first = await service.getAllergyCatalog();
+    final second = await service.getAllergyCatalog();
+
+    expect(first, isNotEmpty);
+    expect(identical(first, second), isTrue);
   });
 
   test('getAllergies caches — second call returns the identical instance', () async {
@@ -40,16 +39,21 @@ void main() {
     expect(identical(first, second), isTrue);
   });
 
-  test('clearCache forces a fresh fetch', () async {
+  test('clearCache forces a fresh fetch of both getAllergies and getAllergyCatalog', () async {
     final service = AllergyService2();
-    final first = await service.getAllergies();
-    AllergyService2.clearCache();
-    final second = await service.getAllergies();
+    final firstAllergies = await service.getAllergies();
+    final firstCatalog = await service.getAllergyCatalog();
 
-    expect(identical(first, second), isFalse);
+    AllergyService2.clearCache();
+
+    final secondAllergies = await service.getAllergies();
+    final secondCatalog = await service.getAllergyCatalog();
+
+    expect(identical(firstAllergies, secondAllergies), isFalse);
+    expect(identical(firstCatalog, secondCatalog), isFalse);
   });
 
-  test('addAllergy/removeAllergy invalidate the cache', () async {
+  test('addAllergy/removeAllergy invalidate the cache, using a real catalog ID', () async {
     final service = AllergyService2();
 
     final startState = await service.getAllergies();

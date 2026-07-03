@@ -43,38 +43,40 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
 
   List<FoodItem> get _allItems => _mealItems.values.expand((l) => l).toList();
 
+  // scaledKcal/etc. treat their argument as grams — quantity alone is only
+  // correct when unit == 'g', so every item goes through gramsFor first.
   int get _totalCal {
-    final ingCal = _allItems.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt());
+    final ingCal = _allItems.fold(0, (s, f) => s + f.scaledKcal(f.gramsFor(f.quantity, f.unit) ?? f.quantity).toInt());
     final mealCal = _mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.kcal);
     return ingCal + mealCal.toInt();
   }
 
   double get _totalProtein =>
-      _allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity)) +
+      _allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.protein);
 
   double get _totalFat =>
-      _allItems.fold(0.0, (s, f) => s + f.scaledFat(f.quantity)) +
+      _allItems.fold(0.0, (s, f) => s + f.scaledFat(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.fat);
 
   double get _totalCarb =>
-      _allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity)) +
+      _allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.carb);
 
   int _mealCal(MealType t) =>
-      _mealItems[t]!.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
+      _mealItems[t]!.fold(0, (s, f) => s + f.scaledKcal(f.gramsFor(f.quantity, f.unit) ?? f.quantity).toInt()) +
       _mealLogs[t]!.fold(0.0, (s, m) => s + m.kcal).toInt();
 
   double _mealProtein(MealType t) =>
-      _mealItems[t]!.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity)) +
+      _mealItems[t]!.fold(0.0, (s, f) => s + f.scaledProtein(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealLogs[t]!.fold(0.0, (s, m) => s + m.protein);
 
   double _mealCarb(MealType t) =>
-      _mealItems[t]!.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity)) +
+      _mealItems[t]!.fold(0.0, (s, f) => s + f.scaledCarbs(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealLogs[t]!.fold(0.0, (s, m) => s + m.carb);
 
   double _mealFat(MealType t) =>
-      _mealItems[t]!.fold(0.0, (s, f) => s + f.scaledFat(f.quantity)) +
+      _mealItems[t]!.fold(0.0, (s, f) => s + f.scaledFat(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealLogs[t]!.fold(0.0, (s, m) => s + m.fat);
 
   @override

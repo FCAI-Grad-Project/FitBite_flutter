@@ -3,7 +3,17 @@ import 'package:flutter/material.dart';
 class AllergiesSheet extends StatefulWidget {
   final List<String> selectedAllergies;
 
-  const AllergiesSheet({super.key, required this.selectedAllergies});
+  // Real allergy names from the server catalog (GET /api/users/allergies).
+  // When empty (offline/fetch failed), falls back to the hardcoded
+  // _fallbackCommon list below so the sheet still shows something, but
+  // that fallback risks offering names the server can't actually save.
+  final List<String> availableAllergyNames;
+
+  const AllergiesSheet({
+    super.key,
+    required this.selectedAllergies,
+    this.availableAllergyNames = const [],
+  });
 
   @override
   State<AllergiesSheet> createState() => _AllergiesSheetState();
@@ -12,24 +22,39 @@ class AllergiesSheet extends StatefulWidget {
 class _AllergiesSheetState extends State<AllergiesSheet> {
   static const Color primaryGreen = Color(0xFF5CB85C);
 
+  // Only used if availableAllergyNames couldn't be fetched.
+  static const _fallbackCommon = [
+    'Gluten', 'Dairy', 'Eggs', 'Soy', 'Peanuts', 'Fish', 'Shellfish', 'Nuts',
+  ];
+
   late List<String> _selected;
   String _activeCategory = 'Common';
 
   final List<String> categories = ['Common', 'Nuts', 'Dairy', 'Seafood'];
 
   List<String> _getFilteredAllergies() {
-    switch (_activeCategory) {
-      case 'Common':
-        return ['Gluten', 'Dairy', 'Eggs', 'Soy', 'Peanuts', 'Fish', 'Shellfish', 'Nuts'];
-      case 'Nuts':
-        return ['Nuts', 'Peanuts', 'Almond', 'Cashew', 'Walnut'];
-      case 'Dairy':
-        return ['Dairy', 'Lactose'];
-      case 'Seafood':
-        return ['Fish', 'Shellfish', 'Seafood'];
-      default:
-        return [];
+    // Candidate names per tab; each is intersected with the real catalog
+    // below so we never show something the server has no record for
+    // (e.g. "Almond"/"Lactose" aren't real Allergy rows — picking them
+    // used to silently fail to save with no error at all).
+    final candidates = switch (_activeCategory) {
+      'Common' => const ['Gluten', 'Dairy', 'Eggs', 'Soy', 'Peanuts', 'Fish', 'Shellfish', 'Nuts'],
+      'Nuts' => const ['Nuts', 'Peanuts', 'Almond', 'Cashew', 'Walnut'],
+      'Dairy' => const ['Dairy', 'Lactose'],
+      'Seafood' => const ['Fish', 'Shellfish', 'Seafood'],
+      _ => const <String>[],
+    };
+
+    if (widget.availableAllergyNames.isEmpty) {
+      // No catalog available — fall back to the old unfiltered behavior
+      // for 'Common' only, since that's the one tab known to roughly
+      // match the real catalog; other tabs stay empty rather than risk
+      // offering unsaveable names.
+      return _activeCategory == 'Common' ? _fallbackCommon : const [];
     }
+
+    final real = widget.availableAllergyNames.toSet();
+    return candidates.where(real.contains).toList();
   }
 
   @override

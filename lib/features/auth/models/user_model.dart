@@ -17,7 +17,9 @@ class UserModel {
     return UserModel(
       id: json['id'] ?? json['_id'] ?? '',
       email: json['email'] ?? '',
-      roleId: json['role_id'],
+      // Backend auth responses send `role` (e.g. "USER"/"ADMIN"), not
+      // `role_id` — this always parsed to null before.
+      roleId: json['role'] ?? json['role_id'],
       name: json['name'],
       profileImage: json['profile_image'],
     );
@@ -27,7 +29,7 @@ class UserModel {
     return {
       'id': id,
       'email': email,
-      'role_id': roleId,
+      'role': roleId,
       'name': name,
       'profile_image': profileImage,
     };

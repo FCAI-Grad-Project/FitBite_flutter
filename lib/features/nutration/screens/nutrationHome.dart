@@ -484,7 +484,13 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
           },
         ),
       ),
-    ).then((_) => cubit.loadLog());
+    );
+    // No cubit.loadLog() here: applyAddedFoodItems already updates state
+    // optimistically and fires its own (unawaited) logIngredient POSTs in
+    // the background. Reloading immediately after popping used to race
+    // against those in-flight POSTs — if the GET won, it would overwrite
+    // state with a server snapshot that didn't include the just-added
+    // item(s) yet, making them briefly vanish from the dashboard.
   }
 
   MealType _parseMealType(String s) {
@@ -1009,7 +1015,7 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
               children: List.generate(mealDefs.length, (i) {
                 final (type, label, emoji, imagePath, color) = mealDefs[i];
                 final kcal = state.mealItems[type]!
-                        .fold<int>(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
+                        .fold<int>(0, (s, f) => s + f.scaledKcal(f.gramsFor(f.quantity, f.unit) ?? f.quantity).toInt()) +
                     state.mealLogs[type]!.fold<int>(0, (s, m) => s + m.kcal.toInt());
                 final mealGoal = (state.calGoal * mealGoalFractions[type]!).round();
                 return Padding(

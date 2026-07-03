@@ -31,6 +31,17 @@ class DashboardCubit extends Cubit<DashboardState> {
 
   Timer? _weightDebounce;
 
+  // Ingredient IDs currently mid-POST for each meal type, keyed separately
+  // from FoodItem.logId (which is only set once the POST *response* comes
+  // back). Without this, calling applyLocalMealItems/applyAddedFoodItems
+  // twice for the same meal type before the first _syncLog's logIngredient
+  // call resolves would log the same pending item a second time, since
+  // logId == null wasn't enough on its own to tell "already saved" apart
+  // from "already being saved".
+  final Map<MealType, Set<String>> _pendingLogIds = {
+    for (final t in MealType.values) t: <String>{},
+  };
+
   /// Kicks off every initial load in parallel, same as the old initState.
   void init() {
     loadLog();
@@ -292,8 +303,22 @@ class DashboardCubit extends Cubit<DashboardState> {
 
   Future<void> addCup() async {
     final added = state.userSettings.cupSizeMl;
-    emit(state.copyWith(waterMl: state.waterMl + added));
-    await _waterService.addWater(state.date, added);
+    final before = state.waterMl;
+    emit(state.copyWith(waterMl: before + added));
+    final confirmedTotal = await _waterService.addWater(state.date, added);
+    if (isClosed) return;
+    if (confirmedTotal == null) {
+      // The write failed — roll back the optimistic increment instead of
+      // leaving the UI showing a total the server never recorded.
+      emit(state.copyWith(
+        waterMl: before,
+        syncErrorMessage: 'Failed to log water — please try again.',
+      ));
+    } else if (confirmedTotal != state.waterMl) {
+      // Reconcile to the server's actual total in case anything else
+      // changed it concurrently.
+      emit(state.copyWith(waterMl: confirmedTotal));
+    }
   }
 
   void setWaterFromScreen(int waterMl, UserSettings settings) {
@@ -461,11 +486,15 @@ class DashboardCubit extends Cubit<DashboardState> {
   }
 
   Future<void> _syncLog(MealType type, List<FoodItem> oldItems, List<FoodItem> newItems) async {
+    final pending = _pendingLogIds[type]!;
     final oldIngredientIds = oldItems.where((i) => i.logId != null).map((i) => i.id).toSet();
-    final toLog = newItems.where((i) => i.logId == null && !oldIngredientIds.contains(i.id)).toList();
+    final toLog = newItems
+        .where((i) => i.logId == null && !oldIngredientIds.contains(i.id) && !pending.contains(i.id))
+        .toList();
     debugPrint('_syncLog: ${toLog.length} new items to log for $type');
 
     for (final item in toLog) {
+      pending.add(item.id);
       debugPrint('Logging: ${item.name} | id=${item.id} | qty=${item.quantity} | unit=${item.unit}');
       try {
         final result = await _logService.logIngredient(
@@ -484,6 +513,8 @@ class DashboardCubit extends Cubit<DashboardState> {
             syncErrorMessage: 'Failed to save ${item.name}: ${e.toString().replaceAll('Exception: ', '')}',
           ));
         }
+      } finally {
+        pending.remove(item.id);
       }
     }
 

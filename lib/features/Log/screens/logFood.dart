@@ -29,7 +29,7 @@ class FoodLogScreen extends StatefulWidget {
     required this.mealEmoji,
     required this.items,
     this.logDate,
-    this.tabs = const ['Ingredients', 'My Food', 'Meals', 'Favourites'],
+    this.tabs = const ['Ingredients', 'Recent', 'Meals', 'Favourites'],
     this.onDone,
     this.onScanCamera,
     this.addButtonColor = const Color(0xFF2DC5A2),
@@ -372,11 +372,11 @@ class _FoodLogScreenState extends State<FoodLogScreen>
                     ? _ErrorState(message: _errorMessage!, onRetry: _loadIngredients)
                     : _FoodList(items: _currentList, addButtonColor: widget.addButtonColor, onItemTap: _openFoodDetails, onAddPressed: _openFoodDetails, hasMore: _hasMore, isLoadingMore: _isLoadingMore, onLoadMore: _loadMoreIngredients),
 
-                // 'My Food' Tab
-                _MyFoodTabContent(
-                  logDate: widget.logDate,
-                  mealTitle: _mealTitle,
-                  onItemLogged: _onExternalItemLogged,
+                // 'Recent' Tab
+                _RecentIngredientsTabContent(
+                  addButtonColor: widget.addButtonColor,
+                  onItemTap: _openFoodDetails,
+                  onAddPressed: _openFoodDetails,
                 ),
 
                 // 'Meals' Tab
@@ -1236,73 +1236,28 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
   }
 }
 
-// ── My Food (History) Tab ─────────────────────────────────────────────────────
+// ── Recent Ingredients Tab ────────────────────────────────────────────────────
 
-class _HistoryItem {
-  final String id;
-  final String originalId; // actual meal.id or ingredient.id for re-logging
-  final bool isMeal;
-  final String name;
-  final String? mealType;
-  final DateTime logDate;
-  final DateTime createdAt;
-  final double calories;
-  final double protein;
-  final double carbs;
-  final double fat;
-  final double? quantity;
-  final String? unit;
-  final String? emoji;
+class _RecentIngredientsTabContent extends StatefulWidget {
+  final Color addButtonColor;
+  final ValueChanged<FoodItem> onItemTap;
+  final ValueChanged<FoodItem> onAddPressed;
 
-  const _HistoryItem({
-    required this.id,
-    required this.originalId,
-    required this.isMeal,
-    required this.name,
-    required this.mealType,
-    required this.logDate,
-    required this.createdAt,
-    required this.calories,
-    required this.protein,
-    required this.carbs,
-    required this.fat,
-    this.quantity,
-    this.unit,
-    this.emoji,
+  const _RecentIngredientsTabContent({
+    required this.addButtonColor,
+    required this.onItemTap,
+    required this.onAddPressed,
   });
-}
-
-class _MyFoodTabContent extends StatefulWidget {
-  final DateTime? logDate;
-  final String mealTitle;
-  final void Function(String name, double kcal)? onItemLogged;
-  const _MyFoodTabContent({this.logDate, this.mealTitle = 'Meal', this.onItemLogged});
 
   @override
-  State<_MyFoodTabContent> createState() => _MyFoodTabContentState();
+  State<_RecentIngredientsTabContent> createState() => _RecentIngredientsTabContentState();
 }
 
-class _MyFoodTabContentState extends State<_MyFoodTabContent> {
-  final _logService = LogService();
+class _RecentIngredientsTabContentState extends State<_RecentIngredientsTabContent> {
   final _ingredientService = IngredientService();
-  List<_HistoryItem> _items = [];
+  List<FoodItem> _items = [];
   bool _loading = true;
   String? _error;
-  final Set<String> _reloggedIds = {};
-
-  static const _typeColors = {
-    'BREAKFAST': Color(0xFFFF8C42),
-    'LUNCH':     Color(0xFF2DC5A2),
-    'DINNER':    Color(0xFF7E57C2),
-    'SNACK':     Color(0xFFEC407A),
-  };
-
-  static const _typeIcons = {
-    'BREAKFAST': Icons.wb_sunny_rounded,
-    'LUNCH':     Icons.restaurant_rounded,
-    'DINNER':    Icons.nights_stay_rounded,
-    'SNACK':     Icons.cookie_outlined,
-  };
 
   @override
   void initState() {
@@ -1313,176 +1268,12 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final results = await Future.wait([
-        _logService.getMealHistory(),
-        _logService.getIngredientHistory(),
-      ]);
-
-      final mealHistory = (results[0]['history'] as List? ?? []).cast<Map<String, dynamic>>();
-      final ingredientHistory = (results[1]['history'] as List? ?? []).cast<Map<String, dynamic>>();
-
-      final items = <_HistoryItem>[];
-
-      for (final h in mealHistory) {
-        final meal = h['meal'] as Map<String, dynamic>? ?? {};
-        final dailyLog = h['daily_log'] as Map<String, dynamic>? ?? {};
-        final protein = (meal['protein_grams'] ?? 0).toDouble();
-        final carbs   = (meal['carb_grams']    ?? 0).toDouble();
-        final fat     = (meal['fat_grams']      ?? 0).toDouble();
-        final mul     = (h['portion_multiplier'] ?? 1).toDouble();
-        items.add(_HistoryItem(
-          id:         h['id']?.toString() ?? '',
-          originalId: meal['id']?.toString() ?? '',
-          isMeal:     true,
-          name:       meal['name']?.toString() ?? '',
-          mealType:   h['meal_type']?.toString(),
-          logDate:    DateTime.tryParse(dailyLog['date']?.toString() ?? '') ?? DateTime.now(),
-          createdAt:  DateTime.tryParse(h['created_at']?.toString() ?? '') ?? DateTime.now(),
-          calories:   (protein * 4 + carbs * 4 + fat * 9) * mul,
-          protein:    protein * mul,
-          carbs:      carbs   * mul,
-          fat:        fat     * mul,
-        ));
-      }
-
-      for (final h in ingredientHistory) {
-        final ing      = h['ingredient'] as Map<String, dynamic>? ?? {};
-        final dailyLog = h['daily_log']  as Map<String, dynamic>? ?? {};
-        final qty      = (h['quantity'] ?? 100).toDouble();
-        final factor   = qty / 100;
-        items.add(_HistoryItem(
-          id:         h['id']?.toString() ?? '',
-          originalId: ing['id']?.toString() ?? h['ingredient_id']?.toString() ?? '',
-          isMeal:     false,
-          name:       ing['name']?.toString() ?? '',
-          mealType:   null,
-          logDate:    DateTime.tryParse(dailyLog['date']?.toString() ?? '') ?? DateTime.now(),
-          createdAt:  DateTime.tryParse(h['created_at']?.toString() ?? '') ?? DateTime.now(),
-          calories:   (ing['calories_per_100g'] ?? 0).toDouble() * factor,
-          protein:    (ing['protein_per_100g']  ?? 0).toDouble() * factor,
-          carbs:      (ing['carbs_per_100g']    ?? 0).toDouble() * factor,
-          fat:        (ing['fat_per_100g']      ?? 0).toDouble() * factor,
-          quantity:   qty,
-          unit:       h['unit']?.toString(),
-          emoji:      ing['emoji']?.toString(),
-        ));
-      }
-
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      // Deduplicate by originalId — keep the most recent entry per item
-      final seen = <String>{};
-      final distinct = items.where((i) => seen.add(i.originalId)).toList();
-      if (mounted) setState(() => _items = distinct);
+      final items = await _ingredientService.getRecentIngredients();
+      if (mounted) setState(() => _items = items);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString().replaceAll('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  String _dateLabel(DateTime date) {
-    final now   = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final d     = DateTime(date.year, date.month, date.day);
-    final diff  = today.difference(d).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    final weekday = weekdays[date.weekday - 1];
-    return '$weekday, ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';
-  }
-
-  String _toApiMealType(String title) {
-    switch (title.toLowerCase()) {
-      case 'breakfast': return 'BREAKFAST';
-      case 'lunch':     return 'LUNCH';
-      case 'dinner':    return 'DINNER';
-      case 'snack':
-      case 'snacks':    return 'SNACK';
-      default:          return 'BREAKFAST';
-    }
-  }
-
-  Future<void> _openHistoryDetails(_HistoryItem item) async {
-    if (item.originalId.isEmpty) return;
-
-    if (!item.isMeal) {
-      // Fetch full ingredient or reconstruct from history data
-      FoodItem foodItem;
-      try {
-        foodItem = await _ingredientService.getIngredientById(item.originalId);
-      } catch (_) {
-        final qty = item.quantity ?? 100;
-        final factor = qty > 0 ? 100.0 / qty : 1.0;
-        foodItem = FoodItem(
-          id: item.originalId,
-          name: item.name,
-          kcalPer100: item.calories * factor,
-          proteinPer100: item.protein * factor,
-          carbsPer100: item.carbs * factor,
-          fatPer100: item.fat * factor,
-          unit: item.unit ?? 'g',
-          quantity: qty,
-        );
-      }
-      if (!mounted) return;
-      detail.FoodDetailSheet.show(
-        context: context,
-        item: foodItem,
-        mealName: widget.mealTitle,
-        accentColor: const Color(0xFF2DC5A2),
-        onSaveToMeal: (item, qty) {},
-        onSaveWithMealType: (updatedItem, qty, _) async {
-          await _logService.logIngredient(
-            date: widget.logDate ?? DateTime.now(),
-            ingredientId: updatedItem.id,
-            quantity: qty,
-            unit: updatedItem.unit,
-            mealType: _toApiMealType(widget.mealTitle),
-          );
-          if (mounted) {
-            setState(() => _reloggedIds.add(item.originalId));
-            widget.onItemLogged?.call(item.name, item.calories);
-          }
-        },
-      );
-    } else {
-      // Meal history — show portion sheet
-      if (!mounted) return;
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (sheetCtx) => _MealLogSheet(
-          name: item.name,
-          calories: item.calories,
-          proteinGrams: item.protein,
-          carbGrams: item.carbs,
-          fatGrams: item.fat,
-          onLog: (portion) async {
-            Navigator.pop(sheetCtx);
-            try {
-              await _logService.logMeal(
-                date: widget.logDate ?? DateTime.now(),
-                mealId: item.originalId,
-                mealType: item.mealType ?? _toApiMealType(widget.mealTitle),
-                portionMultiplier: portion,
-              );
-              if (mounted) {
-                setState(() => _reloggedIds.add(item.originalId));
-                widget.onItemLogged?.call(item.name, item.calories);
-              }
-            } catch (e) {
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(e.toString().replaceAll('Exception: ', '')),
-                  backgroundColor: Colors.red,
-                ));
-              }
-            }
-          },
-        ),
-      );
     }
   }
 
@@ -1497,10 +1288,10 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
           children: [
             Icon(Icons.history_rounded, size: 52, color: Colors.grey[300]),
             const SizedBox(height: 12),
-            const Text('No food history yet',
+            const Text('No recent ingredients yet',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.grey)),
             const SizedBox(height: 6),
-            const Text('Logged meals and ingredients will appear here',
+            const Text('Ingredients you use will appear here',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: Colors.grey)),
           ],
@@ -1508,93 +1299,14 @@ class _MyFoodTabContentState extends State<_MyFoodTabContent> {
       );
     }
 
-    // Group by date label
-    final grouped = <String, List<_HistoryItem>>{};
-    for (final item in _items) {
-      grouped.putIfAbsent(_dateLabel(item.logDate), () => []).add(item);
-    }
-
     return RefreshIndicator(
       onRefresh: _load,
       color: const Color(0xFF8BC53F),
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 16),
-        children: [
-          for (final entry in grouped.entries) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(entry.key,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-            ),
-            for (int i = 0; i < entry.value.length; i++) ...[
-              _buildHistoryCard(entry.value[i]),
-              if (i < entry.value.length - 1)
-                const Divider(height: 1, indent: 74, endIndent: 16),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHistoryCard(_HistoryItem item) {
-    final accent = item.isMeal
-        ? (_typeColors[item.mealType?.toUpperCase()] ?? const Color(0xFF8E24AA))
-        : const Color(0xFF2DC5A2);
-    final icon = item.isMeal
-        ? (_typeIcons[item.mealType?.toUpperCase()] ?? Icons.restaurant_menu_rounded)
-        : Icons.grain_rounded;
-    final qtyLabel = item.quantity != null
-        ? '${item.quantity!.toInt()} ${item.unit ?? 'g'}'
-        : null;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          item.emoji != null && item.emoji!.isNotEmpty
-              ? SizedBox(
-                  width: 46, height: 46,
-                  child: Center(child: Text(item.emoji!, style: const TextStyle(fontSize: 30))),
-                )
-              : Container(
-                  width: 46, height: 46,
-                  decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
-                  child: Icon(icon, size: 22, color: accent),
-                ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.name,
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-                const SizedBox(height: 2),
-                if (item.mealType != null)
-                  Text(item.mealType!, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                if (qtyLabel != null)
-                  Text(qtyLabel, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text('${item.calories.toInt()} kcal',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
-          const SizedBox(width: 12),
-          GestureDetector(
-            onTap: () => _openHistoryDetails(item),
-            child: Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF8BC53F), width: 1.5),
-                color: Colors.transparent,
-              ),
-              child: const Icon(Icons.add, color: Color(0xFF8BC53F), size: 20),
-            ),
-          ),
-        ],
+      child: _FoodList(
+        items: _items,
+        addButtonColor: widget.addButtonColor,
+        onItemTap: widget.onItemTap,
+        onAddPressed: widget.onAddPressed,
       ),
     );
   }

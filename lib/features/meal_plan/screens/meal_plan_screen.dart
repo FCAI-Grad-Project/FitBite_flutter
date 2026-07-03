@@ -304,10 +304,17 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
           ),
         ),
       );
-      // Reload entries after returning so a newly added replacement meal appears
+      // Reload entries after returning so a newly added replacement meal
+      // appears. Only drop the one mealType slot that was replaced —
+      // clearing the whole date here previously wiped every other meal
+      // planned for that day if the reload below silently failed
+      // (getMealEntries swallows errors and returns []), leaving them
+      // stuck showing "Not Planned" even though they still exist
+      // server-side. _loadEntriesFor merges by (date, mealType) key, so
+      // it doesn't need the slot pre-cleared to pick up the replacement.
       if (!mounted) return;
-      _entries.remove(_dateKey(date));
-      _plannedDisplay.remove(_dateKey(date));
+      _entries[_dateKey(date)]?.remove(mealType);
+      _plannedDisplay[_dateKey(date)]?.remove(mealType);
       _deletedSlots[planId]?.remove(slot);
       await _loadEntriesFor(planId);
       if (mounted) setState(() {});

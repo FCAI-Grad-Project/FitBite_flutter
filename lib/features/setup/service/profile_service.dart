@@ -164,6 +164,9 @@ class AvatarService {
 class AllergyService {
   final String baseUrl = ApiConstants.baseUrl;
 
+  // Hardcoded fallback with IDs from an old seed run — kept only as a
+  // last resort if getAllergyCatalog() hasn't loaded yet (e.g. offline).
+  // Prefer _catalogCache below, which has the real, current IDs.
   static const List<Map<String, String>> commonAllergies = [
     {'id': 'cmqpcvqfe000b4eqwhkvgi502', 'name': 'Gluten', 'description': 'Wheat, barley, rye, and related grains'},
     {'id': 'cmqpcvqfe000c4eqwexb9fy3n', 'name': 'Eggs', 'description': 'Hen eggs and egg-derived products'},
@@ -175,8 +178,15 @@ class AllergyService {
     {'id': 'cmqpcvfn000i4eqwy2rikvac', 'name': 'Soy', 'description': 'Soybeans and soy-derived products'},
   ];
 
+  // The real catalog fetched from the server (correct, current IDs).
+  // Populated by getAllergyCatalog(), read synchronously by
+  // getAllergyIdByName/getAllergyNameById below so existing call sites
+  // (which aren't async) keep working once this has loaded.
+  static List<Map<String, String>>? _catalogCache;
+
   static String? getAllergyIdByName(String name) {
-    final allergy = commonAllergies.firstWhere(
+    final source = _catalogCache ?? commonAllergies;
+    final allergy = source.firstWhere(
           (a) => a['name']?.toLowerCase() == name.toLowerCase(),
       orElse: () => {},
     );
@@ -184,7 +194,8 @@ class AllergyService {
   }
 
   static String getAllergyNameById(String id) {
-    final allergy = commonAllergies.firstWhere(
+    final source = _catalogCache ?? commonAllergies;
+    final allergy = source.firstWhere(
           (a) => a['id'] == id,
       orElse: () => {'name': id},
     );
@@ -194,6 +205,36 @@ class AllergyService {
   Future<String> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('access_token') ?? '';
+  }
+
+  // 📥 جلب كتالوج الحساسيات الحقيقي من السيرفر (IDs صحيحة)
+  Future<List<Map<String, String>>> getAllergyCatalog() async {
+    final cached = _catalogCache;
+    if (cached != null) return cached;
+
+    final token = await _getToken();
+    if (token.isEmpty) throw Exception('User not authenticated');
+
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/users/allergies'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final body = jsonDecode(response.body);
+      final list = body['data']['allergies'] as List;
+      final catalog = list
+          .map((e) => {
+                'id': (e['id'] ?? '').toString(),
+                'name': (e['name'] ?? '').toString(),
+                'description': (e['description'] ?? '').toString(),
+              })
+          .toList();
+      _catalogCache = catalog;
+      return catalog;
+    }
+    final error = jsonDecode(response.body);
+    throw Exception(error['message'] ?? 'Failed to fetch allergy catalog');
   }
 
   Future<void> addAllergy(String allergyId, String severity) async {

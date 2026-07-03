@@ -114,15 +114,23 @@ class DashboardState {
 
   List<FoodItem> get allItems => mealItems.values.expand((l) => l).toList();
 
+  // scaledKcal/scaledProtein/etc. treat their argument as grams — quantity
+  // alone is only correct when unit == 'g'. Every logged item must go
+  // through gramsFor(quantity, unit) first, same as logFood.dart and
+  // food_details_sheet.dart already do.
   int get totalCal {
-    final ingredientCal = allItems.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt());
+    final ingredientCal = allItems.fold(
+        0, (s, f) => s + f.scaledKcal(f.gramsFor(f.quantity, f.unit) ?? f.quantity).toInt());
     final mealCal = mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.kcal);
     return ingredientCal + mealCal.toInt();
   }
 
-  double get totalProtein => allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity));
-  double get totalFat => allItems.fold(0.0, (s, f) => s + f.scaledFat(f.quantity));
-  double get totalCarb => allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity));
+  double get totalProtein =>
+      allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.gramsFor(f.quantity, f.unit) ?? f.quantity));
+  double get totalFat =>
+      allItems.fold(0.0, (s, f) => s + f.scaledFat(f.gramsFor(f.quantity, f.unit) ?? f.quantity));
+  double get totalCarb =>
+      allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.gramsFor(f.quantity, f.unit) ?? f.quantity));
 
   DashboardState copyWith({
     DateTime? date,

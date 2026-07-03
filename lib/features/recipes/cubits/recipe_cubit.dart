@@ -11,6 +11,13 @@ class MealsCubit extends Cubit<MealsState> {
   static const int _typePageLimit = 10;
   static const int _searchPageLimit = 10;
 
+  // Bumped by every search()/goToSearchPage() call so a slower, older
+  // request can tell it's been superseded and must not overwrite state
+  // with its (now stale) results — without this, typing "chicken" then
+  // quickly "chicken soup" could show "chicken"'s results/pagination if
+  // its response happened to arrive after "chicken soup"'s.
+  int _searchRequestId = 0;
+
   MealsCubit({required this.service}) : super(const MealsInitial());
 
   Future<void> loadMeals({
@@ -152,6 +159,7 @@ class MealsCubit extends Cubit<MealsState> {
       minCoverage: minCoverage,
     );
 
+    final requestId = ++_searchRequestId;
     emit(current.copyWith(isSearching: true, activeFilters: filters));
 
     try {
@@ -163,6 +171,7 @@ class MealsCubit extends Cubit<MealsState> {
         tags: filters.tags,
         minCoverage: filters.minCoverage,
       );
+      if (requestId != _searchRequestId) return; // superseded by a newer search
       final latest = state;
       if (latest is! MealsLoaded) return;
       emit(latest.copyWith(
@@ -171,6 +180,7 @@ class MealsCubit extends Cubit<MealsState> {
         isSearching: false,
       ));
     } catch (e) {
+      if (requestId != _searchRequestId) return;
       final latest = state;
       if (latest is MealsLoaded) {
         emit(latest.copyWith(isSearching: false));
@@ -184,6 +194,7 @@ class MealsCubit extends Cubit<MealsState> {
     if (current is! MealsLoaded) return;
     if (current.activeFilters.isEmpty) return;
 
+    final requestId = ++_searchRequestId;
     emit(current.copyWith(isSearching: true));
 
     try {
@@ -195,6 +206,7 @@ class MealsCubit extends Cubit<MealsState> {
         tags: current.activeFilters.tags,
         minCoverage: current.activeFilters.minCoverage,
       );
+      if (requestId != _searchRequestId) return;
       final latest = state;
       if (latest is! MealsLoaded) return;
       emit(latest.copyWith(
@@ -203,6 +215,7 @@ class MealsCubit extends Cubit<MealsState> {
         isSearching: false,
       ));
     } catch (e) {
+      if (requestId != _searchRequestId) return;
       final latest = state;
       if (latest is MealsLoaded) {
         emit(latest.copyWith(isSearching: false));
