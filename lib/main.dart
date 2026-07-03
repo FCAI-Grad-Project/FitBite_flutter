@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/notification_service.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/services/dashboard_preload_cache.dart';
 import 'features/auth/screens/login.dart';
 import 'features/auth/services/auth.dart';
 import 'features/nutration/screens/nutrationHome.dart';
@@ -12,6 +13,12 @@ import 'features/setup/service/profile_service.dart';
 import 'features/profile/cubits/profile_cubit.dart';
 import 'features/profile/cubits/allergy_cubit.dart';
 import 'features/profile/services/profile_service.dart';
+import 'features/Log/services/log_service.dart';
+import 'features/nutration/services/water_service.dart';
+import 'features/nutration/services/user_settings_service.dart';
+import 'features/nutration/services/goals_service.dart';
+import 'features/nutration/services/body_service.dart';
+import 'features/setup/models/profile_models.dart' show UserProfileData;
 
 // Only loaded when the user actually reaches these screens
 import 'features/onboarding/screens/intro_screens.dart' deferred as intro;
@@ -71,10 +78,46 @@ class _StartupScreen extends StatefulWidget {
 }
 
 class _StartupScreenState extends State<_StartupScreen> {
+  // Keeps the branded splash on screen for at least this long on every
+  // launch, even when the session check resolves near-instantly, so it
+  // reads as an intentional splash rather than a flash.
+  final Future<void> _minSplashDone =
+      Future.delayed(const Duration(milliseconds: 1000));
+
   @override
   void initState() {
     super.initState();
     _checkSession();
+  }
+
+  /// Best-effort warm-up of the dashboard's first-load data while the splash
+  /// is showing, so HomeScreen can paint fully populated on its very first
+  /// frame instead of re-fetching everything from a blank state. Failures
+  /// are swallowed — HomeScreen just falls back to its own normal fetch.
+  Future<void> _preloadDashboard() async {
+    try {
+      final today = DateTime.now();
+      final results = await Future.wait([
+        LogService().getLogByDate(today),
+        WaterService().getWaterForDate(today),
+        UserSettingsService().getSettings(),
+        ProfileService().getMe(),
+        GoalsService().getGoals(),
+        BodyService().getBodyForDate(today),
+      ]).timeout(const Duration(seconds: 4));
+
+      DashboardPreloadCache.store(
+        date: today,
+        log: results[0] as Map<String, dynamic>,
+        waterMl: results[1] as int,
+        settings: results[2] as UserSettings,
+        profile: results[3] as UserProfileData,
+        goals: results[4] as UserGoals?,
+        bodyEntry: results[5] as BodyLogEntry?,
+      );
+    } catch (_) {
+      // Network hiccup or slow backend — HomeScreen fetches normally.
+    }
   }
 
   Future<void> _checkSession() async {
@@ -98,45 +141,71 @@ class _StartupScreenState extends State<_StartupScreen> {
       return;
     }
 
+    // `checkProfileExists` returns null for a genuine 401/404 (token
+    // rejected by the server) but *throws* on a transient network failure
+    // (timeout, DNS hiccup, backend briefly unreachable — common on a
+    // LAN-IP baseUrl right after the phone reconnects to Wi-Fi). Treat both
+    // the same way below and try a refresh before giving up, instead of
+    // bouncing straight to the login screen for a blip that has nothing to
+    // do with the stored token actually being invalid.
+    bool? profileExists;
     try {
-      final profileExists = await ProfileService().checkProfileExists(accessToken);
-      if (!mounted) return;
-
-      if (profileExists == null) {
-        final refreshed = await AuthService().tryTokenRefresh();
-        if (!mounted) return;
-
-        if (!refreshed) {
-          await prefs.remove('access_token');
-          _goToLogin();
-          return;
-        }
-
-        final newToken = prefs.getString('access_token') ?? '';
-        final profileExistsAfterRefresh =
-            await ProfileService().checkProfileExists(newToken);
-        if (!mounted) return;
-
-        if (profileExistsAfterRefresh == true) {
-          _goToHome();
-        } else if (profileExistsAfterRefresh == false) {
-          await _goToProfileSetup();
-        } else {
-          await prefs.remove('access_token');
-          _goToLogin();
-        }
-      } else if (profileExists) {
-        _goToHome();
-      } else {
-        await _goToProfileSetup();
-      }
+      profileExists = await ProfileService().checkProfileExists(accessToken);
     } catch (_) {
-      if (!mounted) return;
+      profileExists = null;
+    }
+    if (!mounted) return;
+
+    if (profileExists == true) {
+      _goToHome();
+      return;
+    }
+    if (profileExists == false) {
+      await _goToProfileSetup();
+      return;
+    }
+
+    bool refreshed;
+    try {
+      refreshed = await AuthService().tryTokenRefresh();
+    } catch (_) {
+      // Refresh call itself couldn't reach the server — don't punish the
+      // user for a network problem. Go to Home optimistically; in-app API
+      // calls already refresh/retry on a real 401 via ApiClient.
+      _goToHome();
+      return;
+    }
+    if (!mounted) return;
+
+    if (!refreshed) {
+      await prefs.remove('access_token');
+      _goToLogin();
+      return;
+    }
+
+    final newToken = prefs.getString('access_token') ?? '';
+    bool? profileExistsAfterRefresh;
+    try {
+      profileExistsAfterRefresh = await ProfileService().checkProfileExists(newToken);
+    } catch (_) {
+      _goToHome();
+      return;
+    }
+    if (!mounted) return;
+
+    if (profileExistsAfterRefresh == true) {
+      _goToHome();
+    } else if (profileExistsAfterRefresh == false) {
+      await _goToProfileSetup();
+    } else {
+      await prefs.remove('access_token');
       _goToLogin();
     }
   }
 
-  void _goToHome() {
+  Future<void> _goToHome() async {
+    await Future.wait([_preloadDashboard(), _minSplashDone]);
+    if (!mounted) return;
     NotificationService.applyFromServer(); // fire-and-forget: schedule reminders
     Navigator.pushReplacement(
       context,
@@ -145,7 +214,7 @@ class _StartupScreenState extends State<_StartupScreen> {
   }
 
   Future<void> _goToProfileSetup() async {
-    await setup.loadLibrary();
+    await Future.wait([setup.loadLibrary(), _minSplashDone]);
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -153,7 +222,9 @@ class _StartupScreenState extends State<_StartupScreen> {
     );
   }
 
-  void _goToLogin() {
+  Future<void> _goToLogin() async {
+    await _minSplashDone;
+    if (!mounted) return;
     NotificationService.cancelAllReminders(); // clear reminders when logged out
     Navigator.pushReplacement(
       context,
@@ -163,9 +234,17 @@ class _StartupScreenState extends State<_StartupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
+      backgroundColor: Colors.white,
       body: Center(
-        child: CircularProgressIndicator(color: Color(0xFF2DC5A2)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset('assets/images/Splash Logo.png', width: 220),
+            const SizedBox(height: 40),
+            const CircularProgressIndicator(color: Color(0xFF2DC5A2)),
+          ],
+        ),
       ),
     );
   }

@@ -30,6 +30,7 @@ import '../services/user_settings_service.dart';
 import '../services/goals_service.dart';
 import '../../progress/screens/progress_screen.dart';
 import '../../scan/screens/scan_food_screen.dart';
+import '../../../core/services/dashboard_preload_cache.dart';
 
 class _LoggedMeal {
   final String logId;
@@ -376,26 +377,39 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadSettings() async {
-    final settings = await _settingsService.getSettings();
+    final settings = DashboardPreloadCache.takeSettings() ??
+        await _settingsService.getSettings();
     if (mounted) setState(() => _userSettings = settings);
   }
 
   Future<void> _loadWaterData() async {
-    final waterMl = await _waterService.getWaterForDate(_date);
+    final waterMl = DashboardPreloadCache.takeWater(_date) ??
+        await _waterService.getWaterForDate(_date);
     if (mounted) setState(() => _waterMl = waterMl);
   }
 
 
   Future<void> _loadProfileData() async {
     try {
-      final results = await Future.wait([
-        ProfileService().getMe(),
-        _goalsService.getGoals(),
-        BodyService().getBodyForDate(_date),
-      ]);
-      final profile   = results[0] as dynamic;
-      final goals     = results[1] as UserGoals?;
-      final bodyEntry = results[2] as BodyLogEntry?;
+      dynamic profile;
+      UserGoals? goals;
+      BodyLogEntry? bodyEntry;
+
+      final cached = DashboardPreloadCache.takeProfileBundle(_date);
+      if (cached != null) {
+        profile = cached.$1;
+        goals = cached.$2;
+        bodyEntry = cached.$3;
+      } else {
+        final results = await Future.wait([
+          ProfileService().getMe(),
+          _goalsService.getGoals(),
+          BodyService().getBodyForDate(_date),
+        ]);
+        profile = results[0] as dynamic;
+        goals = results[1] as UserGoals?;
+        bodyEntry = results[2] as BodyLogEntry?;
+      }
       if (!mounted) return;
 
       // Prefer goals-API targets; fall back to tdee_estimate ± offset; then 2000
@@ -812,7 +826,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadLog() async {
     setState(() => _logLoading = true);
     try {
-      final log = await _logService.getLogByDate(_date);
+      final log = DashboardPreloadCache.takeLog(_date) ??
+          await _logService.getLogByDate(_date);
 
       final newMealItems = {
         MealType.breakfast: <FoodItem>[],
