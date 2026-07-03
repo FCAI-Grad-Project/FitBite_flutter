@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../models/food_item.dart';
 import '../models/meal_model.dart';
 import '../services/ingredient_service.dart';
@@ -821,8 +823,11 @@ class _MealCardState extends State<_MealCard> {
           // Meal photo or colored icon circle
           ClipOval(
             child: widget.meal.photoUrl != null && widget.meal.photoUrl!.isNotEmpty
-              ? Image.network(widget.meal.photoUrl!, width: 46, height: 46, fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
+              ? CachedNetworkImage(
+                  imageUrl: widget.meal.photoUrl!,
+                  cacheKey: ApiConstants.imageCacheKey(widget.meal.photoUrl!),
+                  width: 46, height: 46, fit: BoxFit.cover,
+                  errorWidget: (_, _, _) => Container(
                     width: 46, height: 46,
                     color: accent.withValues(alpha: 0.12),
                     child: Icon(icon, size: 22, color: accent),
@@ -1735,8 +1740,11 @@ class _FavIngredientRow extends StatelessWidget {
     if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(10),
-        child: Image.network(item.imageUrl!, width: 46, height: 46, fit: BoxFit.cover,
-            errorBuilder: (context, error, stack) => _letterAvatar()),
+        child: CachedNetworkImage(
+            imageUrl: item.imageUrl!,
+            cacheKey: ApiConstants.imageCacheKey(item.imageUrl!),
+            width: 46, height: 46, fit: BoxFit.cover,
+            errorWidget: (context, url, error) => _letterAvatar()),
       );
     }
     if (item.emoji != null && item.emoji!.isNotEmpty) {
@@ -1816,11 +1824,12 @@ class _FoodRow extends StatelessWidget {
   Widget _avatar() {
     if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
       return ClipOval(
-        child: Image.network(
-          item.imageUrl!,
+        child: CachedNetworkImage(
+          imageUrl: item.imageUrl!,
+          cacheKey: ApiConstants.imageCacheKey(item.imageUrl!),
           width: 46, height: 46,
           fit: BoxFit.cover,
-          errorBuilder: (_, e, s) => _letterAvatar(),
+          errorWidget: (_, u, e) => _letterAvatar(),
         ),
       );
     }

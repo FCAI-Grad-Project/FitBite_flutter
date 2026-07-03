@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import '../../nutration/services/goals_service.dart';
@@ -876,10 +878,11 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
             decoration: imgDeco,
             clipBehavior: Clip.antiAlias,
             child: mealImageUrl != null && mealImageUrl.isNotEmpty
-                ? Image.network(
-                    mealImageUrl,
+                ? CachedNetworkImage(
+                    imageUrl: mealImageUrl,
+                    cacheKey: ApiConstants.imageCacheKey(mealImageUrl),
                     fit: BoxFit.cover,
-                    errorBuilder: (ctx, e, st) =>
+                    errorWidget: (ctx, url, e) =>
                         Icon(_iconFor(mealIndex), color: iconColor, size: 24),
                   )
                 : mealEmoji != null && mealEmoji.isNotEmpty

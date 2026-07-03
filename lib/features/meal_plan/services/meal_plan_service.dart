@@ -7,6 +7,13 @@ import '../models/meal_plan_model.dart';
 class MealPlanService {
   final String _base = ApiConstants.baseUrl;
 
+  // `getMealPlans` is called independently by the meal-plan landing screen,
+  // the main meal-plan screen, and its "previous plans" sheet — each with
+  // its own (page, limit). Cache per (page, limit) key and drop the whole
+  // cache on any write, since plan create/update/delete/autofill can all
+  // change what that list should return.
+  static final Map<String, ({List<MealPlan> plans, int total, int totalPages})> _plansCache = {};
+
   bool _ok(int code) => code >= 200 && code < 300;
 
   // ── Plans ─────────────────────────────────────────────────────────────────
@@ -26,6 +33,7 @@ class MealPlanService {
     }));
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
+      _plansCache.clear();
       return MealPlan.fromJson(body['data'] as Map<String, dynamic>);
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
@@ -35,6 +43,10 @@ class MealPlanService {
     int page = 1,
     int limit = 10,
   }) async {
+    final cacheKey = '$page:$limit';
+    final cached = _plansCache[cacheKey];
+    if (cached != null) return cached;
+
     final uri = Uri.parse('$_base/api/meal-plan').replace(queryParameters: {
       'page': page.toString(),
       'limit': limit.toString(),
@@ -62,13 +74,15 @@ class MealPlanService {
         }
       }
 
-      return (
+      final result = (
         plans: rawList
             .map((j) => MealPlan.fromJson(j as Map<String, dynamic>))
             .toList(),
         total: total,
         totalPages: totalPages,
       );
+      _plansCache[cacheKey] = result;
+      return result;
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
   }
@@ -97,6 +111,7 @@ class MealPlanService {
     final response = await ApiClient.patch(uri, body: jsonEncode(payload));
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
+      _plansCache.clear();
       return MealPlan.fromJson(body['data'] as Map<String, dynamic>);
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
@@ -109,6 +124,7 @@ class MealPlanService {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
     }
+    _plansCache.clear();
   }
 
   Future<MealPlan> autofillPlan(String planId) async {
@@ -116,6 +132,7 @@ class MealPlanService {
     final response = await ApiClient.post(uri, body: '{}');
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
+      _plansCache.clear();
       return MealPlan.fromJson(body['data'] as Map<String, dynamic>);
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');

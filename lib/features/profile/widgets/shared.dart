@@ -2,6 +2,8 @@
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 
 
 
@@ -35,7 +37,7 @@ class _ProfileAvatarState extends State<ProfileAvatar> {
   ImageProvider? _getImageProvider() {
     if (widget.imageUrl == null) return null;
     if (widget.imageUrl!.startsWith('http')) {
-      return NetworkImage(widget.imageUrl!);
+      return CachedNetworkImageProvider(widget.imageUrl!, cacheKey: ApiConstants.imageCacheKey(widget.imageUrl!));
     }
     return FileImage(File(widget.imageUrl!));
   }

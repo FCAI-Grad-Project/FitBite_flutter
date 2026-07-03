@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../services/log_service.dart';
 import '../services/ingredient_service.dart';
 import '../services/meal_service.dart';
@@ -768,14 +770,13 @@ class _LogCard extends StatelessWidget {
                     width: 44, height: 44,
                     color: accent.withValues(alpha: 0.12),
                     child: imageUrl != null && imageUrl!.isNotEmpty
-                        ? Image.network(
-                            imageUrl!,
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl!,
+                            cacheKey: ApiConstants.imageCacheKey(imageUrl!),
                             fit: BoxFit.cover,
-                            loadingBuilder: (ctx, child, progress) => progress == null
-                                ? child
-                                : Center(child: SizedBox(width: 18, height: 18,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: accent))),
-                            errorBuilder: (ctx, e, st) => Icon(icon, size: 22, color: accent),
+                            placeholder: (ctx, url) => Center(child: SizedBox(width: 18, height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: accent))),
+                            errorWidget: (ctx, url, e) => Icon(icon, size: 22, color: accent),
                           )
                         : emoji != null && emoji!.isNotEmpty
                             ? Center(child: Text(emoji!, style: const TextStyle(fontSize: 24)))

@@ -7,6 +7,10 @@ import '../models/food_item.dart';
 class IngredientService {
   final String baseUrl = ApiConstants.baseUrl;
 
+  // Ingredients are reference nutrition data the app never lets users edit,
+  // so a plain app-lifetime cache is safe with no invalidation needed.
+  static final Map<String, FoodItem> _byIdCache = {};
+
   Future<List<FoodItem>> getIngredients({
     int page = 1,
     int limit = 100,
@@ -73,6 +77,9 @@ class IngredientService {
   }
 
   Future<FoodItem> getIngredientById(String id) async {
+    final cached = _byIdCache[id];
+    if (cached != null) return cached;
+
     final uri = Uri.parse("$baseUrl/api/ingredients/$id");
 
     try {
@@ -84,7 +91,9 @@ class IngredientService {
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = jsonDecode(response.body);
         final data = responseData['data'] as Map<String, dynamic>;
-        return FoodItem.fromJson(data);
+        final item = FoodItem.fromJson(data);
+        _byIdCache[id] = item;
+        return item;
       } else {
         throw Exception("HTTP ${response.statusCode}: ${response.body}");
       }

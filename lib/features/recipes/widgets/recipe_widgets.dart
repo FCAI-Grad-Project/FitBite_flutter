@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../models/recipe_model.dart';
 import '../themes/recipe_theme.dart';
 
@@ -671,10 +673,11 @@ class FeaturedBigCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.network(
-                meal.imageUrlSafe,
+              CachedNetworkImage(
+                imageUrl: meal.imageUrlSafe,
+                cacheKey: ApiConstants.imageCacheKey(meal.imageUrlSafe),
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
+                errorWidget: (_, _, _) => Container(
                   color: const Color(0xFF2A2A3E),
                   child: Center(
                     child: Icon(Icons.restaurant,
@@ -806,12 +809,13 @@ class MealHorizontalCard extends StatelessWidget {
             ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(16)),
-              child: Image.network(
-                meal.imageUrlSafe,
+              child: CachedNetworkImage(
+                imageUrl: meal.imageUrlSafe,
+                cacheKey: ApiConstants.imageCacheKey(meal.imageUrlSafe),
                 height: 112,
                 width: double.infinity,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
+                errorWidget: (_, _, _) => Container(
                   height: 112,
                   color: const Color(0xFFCDD0D8),
                   child: Center(
@@ -908,12 +912,13 @@ class FeaturedRecipeCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius:
                       const BorderRadius.vertical(top: Radius.circular(20)),
-                  child: Image.network(
-                    meal.imageUrlSafe,
+                  child: CachedNetworkImage(
+                    imageUrl: meal.imageUrlSafe,
+                    cacheKey: ApiConstants.imageCacheKey(meal.imageUrlSafe),
                     height: 170,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
+                    errorWidget: (_, _, _) =>
                         Container(height: 145, color: AppColors.divider),
                   ),
                 ),
@@ -980,12 +985,13 @@ class SmallRecipeCard extends StatelessWidget {
             ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(16)),
-              child: Image.network(
-                meal.imageUrlSafe,
+              child: CachedNetworkImage(
+                imageUrl: meal.imageUrlSafe,
+                cacheKey: ApiConstants.imageCacheKey(meal.imageUrlSafe),
                 height: 100,
                 width: double.infinity,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
+                errorWidget: (_, _, _) =>
                     Container(height: 100, color: AppColors.divider),
               ),
             ),

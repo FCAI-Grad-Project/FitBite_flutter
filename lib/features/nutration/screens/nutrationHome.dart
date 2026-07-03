@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -7,16 +7,12 @@ import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
 import '../../Log/screens/daily_log_screen.dart';
 import '../../Log/models/food_item.dart';
-import '../../Log/services/log_service.dart';
-import '../../Log/services/ingredient_service.dart';
-import '../../Log/services/meal_service.dart';
 import '../models/nutrition_model.dart';
 import 'water_screen.dart';
 import 'see_nutrition_screen.dart';
 import 'meal_detail_screen.dart';
 import 'edit_goal_screen.dart';
 import 'date_picker_modal.dart';
-import '../../setup/service/profile_service.dart';
 import '../../profile/screens/profile_screen.dart' deferred as profile_screen;
 import '../../recipes/screens/recipes_screen.dart' deferred as recipes_screen;
 import '../../meal_plan/screens/meal_plan_screen.dart' deferred as meal_plan_screen;
@@ -24,92 +20,49 @@ import '../../chat/screens/chat_screen.dart' deferred as chat_screen;
 import '../../chat/cubits/chat_sessions_cubit.dart' deferred as chat_sessions;
 import '../../chat/cubits/conversation_cubit.dart' deferred as chat_conv;
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../services/water_service.dart';
-import '../services/body_service.dart';
-import '../services/user_settings_service.dart';
-import '../services/goals_service.dart';
 import '../../progress/screens/progress_screen.dart';
 import '../../scan/screens/scan_food_screen.dart';
-import '../../../core/services/dashboard_preload_cache.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
+import '../cubits/dashboard_cubit.dart';
+import '../cubits/dashboard_state.dart';
 
-class _LoggedMeal {
-  final String logId;
-  final String mealId;
-  final String name;
-  final double baseCalories;
-  final double baseProtein;
-  final double baseCarbs;
-  final double baseFat;
-  final String mealType;
-  double portionMultiplier;
-
-  _LoggedMeal({
-    required this.logId,
-    required this.mealId,
-    required this.name,
-    required this.baseCalories,
-    required this.baseProtein,
-    required this.baseCarbs,
-    required this.baseFat,
-    required this.mealType,
-    required this.portionMultiplier,
-  });
-
-  double get kcal {
-    final fromMacros = (baseProtein * 4 + baseCarbs * 4 + baseFat * 9) * portionMultiplier;
-    return fromMacros > 0 ? fromMacros : baseCalories * portionMultiplier;
-  }
-}
-
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => DashboardCubit()..init(),
+      child: const _HomeScreenBody(),
+    );
+  }
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  DateTime _date = DateTime.now();
+class _HomeScreenBody extends StatefulWidget {
+  const _HomeScreenBody();
+
+  @override
+  State<_HomeScreenBody> createState() => _HomeScreenBodyState();
+}
+
+class _HomeScreenBodyState extends State<_HomeScreenBody> {
+  // Pure UI state — everything else lives in DashboardCubit.
   int _navIndex = 0;
-  bool _logLoading = false;
   bool _isScanMenuOpen = false;
 
-  int _waterMl = 0;
-  UserSettings _userSettings = UserSettings.defaults;
-  final _settingsService = UserSettingsService();
-
-  double _weightKg = 0;
-  double _heightCm = 0;
-  double _waistCm  = 0;
-  String? _bodyLogId;
-  double _startWeightKg  = 0;
-  double _targetWeightKg = 0;
-  String _goalType = 'MAINTAIN';
-  int _streakDays = 0;
-  Set<int> _loggedWeekDays = {}; // weekday indices 0=Mon … 6=Sun that have logs this week
-  int _bestStreak = 0;
-  int _totalLoggedDays = 0;
-  double _consistencyRate = 0.0;
-  Set<String> _allLoggedDates = {};
-
-  String? _profileImageUrl;
-  String _userName = '';
-  Timer? _weightDebounce;
-
-  final _goalsService  = GoalsService();
-
-  String _streakMotivation() {
-    if (_streakDays == 0) return 'Log today to start your streak!';
-    if (_streakDays == 1) return 'Great start, keep going!';
-    if (_streakDays < 4) return "You're building momentum!";
-    if (_streakDays < 7) return "You're on a roll!";
-    if (_streakDays < 14) return "You're doing amazing!";
+  String _streakMotivation(int streakDays) {
+    if (streakDays == 0) return 'Log today to start your streak!';
+    if (streakDays == 1) return 'Great start, keep going!';
+    if (streakDays < 4) return "You're building momentum!";
+    if (streakDays < 7) return "You're on a roll!";
+    if (streakDays < 14) return "You're doing amazing!";
     return 'Unstoppable! Keep it up!';
   }
 
-  String _streakHistoryMessage() {
-    if (_consistencyRate >= 80) return 'Keep going! Consistency is the key to success.';
-    if (_consistencyRate >= 50) return 'Good progress! Keep building your habit.';
+  String _streakHistoryMessage(double consistencyRate) {
+    if (consistencyRate >= 80) return 'Keep going! Consistency is the key to success.';
+    if (consistencyRate >= 50) return 'Good progress! Keep building your habit.';
     return 'Start logging daily to build your streak!';
   }
 
@@ -139,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showStreakOverlay() {
+  void _showStreakOverlay(DashboardState state) {
     const green = Color(0xFF8BC53F);
     const darkGreen = Color(0xFF8BC53F);
     const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -197,11 +150,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '$_streakDays Day Streak',
+                                  '${state.streakDays} Day Streak',
                                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: darkGreen),
                                 ),
                                 const SizedBox(height: 3),
-                                Text(_streakMotivation(), style: const TextStyle(fontSize: 12, color: green)),
+                                Text(_streakMotivation(state.streakDays), style: const TextStyle(fontSize: 12, color: green)),
                               ],
                             ),
                           ),
@@ -212,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: List.generate(7, (i) {
-                          final hasLog = _loggedWeekDays.contains(i);
+                          final hasLog = state.loggedWeekDays.contains(i);
                           return Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -246,14 +199,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(child: _streakStatCard(
                       icon: Icons.local_fire_department,
                       iconColor: green,
-                      value: '$_streakDays',
+                      value: '${state.streakDays}',
                       label: 'Current streak\ndays',
                     )),
                     const SizedBox(width: 10),
                     Expanded(child: _streakStatCard(
                       icon: Icons.military_tech,
                       iconColor: const Color(0xFFFFA000),
-                      value: '$_bestStreak',
+                      value: '${state.bestStreak}',
                       label: 'Best streak\ndays',
                     )),
                   ],
@@ -264,14 +217,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(child: _streakStatCard(
                       icon: Icons.calendar_month_outlined,
                       iconColor: const Color(0xFF1976D2),
-                      value: '$_totalLoggedDays',
+                      value: '${state.totalLoggedDays}',
                       label: 'Total streak\ntracked',
                     )),
                     const SizedBox(width: 10),
                     Expanded(child: _streakStatCard(
                       icon: Icons.emoji_events,
                       iconColor: const Color(0xFF7B1FA2),
-                      value: '${_consistencyRate.round()}%',
+                      value: '${state.consistencyRate.round()}%',
                       label: 'Consistency\nrate',
                     )),
                   ],
@@ -282,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Text('Streak History',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B1B1B))),
                 const SizedBox(height: 4),
-                Text(_streakHistoryMessage(), style: const TextStyle(fontSize: 12, color: green)),
+                Text(_streakHistoryMessage(state.consistencyRate), style: const TextStyle(fontSize: 12, color: green)),
                 const SizedBox(height: 12),
 
                 // History dots: Monday → Sunday of the current week (same window as the day indicators above)
@@ -294,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final s = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
                     final isToday = d.year == today.year && d.month == today.month && d.day == today.day;
                     final isFuture = d.isAfter(today);
-                    final isLogged = _allLoggedDates.contains(s);
+                    final isLogged = state.allLoggedDates.contains(s);
                     return Column(
                       children: [
                         Container(
@@ -333,231 +286,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  final _logService = LogService();
-  final _mealService = MealService();
-  final _waterService = WaterService();
-
-  final Map<MealType, List<FoodItem>> _mealItems = {
-    MealType.breakfast: [],
-    MealType.lunch: [],
-    MealType.dinner: [],
-    MealType.snacks: [],
-  };
-
-  final Map<MealType, List<_LoggedMeal>> _mealLogs = {
-    MealType.breakfast: [],
-    MealType.lunch: [],
-    MealType.dinner: [],
-    MealType.snacks: [],
-  };
-
-  int _calGoal = 0;
-  double _proteinGoal = 0;
-  double _fatGoal = 0;
-  double _carbGoal = 0;
-
-  List<FoodItem> get _allItems => _mealItems.values.expand((l) => l).toList();
-  int get _totalCal {
-    final ingredientCal = _allItems.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt());
-    final mealCal = _mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.kcal);
-    return ingredientCal + mealCal.toInt();
-  }
-  double get _totalProtein => _allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity));
-  double get _totalFat => _allItems.fold(0.0, (s, f) => s + f.scaledFat(f.quantity));
-  double get _totalCarb => _allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity));
-
-  @override
-  void initState() {
-    super.initState();
-    _loadLog();
-    _loadWaterData();
-    _loadSettings();
-    _loadProfileData(); // also loads body data for today
-    _computeStreak();
-  }
-
-  Future<void> _loadSettings() async {
-    final settings = DashboardPreloadCache.takeSettings() ??
-        await _settingsService.getSettings();
-    if (mounted) setState(() => _userSettings = settings);
-  }
-
-  Future<void> _loadWaterData() async {
-    final waterMl = DashboardPreloadCache.takeWater(_date) ??
-        await _waterService.getWaterForDate(_date);
-    if (mounted) setState(() => _waterMl = waterMl);
-  }
-
-
-  Future<void> _loadProfileData() async {
-    try {
-      dynamic profile;
-      UserGoals? goals;
-      BodyLogEntry? bodyEntry;
-
-      final cached = DashboardPreloadCache.takeProfileBundle(_date);
-      if (cached != null) {
-        profile = cached.$1;
-        goals = cached.$2;
-        bodyEntry = cached.$3;
-      } else {
-        final results = await Future.wait([
-          ProfileService().getMe(),
-          _goalsService.getGoals(),
-          BodyService().getBodyForDate(_date),
-        ]);
-        profile = results[0] as dynamic;
-        goals = results[1] as UserGoals?;
-        bodyEntry = results[2] as BodyLogEntry?;
-      }
-      if (!mounted) return;
-
-      // Prefer goals-API targets; fall back to tdee_estimate ± offset; then 2000
-      int    calGoal  = goals?.calorieGoal ?? 0;
-      double protGoal = goals?.proteinGoal ?? 0;
-      double fatGoal  = goals?.fatGoal     ?? 0;
-      double carbGoal = goals?.carbGoal    ?? 0;
-
-      if (calGoal == 0 && (goals?.tdeeEstimate ?? 0) > 0) {
-        final offset = _goalTypeOffset(goals!.goalType);
-        calGoal = (goals.tdeeEstimate! + offset).clamp(1200.0, 5000.0).round();
-      }
-      if (calGoal == 0 && bodyEntry != null && bodyEntry.tdee > 0) {
-        final offset = _goalTypeOffset(goals?.goalType ?? 'MAINTAIN');
-        calGoal = (bodyEntry.tdee + offset).clamp(1200.0, 5000.0).round();
-      }
-      if (calGoal == 0) calGoal = 2000;
-      if (protGoal == 0) protGoal = calGoal * 0.30 / 4;
-      if (fatGoal  == 0) fatGoal  = calGoal * 0.25 / 9;
-      if (carbGoal == 0) carbGoal = calGoal * 0.45 / 4;
-
-      setState(() {
-        _profileImageUrl = profile.imageUrl as String?;
-        _userName        = profile.name as String;
-        if (_weightKg == 0)      _weightKg      = profile.weight as double;
-        // start_weight from goals API is the canonical baseline
-        if (_startWeightKg == 0) _startWeightKg = goals?.startWeight ?? (profile.weight as double);
-        if (_heightCm == 0)      _heightCm      = profile.height as double;
-        if (_waistCm  == 0)      _waistCm       = profile.waistCm as double;
-        if (bodyEntry != null) {
-          _weightKg  = bodyEntry.weightKg;
-          _heightCm  = bodyEntry.heightCm;
-          _waistCm   = bodyEntry.waistCm;
-          _bodyLogId = bodyEntry.id;
-        }
-        if (goals != null) {
-          _goalType       = goals.goalType;
-          _targetWeightKg = goals.targetWeight ?? 0;
-        }
-        _calGoal     = calGoal;
-        _proteinGoal = protGoal;
-        _fatGoal     = fatGoal;
-        _carbGoal    = carbGoal;
-      });
-    } catch (_) {
-      if (mounted) setState(() { if (_calGoal == 0) _calGoal = 2000; });
-    }
-  }
-
-  double _goalTypeOffset(String goalType) {
-    switch (goalType.toUpperCase()) {
-      case 'LOSE_WEIGHT': return -400;
-      case 'GAIN_MUSCLE':
-      case 'GAIN_WEIGHT':  return 400;
-      default:             return 0;
-    }
-  }
-
-  Future<void> _computeStreak() async {
-    try {
-      final today = DateTime.now();
-      final logs = await _logService.getLogs(
-        startDate: today.subtract(const Duration(days: 60)),
-        endDate: today,
-        limit: 60,
-      );
-      String fmtDate(DateTime d) =>
-          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-      final loggedDates = <String>{};
-      for (final log in logs) {
-        // Only count days with actual food logged
-        final mealLogs = log['meal_logs'] ?? log['meals'];
-        final ingLogs  = log['ingredient_logs'] ?? log['ingredients'];
-        final hasMeals       = mealLogs is List && mealLogs.isNotEmpty;
-        final hasIngredients = ingLogs  is List && ingLogs.isNotEmpty;
-        final totalCal  = log['total_calories'] ?? log['calories'] ?? log['totalCalories'];
-        final hasCalories = totalCal is num && totalCal > 0;
-        final mealCount = log['meal_count'] ?? log['mealCount'];
-        final ingCount  = log['ingredient_count'] ?? log['ingredientCount'];
-        final hasCounts = (mealCount is num && mealCount > 0) || (ingCount is num && ingCount > 0);
-        // If the API included food-related fields we can verify emptiness; skip empty logs
-        final canVerify = mealLogs is List || ingLogs is List || totalCal != null || mealCount != null;
-        if (canVerify && !hasMeals && !hasIngredients && !hasCalories && !hasCounts) continue;
-
-        // Prefer explicit date fields; fall back to created_at only as last resort
-        String? dateStr;
-        for (final key in ['date', 'log_date', 'recorded_at', 'day']) {
-          final v = log[key]?.toString();
-          if (v != null && v.length >= 10) { dateStr = v.substring(0, 10); break; }
-        }
-        if (dateStr == null) {
-          final raw = log['created_at']?.toString() ?? log['updatedAt']?.toString();
-          if (raw != null) {
-            try { dateStr = fmtDate(DateTime.parse(raw).toLocal()); } catch (_) {}
-          }
-        }
-        if (dateStr != null) loggedDates.add(dateStr);
-      }
-      // Consecutive streak — not logging today is not a miss, only past days count
-      int streak = 0;
-      final todayStr = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
-      var check = loggedDates.contains(todayStr) ? today : today.subtract(const Duration(days: 1));
-      while (true) {
-        final s = '${check.year}-${check.month.toString().padLeft(2, '0')}-${check.day.toString().padLeft(2, '0')}';
-        if (loggedDates.contains(s)) {
-          streak++;
-          check = check.subtract(const Duration(days: 1));
-        } else {
-          break;
-        }
-      }
-
-      // Which days of the current week (Mon=0 … Sun=6) have logs
-      final monday = today.subtract(Duration(days: today.weekday - 1));
-      final weekLogged = <int>{};
-      for (int i = 0; i < 7; i++) {
-        final d = monday.add(Duration(days: i));
-        final s = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-        if (loggedDates.contains(s)) weekLogged.add(i);
-      }
-
-      // Best streak in the 60-day window
-      int best = 0, run = 0;
-      for (int i = 60; i >= 0; i--) {
-        final d = today.subtract(Duration(days: i));
-        final s = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-        if (loggedDates.contains(s)) {
-          run++;
-          if (run > best) best = run;
-        } else {
-          run = 0;
-        }
-      }
-
-      if (mounted) {
-        setState(() {
-          _streakDays = streak;
-          _loggedWeekDays = weekLogged;
-          _bestStreak = best;
-          _totalLoggedDays = loggedDates.length;
-          _consistencyRate = weekLogged.length / 7 * 100;
-          _allLoggedDates = loggedDates;
-        });
-      }
-    } catch (_) {}
-  }
-
   void _toggleScanMenu() {
     setState(() => _isScanMenuOpen = !_isScanMenuOpen);
   }
@@ -566,7 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isScanMenuOpen) setState(() => _isScanMenuOpen = false);
   }
 
-  void _onFoodLogTap() {
+  void _onFoodLogTap(DashboardState state) {
     _closeScanMenu();
     final hour = DateTime.now().hour;
     MealType type;
@@ -580,7 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       type = MealType.snacks; label = 'Snacks'; emoji = '🍎';
     }
-    _navigateToAddFood(type, label, emoji);
+    _navigateToAddFood(state, type, label, emoji);
   }
 
   Future<void> _onScanFoodTap() async {
@@ -589,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(builder: (_) => const ScanFoodScreen()),
     );
-    if (mounted) _loadLog();
+    if (mounted) context.read<DashboardCubit>().loadLog();
   }
 
   Widget _scanMenuOption({
@@ -635,7 +363,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _scanMenuOverlay() {
+  Widget _scanMenuOverlay(DashboardState state) {
     return IgnorePointer(
       ignoring: !_isScanMenuOpen,
       child: AnimatedOpacity(
@@ -668,7 +396,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             iconColor: const Color(0xFF4A90D9),
                             iconBg: const Color(0xFFE3F0FB),
                             label: 'Food log',
-                            onTap: _onFoodLogTap,
+                            onTap: () => _onFoodLogTap(state),
                           ),
                         ),
                         const SizedBox(width: 16),
@@ -693,115 +421,70 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _loadBodyData() async {
-    try {
-      final entry = await BodyService().getBodyForDate(_date);
-      if (mounted && entry != null) {
-        setState(() {
-          _weightKg  = entry.weightKg;
-          _heightCm  = entry.heightCm;
-          _waistCm   = entry.waistCm;
-          _bodyLogId = entry.id;
-        });
-      }
-    } catch (_) {}
-  }
-
-  void _adjustWeight(double delta) {
-    final newWeight = double.parse((_weightKg + delta).toStringAsFixed(1));
-    if (newWeight <= 0) return;
-    setState(() => _weightKg = newWeight);
-    _weightDebounce?.cancel();
-    _weightDebounce = Timer(const Duration(milliseconds: 600), () async {
-      if (!mounted) return;
-      if (_heightCm <= 0 || _waistCm <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Complete your measurements in Body Measurements first'),
-            backgroundColor: Color(0xFF8BC53F),
-          ),
-        );
-        return;
-      }
-      try {
-        final saved = await BodyService().saveBodyLog(
-          _date, _weightKg, _heightCm, _waistCm,
-          existingId: _bodyLogId,
-        );
-        if (saved != null && mounted) _bodyLogId = saved.id;
-      } catch (_) {}
-      // Do NOT call _loadBodyData() — it would overwrite the user's local change
-      // with whatever the backend currently has, making buttons appear broken.
-    });
-  }
-
-  Future<void> _openBodyScreen() async {
-    if (_weightDebounce?.isActive == true) {
-      _weightDebounce!.cancel();
-      if (_heightCm > 0 && _waistCm > 0) {
-        final saved = await BodyService().saveBodyLog(
-          _date, _weightKg, _heightCm, _waistCm,
-          existingId: _bodyLogId,
-        );
-        if (saved != null) _bodyLogId = saved.id;
-        await _loadBodyData();
-      }
-    }
+  Future<void> _openBodyScreen(DashboardState state) async {
+    final cubit = context.read<DashboardCubit>();
+    await cubit.flushPendingWeightSave();
     if (!mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ViewProgressPage(
-          currentWeight: _weightKg,
-          startWeight:   _startWeightKg,
-          targetWeight:  _targetWeightKg,
-          goalType:      _goalType,
-          heightCm:      _heightCm,
-          waistCm:       _waistCm,
+          currentWeight: state.weightKg,
+          startWeight: state.startWeightKg,
+          targetWeight: state.targetWeightKg,
+          goalType: state.goalType,
+          heightCm: state.heightCm,
+          waistCm: state.waistCm,
         ),
       ),
     );
     if (mounted) {
-      await Future.wait([_loadBodyData(), _loadProfileData()]);
+      await Future.wait([cubit.loadBodyData(), cubit.loadProfileData()]);
     }
   }
 
-
-  Future<void> _addCup() async {
-    final added = _userSettings.cupSizeMl;
-    setState(() => _waterMl += added);
-    await _waterService.addWater(_date, added);
-  }
-
-  void _openWaterScreen() async {
-    await _loadWaterData();
+  void _openWaterScreen(DashboardState state) async {
+    final cubit = context.read<DashboardCubit>();
+    await cubit.loadWaterData();
     if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => WaterScreen(
-          date: _date,
-          initialWaterMl: _waterMl,
-          settings: _userSettings,
-          onChanged: (waterMl, settings) {
-            setState(() {
-              _waterMl      = waterMl;
-              _userSettings = settings;
-            });
-          },
-          onAddToBackend: (amount) => _waterService.addWater(_date, amount),
-          onRemoveFromBackend: (amount) => _waterService.removeWater(_date, amount),
+          date: state.date,
+          initialWaterMl: state.waterMl,
+          settings: state.userSettings,
+          onChanged: (waterMl, settings) => cubit.setWaterFromScreen(waterMl, settings),
+          onAddToBackend: cubit.addWaterAmount,
+          onRemoveFromBackend: cubit.removeWaterAmount,
         ),
       ),
-    ).then((_) => _loadWaterData());
+    ).then((_) => cubit.loadWaterData());
   }
 
-  List<Map<String, dynamic>> _extractList(Map<String, dynamic> data, List<String> keys) {
-    for (final k in keys) {
-      final v = data[k];
-      if (v is List) return v.cast<Map<String, dynamic>>();
-    }
-    return [];
+  void _navigateToAddFood(DashboardState state, MealType type, String label, String emoji) {
+    final cubit = context.read<DashboardCubit>();
+    final oldItems = List<FoodItem>.from(state.mealItems[type]!);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => log_screen.FoodLogScreen(
+          mealTitle: label,
+          mealEmoji: emoji,
+          logDate: state.date,
+          items: List.from(state.mealItems[type]!),
+          onDone: (addedItems, mealType) {
+            // Group items by the meal type they were added under
+            final grouped = <MealType, List<FoodItem>>{};
+            for (final item in addedItems) {
+              final t = _parseMealType(item.logMealType ?? mealType);
+              grouped.putIfAbsent(t, () => []).add(item);
+            }
+            cubit.applyAddedFoodItems(type, oldItems, grouped);
+          },
+        ),
+      ),
+    ).then((_) => cubit.loadLog());
   }
 
   MealType _parseMealType(String s) {
@@ -814,295 +497,89 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  String _mealTypeStr(MealType type) {
-    switch (type) {
-      case MealType.breakfast: return 'BREAKFAST';
-      case MealType.lunch:     return 'LUNCH';
-      case MealType.dinner:    return 'DINNER';
-      case MealType.snacks:    return 'SNACK';
-    }
-  }
-
-  Future<void> _loadLog() async {
-    setState(() => _logLoading = true);
-    try {
-      final log = DashboardPreloadCache.takeLog(_date) ??
-          await _logService.getLogByDate(_date);
-
-      final newMealItems = {
-        MealType.breakfast: <FoodItem>[],
-        MealType.lunch:     <FoodItem>[],
-        MealType.dinner:    <FoodItem>[],
-        MealType.snacks:    <FoodItem>[],
-      };
-
-      // Parse ingredient logs
-      final rawIng = log['ingredient_logs'] ?? log['ingredientLogs'] ?? log['log_ingredients'] ?? log['ingredients'] ?? log['history'];
-      final rawIngredients = rawIng is List ? rawIng : <dynamic>[];
-
-      for (final entry in rawIngredients) {
-        final e = entry as Map<String, dynamic>;
-
-        final rawIng       = e['ingredient'];
-        final ing          = rawIng is Map ? Map<String, dynamic>.from(rawIng) : <String, dynamic>{};
-        final logId        = e['id']?.toString();
-        final ingredientId = ing['id']?.toString() ?? e['ingredient_id']?.toString() ?? e['ingredientId']?.toString() ?? '';
-        var   name         = (ing['name'] ?? e['name'] ?? '') as String;
-        var   kcal100      = (ing['calories_per_100g'] ?? ing['caloriesPer100g'] ?? e['calories_per_100g'] ?? 0).toDouble();
-        var   carb100      = (ing['carbs_per_100g']    ?? ing['carbsPer100g']    ?? e['carbs_per_100g']    ?? 0).toDouble();
-        var   protein100   = (ing['protein_per_100g']  ?? ing['proteinPer100g']  ?? e['protein_per_100g']  ?? 0).toDouble();
-        var   fat100       = (ing['fat_per_100g']      ?? ing['fatPer100g']      ?? e['fat_per_100g']      ?? 0).toDouble();
-        final unit         = (e['unit'] ?? 'g') as String;
-        final quantity     = (e['quantity'] ?? 100).toDouble();
-        final mealType = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
-
-        if (name.isEmpty && ingredientId.isNotEmpty) {
-          try {
-            final fetched = await IngredientService().getIngredientById(ingredientId);
-            name      = fetched.name;
-            kcal100   = fetched.kcalPer100;
-            carb100   = fetched.carbsPer100;
-            protein100= fetched.proteinPer100;
-            fat100    = fetched.fatPer100;
-          } catch (_) {}
-        }
-
-        newMealItems[mealType]!.add(FoodItem(
-          id:            ingredientId,
-          name:          name,
-          kcalPer100:    kcal100,
-          carbsPer100:   carb100,
-          proteinPer100: protein100,
-          fatPer100:     fat100,
-          unit:          unit,
-          quantity:      quantity,
-          isAdded:       true,
-          logId:         logId,
-        ));
-      }
-
-      // Parse meal logs from dedicated endpoint
-      final newMealLogs = {
-        MealType.breakfast: <_LoggedMeal>[],
-        MealType.lunch:     <_LoggedMeal>[],
-        MealType.dinner:    <_LoggedMeal>[],
-        MealType.snacks:    <_LoggedMeal>[],
-      };
-      final allMealLogs = _extractList(log, ['meal_logs', 'meals']);
-      final seenMealLogIds = <String>{};
-      for (final e in allMealLogs) {
-        final id = e['id']?.toString() ?? '';
-        if (id.isNotEmpty && !seenMealLogIds.add(id)) continue;
-        final meal = e['meal'] as Map<String, dynamic>? ?? {};
-        final mealType = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
-        final mealId   = meal['id']?.toString() ?? e['meal_id']?.toString() ?? '';
-        String name    = (meal['name'] ?? e['name'] ?? '') as String;
-        double baseCalories = (meal['total_calories'] ?? meal['totalCalories'] ?? e['total_calories'] ?? e['calories'] ?? 0).toDouble();
-        double baseProtein  = (meal['protein_grams']  ?? meal['proteinGrams']  ?? e['protein_grams']  ?? 0).toDouble();
-        double baseCarbs    = (meal['carb_grams']     ?? meal['carbGrams']     ?? e['carb_grams']     ?? 0).toDouble();
-        double baseFat      = (meal['fat_grams']      ?? meal['fatGrams']      ?? e['fat_grams']      ?? 0).toDouble();
-
-        // API log response often omits meal macros — fetch full meal details if needed
-        final computedKcal = baseProtein * 4 + baseCarbs * 4 + baseFat * 9;
-        if (computedKcal == 0 && baseCalories == 0 && mealId.isNotEmpty) {
-          try {
-            final fullMeal = await _mealService.getMealById(mealId);
-            if (name.isEmpty) name = fullMeal.name;
-            baseProtein  = fullMeal.proteinGrams;
-            baseCarbs    = fullMeal.carbGrams;
-            baseFat      = fullMeal.fatGrams;
-            baseCalories = fullMeal.totalCalories;
-          } catch (_) {}
-        }
-
-        newMealLogs[mealType]!.add(_LoggedMeal(
-          logId:             id,
-          mealId:            mealId,
-          name:              name,
-          baseCalories:      baseCalories,
-          baseProtein:       baseProtein,
-          baseCarbs:         baseCarbs,
-          baseFat:           baseFat,
-          mealType:          (e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String,
-          portionMultiplier: (e['portion_multiplier'] ?? e['portionMultiplier'] ?? 1.0).toDouble(),
-        ));
-      }
-
-      setState(() {
-        for (final type in MealType.values) {
-          _mealItems[type] = newMealItems[type]!;
-          _mealLogs[type]  = newMealLogs[type]!;
-        }
-      });
-    } catch (e) {
-      debugPrint("Error loading log: $e");
-    } finally {
-      setState(() => _logLoading = false);
-    }
-  }
-
-  // Sync added/removed items with the API (fire-and-forget)
-  void _syncLog(MealType type, List<FoodItem> oldItems, List<FoodItem> newItems) async {
-    // Only log items that are truly new (no logId AND not already in old list by ingredient id)
-    final oldIngredientIds = oldItems.where((i) => i.logId != null).map((i) => i.id).toSet();
-    final toLog = newItems.where((i) => i.logId == null && !oldIngredientIds.contains(i.id)).toList();
-    debugPrint("_syncLog: ${toLog.length} new items to log for $type");
-
-    for (final item in toLog) {
-      debugPrint("Logging: ${item.name} | id=${item.id} | qty=${item.quantity} | unit=${item.unit}");
-      try {
-        final result = await _logService.logIngredient(
-          date:         _date,
-          ingredientId: item.id,
-          quantity:     item.quantity,
-          unit:         item.unit,
-          mealType:     _mealTypeStr(type),
-        );
-        item.logId = result['id']?.toString();
-        debugPrint("Logged OK → logId=${item.logId}");
-      } catch (e) {
-        debugPrint("FAILED to log ${item.name}: $e");
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Failed to save ${item.name}: ${e.toString().replaceAll('Exception: ', '')}'),
-            backgroundColor: Colors.red,
-          ));
-        }
-      }
-    }
-
-    // Delete items removed by the user
-    final newIds = newItems.map((i) => i.id).toSet();
-    for (final old in oldItems) {
-      if (!newIds.contains(old.id) && old.logId != null) {
-        debugPrint("Deleting: ${old.name} | logId=${old.logId}");
-        try {
-          await _logService.deleteLoggedIngredient(
-            date:            _date,
-            logIngredientId: old.logId!,
-          );
-          debugPrint("Deleted OK");
-        } catch (e) {
-          debugPrint("FAILED to delete ${old.name}: $e");
-        }
-      }
-    }
-
-    // Recompute streak now that today's log has changed on the backend
-    _computeStreak();
-  }
-
-  void _navigateToAddFood(MealType type, String label, String emoji) {
-    final oldItems = List<FoodItem>.from(_mealItems[type]!);
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => log_screen.FoodLogScreen(
-          mealTitle: label,
-          mealEmoji: emoji,
-          logDate: _date,
-          items: List.from(_mealItems[type]!),
-          onDone: (addedItems, mealType) {
-            // Group items by the meal type they were added under
-            final grouped = <MealType, List<FoodItem>>{};
-            for (final item in addedItems) {
-              final t = _parseMealType(item.logMealType ?? mealType);
-              grouped.putIfAbsent(t, () => []).add(item);
-            }
-
-            setState(() {
-              for (final entry in grouped.entries) {
-                _mealItems[entry.key] = entry.value;
-              }
-            });
-
-            for (final entry in grouped.entries) {
-              final t = entry.key;
-              // For the originally opened meal type, pass oldItems so removed items get deleted
-              _syncLog(t, t == type ? oldItems : const [], entry.value);
-            }
-          },
-        ),
-      ),
-    ).then((_) => _loadLog());
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      extendBody: true,
-      body: Stack(
-        children: [
-          SafeArea(
-            child: RefreshIndicator(
-              color: const Color(0xFF8BC53F),
-              onRefresh: () async {
-                await Future.wait([
-                  _loadLog(),
-                  _loadWaterData(),
-                  _loadProfileData(),
-                  _computeStreak(),
-                ]);
-              },
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 16),
-                    _header(),
-                    const SizedBox(height: 14),
-                    GestureDetector(onTap: _showStreakOverlay, child: _streakCard()),
-                    const SizedBox(height: 16),
-                    if (_logLoading)
-                      const LinearProgressIndicator(color: Color(0xFF8BC53F), backgroundColor: Color(0xFFE0F7F3)),
-                    _calorieCard(),
-                    const SizedBox(height: 16),
-                    _mealsSection(),
-                    const SizedBox(height: 16),
-                    _AnimatedWaterCard(
-                      waterMl: _waterMl,
-                      goalMl: _userSettings.waterGoalMl,
-                      cupSizeMl: _userSettings.cupSizeMl,
-                      onTap: _openWaterScreen,
-                      onAddCup: _addCup,
+    return BlocConsumer<DashboardCubit, DashboardState>(
+      listenWhen: (prev, curr) => curr.syncErrorMessage != null && curr.syncErrorMessage != prev.syncErrorMessage,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(state.syncErrorMessage!),
+          backgroundColor: Colors.red,
+        ));
+        context.read<DashboardCubit>().clearSyncError();
+      },
+      builder: (context, state) {
+        final cubit = context.read<DashboardCubit>();
+        return Scaffold(
+          backgroundColor: Colors.white,
+          extendBody: true,
+          body: Stack(
+            children: [
+              SafeArea(
+                child: RefreshIndicator(
+                  color: const Color(0xFF8BC53F),
+                  onRefresh: cubit.refreshAll,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 16),
+                        _header(state),
+                        const SizedBox(height: 14),
+                        GestureDetector(onTap: () => _showStreakOverlay(state), child: _streakCard(state)),
+                        const SizedBox(height: 16),
+                        if (state.logLoading)
+                          const LinearProgressIndicator(color: Color(0xFF8BC53F), backgroundColor: Color(0xFFE0F7F3)),
+                        _calorieCard(state),
+                        const SizedBox(height: 16),
+                        _mealsSection(state),
+                        const SizedBox(height: 16),
+                        _AnimatedWaterCard(
+                          waterMl: state.waterMl,
+                          goalMl: state.userSettings.waterGoalMl,
+                          cupSizeMl: state.userSettings.cupSizeMl,
+                          onTap: () => _openWaterScreen(state),
+                          onAddCup: cubit.addCup,
+                        ),
+                        const SizedBox(height: 16),
+                        _goalProgressCard(state),
+                        const SizedBox(height: 100),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    _goalProgressCard(),
-                    const SizedBox(height: 100),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              Positioned.fill(child: _scanMenuOverlay(state)),
+            ],
           ),
-          Positioned.fill(child: _scanMenuOverlay()),
-        ],
-      ),
-      bottomNavigationBar: CustomBottomNav(
-        currentIndex: _navIndex,
-        onTap: _handleNavTap,
-        onAddTap: _toggleScanMenu,
-        isMenuOpen: _isScanMenuOpen,
-      ),
+          bottomNavigationBar: CustomBottomNav(
+            currentIndex: _navIndex,
+            onTap: _handleNavTap,
+            onAddTap: _toggleScanMenu,
+            isMenuOpen: _isScanMenuOpen,
+          ),
+        );
+      },
     );
   }
 
   Future<void> _handleNavTap(int index) async {
     if (index == _navIndex) return;
+    final cubit = context.read<DashboardCubit>();
     if (index == 1) {
       await recipes_screen.loadLibrary();
       if (!mounted) return;
       await Navigator.push(context, MaterialPageRoute(builder: (_) => recipes_screen.RecipesScreen()));
-      if (mounted) _loadLog();
+      if (mounted) cubit.loadLog();
       return;
     }
     if (index == 2) {
       await meal_plan_screen.loadLibrary();
       if (!mounted) return;
       Navigator.push(context, MaterialPageRoute(builder: (_) => meal_plan_screen.MealPlanScreen()))
-          .then((_) => _loadLog());
+          .then((_) => cubit.loadLog());
       return;
     }
     if (index == 3) {
@@ -1129,19 +606,16 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _navIndex = index);
   }
 
-  Widget _header() {
+  Widget _header(DashboardState state) {
     const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    final dayName = dayNames[_date.weekday - 1];
-    final dateStr = '${_date.day}/${_date.month}/${_date.year}';
+    final date = state.date;
+    final dayName = dayNames[date.weekday - 1];
+    final dateStr = '${date.day}/${date.month}/${date.year}';
     final today = DateTime.now();
-    final isToday = _date.year == today.year && _date.month == today.month && _date.day == today.day;
+    final isToday = date.year == today.year && date.month == today.month && date.day == today.day;
+    final cubit = context.read<DashboardCubit>();
 
-    void goToDay(DateTime d) {
-      setState(() => _date = d);
-      _loadLog();
-      _loadWaterData();
-      _loadBodyData();
-    }
+    void goToDay(DateTime d) => cubit.goToDay(d);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -1149,7 +623,7 @@ class _HomeScreenState extends State<HomeScreen> {
         GestureDetector(
           onTap: () => DatePickerModal.show(
             context,
-            selectedDate: _date,
+            selectedDate: date,
             onDateSelected: goToDay,
           ),
           child: const Icon(Icons.calendar_month, size: 26, color: Color(0xFF8BC53F)),
@@ -1160,7 +634,7 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               GestureDetector(
-                onTap: () => goToDay(_date.subtract(const Duration(days: 1))),
+                onTap: () => goToDay(date.subtract(const Duration(days: 1))),
                 child: const Icon(Icons.chevron_left, size: 28, color: Color(0xFF8BC53F)),
               ),
               const SizedBox(width: 4),
@@ -1174,7 +648,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(width: 4),
               GestureDetector(
-                onTap: isToday ? null : () => goToDay(_date.add(const Duration(days: 1))),
+                onTap: isToday ? null : () => goToDay(date.add(const Duration(days: 1))),
                 child: Icon(Icons.chevron_right, size: 28, color: isToday ? const Color(0xFFCCCCCC) : const Color(0xFF8BC53F)),
               ),
             ],
@@ -1194,10 +668,13 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: const Color(0xFF8BC53F), width: 2),
             ),
             child: ClipOval(
-              child: _profileImageUrl != null
-                  ? Image.network(_profileImageUrl!, fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _avatarFallback())
-                  : _avatarFallback(),
+              child: state.profileImageUrl != null
+                  ? CachedNetworkImage(
+                      imageUrl: state.profileImageUrl!,
+                      cacheKey: ApiConstants.imageCacheKey(state.profileImageUrl!),
+                      fit: BoxFit.cover,
+                      errorWidget: (_, _, _) => _avatarFallback(state))
+                  : _avatarFallback(state),
             ),
           ),
         ),
@@ -1205,18 +682,21 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _avatarFallback() => Container(
+  Widget _avatarFallback(DashboardState state) => Container(
         color: const Color(0xFFF3FFE4),
         child: Center(
           child: Text(
-            _userName.isNotEmpty ? _userName[0].toUpperCase() : '?',
+            state.userName.isNotEmpty ? state.userName[0].toUpperCase() : '?',
             style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8BC53F), fontSize: 16),
           ),
         ),
       );
 
-  Widget _calorieCard() {
-    final calPct = _calGoal > 0 ? (_totalCal / _calGoal).clamp(0.0, 1.0) : 0.0;
+  Widget _calorieCard(DashboardState state) {
+    final totalCal = state.totalCal;
+    final calGoal = state.calGoal;
+    final calPct = calGoal > 0 ? (totalCal / calGoal).clamp(0.0, 1.0) : 0.0;
+    final cubit = context.read<DashboardCubit>();
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -1238,7 +718,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => EditGoalScreen(
-                      onSaved: (_) => _loadProfileData(),
+                      onSaved: (_) => cubit.loadProfileData(),
                     ),
                   ),
                 ),
@@ -1264,9 +744,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.local_fire_department, size: 16, color: Color(0xFF8BC53F)),
-                        Text('$_totalCal',
+                        Text('$totalCal',
                             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1A1A1A))),
-                        Text('/ $_calGoal kcal',
+                        Text('/ $calGoal kcal',
                             style: const TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.w500)),
                       ],
                     ),
@@ -1277,11 +757,11 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Column(
                   children: [
-                    _macroRow('Protein', _totalProtein, _proteinGoal, const Color(0xFF8BC53F), Icons.restaurant),
+                    _macroRow('Protein', state.totalProtein, state.proteinGoal, const Color(0xFF8BC53F), Icons.restaurant),
                     const SizedBox(height: 10),
-                    _macroRow('Carbs', _totalCarb, _carbGoal, const Color(0xFFFF8F00), Icons.bakery_dining),
+                    _macroRow('Carbs', state.totalCarb, state.carbGoal, const Color(0xFFFF8F00), Icons.bakery_dining),
                     const SizedBox(height: 10),
-                    _macroRow('Fats', _totalFat, _fatGoal, const Color(0xFF9C27B0), Icons.water_drop),
+                    _macroRow('Fats', state.totalFat, state.fatGoal, const Color(0xFF9C27B0), Icons.water_drop),
                   ],
                 ),
               ),
@@ -1296,25 +776,25 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: _totalCal > _calGoal ? const Color(0xFFFFEBEE) : const Color(0xFFF3FFE4),
+                  color: totalCal > calGoal ? const Color(0xFFFFEBEE) : const Color(0xFFF3FFE4),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   children: [
                     Icon(
-                      _totalCal > _calGoal ? Icons.warning_amber_rounded : Icons.bar_chart_rounded,
+                      totalCal > calGoal ? Icons.warning_amber_rounded : Icons.bar_chart_rounded,
                       size: 14,
-                      color: _totalCal > _calGoal ? Colors.red : const Color(0xFF8BC53F),
+                      color: totalCal > calGoal ? Colors.red : const Color(0xFF8BC53F),
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      _totalCal > _calGoal
-                          ? '${(_totalCal - _calGoal).toInt()} kcal over!'
-                          : '${(_calGoal - _totalCal).clamp(0, _calGoal)} kcal left',
+                      totalCal > calGoal
+                          ? '${(totalCal - calGoal).toInt()} kcal over!'
+                          : '${(calGoal - totalCal).clamp(0, calGoal)} kcal left',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _totalCal > _calGoal ? Colors.red : const Color(0xFF8BC53F),
+                        color: totalCal > calGoal ? Colors.red : const Color(0xFF8BC53F),
                       ),
                     ),
                   ],
@@ -1323,8 +803,8 @@ class _HomeScreenState extends State<HomeScreen> {
               GestureDetector(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => SeeNutritionScreen(initialDate: _date)),
-                ).then((_) => _loadLog()),
+                  MaterialPageRoute(builder: (_) => SeeNutritionScreen(initialDate: state.date)),
+                ).then((_) => cubit.loadLog()),
                 child: const Row(
                   children: [
                     Text('See Nutrition',
@@ -1384,7 +864,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _streakCard() {
+  Widget _streakCard(DashboardState state) {
     const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1412,14 +892,14 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '$_streakDays Day Streak',
+                  '${state.streakDays} Day Streak',
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF8BC53F)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _streakMotivation(),
+                  _streakMotivation(state.streakDays),
                   style: const TextStyle(fontSize: 11, color: Color(0xFF8BC53F)),
                 ),
               ],
@@ -1436,7 +916,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 final iconSize = circleSize * 0.54;
                 return Row(
                   children: List.generate(7, (i) {
-                    final hasLog = _loggedWeekDays.contains(i);
+                    final hasLog = state.loggedWeekDays.contains(i);
                     return SizedBox(
                       width: slot,
                       child: Column(
@@ -1473,7 +953,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _mealsSection() {
+  Widget _mealsSection(DashboardState state) {
     const mealGoalFractions = {
       MealType.breakfast: 0.25,
       MealType.lunch:     0.35,
@@ -1508,8 +988,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
                 GestureDetector(
                   onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: _date)),
-                  ).then((_) => _loadLog()),
+                    MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: state.date)),
+                  ).then((_) => context.read<DashboardCubit>().loadLog()),
                   child: const Row(children: [
                     Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8BC53F))),
                     SizedBox(width: 3),
@@ -1528,15 +1008,14 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: List.generate(mealDefs.length, (i) {
                 final (type, label, emoji, imagePath, color) = mealDefs[i];
-                final kcal = _mealItems[type]!
+                final kcal = state.mealItems[type]!
                         .fold<int>(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
-                    _mealLogs[type]!.fold<int>(0, (s, m) => s + m.kcal.toInt());
-                final mealGoal = (_calGoal * mealGoalFractions[type]!).round();
+                    state.mealLogs[type]!.fold<int>(0, (s, m) => s + m.kcal.toInt());
+                final mealGoal = (state.calGoal * mealGoalFractions[type]!).round();
                 return Padding(
                   padding: EdgeInsets.only(right: i < mealDefs.length - 1 ? 14 : 0),
                   child: _mealCard(
-                    type, label, emoji, imagePath, kcal, mealGoal, color,
-                    _mealItems[type]!, _mealLogs[type]!,
+                    state, type, label, emoji, imagePath, kcal, mealGoal, color,
                   ),
                 );
               }),
@@ -1548,23 +1027,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _mealCard(
+    DashboardState state,
     MealType type, String label, String emoji, String imagePath,
     int kcal, int mealGoal, Color color,
-    List<FoodItem> items, List<_LoggedMeal> mealLogsList,
   ) {
     final hasFood = kcal > 0;
+    final cubit = context.read<DashboardCubit>();
 
     void openDetail() {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => TodaysMealsScreen(
-            date: _date,
-            calGoal: _calGoal,
+            date: state.date,
+            calGoal: state.calGoal,
             initialMeal: type,
           ),
         ),
-      ).then((_) => _loadLog());
+      ).then((_) => cubit.loadLog());
     }
 
     return GestureDetector(
@@ -1607,7 +1087,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     bottom: -18,
                     right: -2,
                     child: GestureDetector(
-                      onTap: () => _navigateToAddFood(type, label, emoji),
+                      onTap: () => _navigateToAddFood(state, type, label, emoji),
                       behavior: HitTestBehavior.opaque,
                       child: Container(
                         width: 44, height: 44,
@@ -1635,26 +1115,29 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _goalProgressCard() {
-    final hasTarget = _targetWeightKg > 0 && _startWeightKg > 0 && _weightKg > 0;
+  Widget _goalProgressCard(DashboardState state) {
+    final targetWeightKg = state.targetWeightKg;
+    final startWeightKg = state.startWeightKg;
+    final weightKg = state.weightKg;
+    final hasTarget = targetWeightKg > 0 && startWeightKg > 0 && weightKg > 0;
     double weightPct = 0;
     double kgRemaining = 0;
 
     if (hasTarget) {
-      final isLose = _goalType.toUpperCase().contains('LOSE');
-      final isGain = _goalType.toUpperCase().contains('GAIN') || _goalType.toUpperCase().contains('MUSCLE');
-      if (isLose && _startWeightKg > _targetWeightKg) {
-        final total = _startWeightKg - _targetWeightKg;
-        final done  = (_startWeightKg - _weightKg).clamp(0.0, total);
+      final isLose = state.goalType.toUpperCase().contains('LOSE');
+      final isGain = state.goalType.toUpperCase().contains('GAIN') || state.goalType.toUpperCase().contains('MUSCLE');
+      if (isLose && startWeightKg > targetWeightKg) {
+        final total = startWeightKg - targetWeightKg;
+        final done  = (startWeightKg - weightKg).clamp(0.0, total);
         weightPct   = (done / total).clamp(0.0, 1.0);
-        kgRemaining = (_weightKg - _targetWeightKg).clamp(0.0, double.infinity);
-      } else if (isGain && _targetWeightKg > _startWeightKg) {
-        final total = _targetWeightKg - _startWeightKg;
-        final done  = (_weightKg - _startWeightKg).clamp(0.0, total);
+        kgRemaining = (weightKg - targetWeightKg).clamp(0.0, double.infinity);
+      } else if (isGain && targetWeightKg > startWeightKg) {
+        final total = targetWeightKg - startWeightKg;
+        final done  = (weightKg - startWeightKg).clamp(0.0, total);
         weightPct   = (done / total).clamp(0.0, 1.0);
-        kgRemaining = (_targetWeightKg - _weightKg).clamp(0.0, double.infinity);
+        kgRemaining = (targetWeightKg - weightKg).clamp(0.0, double.infinity);
       } else {
-        weightPct = (_weightKg - _targetWeightKg).abs() < 2 ? 1.0 : 0.5;
+        weightPct = (weightKg - targetWeightKg).abs() < 2 ? 1.0 : 0.5;
       }
     }
 
@@ -1673,6 +1156,8 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       motivation = 'Goal reached! 🎉';
     }
+
+    final cubit = context.read<DashboardCubit>();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
@@ -1697,7 +1182,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
               ]),
               GestureDetector(
-                onTap: _openBodyScreen,
+                onTap: () => _openBodyScreen(state),
                 child: const Row(children: [
                   Text('View Progress',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF8BC53F))),
@@ -1772,7 +1257,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       GestureDetector(
-                        onTap: () => _adjustWeight(-0.1),
+                        onTap: () => cubit.adjustWeight(-0.1, onMissingMeasurements: () {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Complete your measurements in Body Measurements first'),
+                              backgroundColor: Color(0xFF8BC53F),
+                            ),
+                          );
+                        }),
                         child: Container(
                           width: 36, height: 36,
                           decoration: BoxDecoration(
@@ -1787,20 +1280,28 @@ class _HomeScreenState extends State<HomeScreen> {
                       Column(
                         children: [
                           Text(
-                            _weightKg > 0 ? _weightKg.toStringAsFixed(1) : '—',
+                            weightKg > 0 ? weightKg.toStringAsFixed(1) : '—',
                             style: const TextStyle(
                               fontSize: 32, fontWeight: FontWeight.w900,
                               color: Color(0xFF1A1A1A), height: 1.0,
                             ),
                           ),
-                          if (_weightKg > 0)
+                          if (weightKg > 0)
                             const Text('kg',
                                 style: TextStyle(fontSize: 12, color: Color(0xFF8BC53F), fontWeight: FontWeight.w600)),
                         ],
                       ),
                       const SizedBox(width: 16),
                       GestureDetector(
-                        onTap: () => _adjustWeight(0.1),
+                        onTap: () => cubit.adjustWeight(0.1, onMissingMeasurements: () {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Complete your measurements in Body Measurements first'),
+                              backgroundColor: Color(0xFF8BC53F),
+                            ),
+                          );
+                        }),
                         child: Container(
                           width: 36, height: 36,
                           decoration: BoxDecoration(
@@ -1813,14 +1314,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  if (_targetWeightKg > 0) ...[
+                  if (targetWeightKg > 0) ...[
                     const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const Icon(Icons.shopping_bag_outlined, size: 13, color: Color(0xFF8BC53F)),
                         const SizedBox(width: 4),
-                        Text('Goal: ${_targetWeightKg.toStringAsFixed(1)} kg',
+                        Text('Goal: ${targetWeightKg.toStringAsFixed(1)} kg',
                             style: const TextStyle(fontSize: 12, color: Color(0xFF8BC53F), fontWeight: FontWeight.w600)),
                         if (hasTarget && kgRemaining > 0) ...[
                           const SizedBox(width: 8),

@@ -10,6 +10,11 @@ import '../models/meal_model.dart';
 class MealService {
   final String baseUrl = ApiConstants.baseUrl;
 
+  // Unlike ingredients, meals can be edited/deleted by their owner, so
+  // cached entries are invalidated on every write below instead of being
+  // kept forever.
+  static final Map<String, Meal> _byIdCache = {};
+
   bool _isSuccess(int code) => code >= 200 && code < 300;
 
   Future<List<Meal>> getMeals({
@@ -52,12 +57,17 @@ class MealService {
   }
 
   Future<Meal> getMealById(String id) async {
+    final cached = _byIdCache[id];
+    if (cached != null) return cached;
+
     final uri = Uri.parse("$baseUrl/api/meals/$id");
     try {
       final response = await ApiClient.get(uri);
       if (_isSuccess(response.statusCode)) {
         final Map<String, dynamic> responseData = jsonDecode(response.body);
-        return Meal.fromJson(responseData['data'] as Map<String, dynamic>);
+        final meal = Meal.fromJson(responseData['data'] as Map<String, dynamic>);
+        _byIdCache[id] = meal;
+        return meal;
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
@@ -71,7 +81,11 @@ class MealService {
     try {
       final response = await ApiClient.post(uri, body: jsonEncode(data));
       final res = jsonDecode(response.body);
-      if (_isSuccess(response.statusCode)) return Meal.fromJson(res['data'] as Map<String, dynamic>);
+      if (_isSuccess(response.statusCode)) {
+        final meal = Meal.fromJson(res['data'] as Map<String, dynamic>);
+        _byIdCache[meal.id] = meal;
+        return meal;
+      }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
       debugPrint("Error creating meal: $e");
@@ -91,8 +105,13 @@ class MealService {
       debugPrint("updateMeal body: ${response.body}");
       final res = jsonDecode(response.body);
       if (_isSuccess(response.statusCode)) {
+        _byIdCache.remove(id);
         final raw = res['data'];
-        if (raw is Map<String, dynamic>) return Meal.fromJson(raw);
+        if (raw is Map<String, dynamic>) {
+          final meal = Meal.fromJson(raw);
+          _byIdCache[id] = meal;
+          return meal;
+        }
         // data field missing or null — fetch fresh copy
         return getMealById(id);
       }
@@ -146,6 +165,7 @@ class MealService {
         final res = jsonDecode(response.body);
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
+      _byIdCache.remove(id);
     } catch (e) {
       debugPrint("Error deleting meal $id: $e");
       throw Exception(e.toString());
@@ -180,6 +200,7 @@ class MealService {
         }
         throw Exception(msg);
       }
+      _byIdCache.remove(mealId);
       try {
         final decoded = jsonDecode(body) as Map<String, dynamic>;
         final data = decoded['data'] as Map<String, dynamic>?;
@@ -201,6 +222,7 @@ class MealService {
         final res = jsonDecode(response.body);
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
+      _byIdCache.remove(mealId);
     } catch (e) {
       debugPrint("Error deleting photo for meal $mealId: $e");
       throw Exception(e.toString());

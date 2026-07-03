@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../cubits/profile_cubit.dart';
 import 'photo_sheet.dart';
 import 'edit_allergy_screen.dart';
@@ -304,7 +306,10 @@ class _ProfilePageState extends State<ProfilePage> {
               Center(
                 child: InteractiveViewer(
                   child: imageUrl.startsWith('http')
-                      ? Image.network(imageUrl, fit: BoxFit.contain)
+                      ? CachedNetworkImage(
+                          imageUrl: imageUrl,
+                          cacheKey: ApiConstants.imageCacheKey(imageUrl),
+                          fit: BoxFit.contain)
                       : Image.file(File(imageUrl), fit: BoxFit.contain),
                 ),
               ),
