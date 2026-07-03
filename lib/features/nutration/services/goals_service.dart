@@ -68,6 +68,8 @@ class GoalsService {
   // app-session cache invalidated on those two writes is safe.
   static UserGoals? _cached;
 
+  static void clearCache() => _cached = null;
+
   bool _ok(int code) => code >= 200 && code < 300;
 
   Future<UserGoals?> getGoals() async {

@@ -45,6 +45,13 @@ class BodyLogEntry {
 class BodyService {
   final String _base = ApiConstants.baseUrl;
 
+  // getBodyForDate is called independently by the startup preload, the
+  // dashboard, body-measurements screen, and progress screen — usually all
+  // for today's date. Cache per date, invalidated on any write below.
+  static final Map<String, BodyLogEntry?> _byDateCache = {};
+
+  static void clearCache() => _byDateCache.clear();
+
   String _fmt(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -52,11 +59,13 @@ class BodyService {
 
   /// GET /api/logs/body?start_date=DATE&end_date=DATE&page=1&limit=1
   Future<BodyLogEntry?> getBodyForDate(DateTime date) async {
+    final key = _fmt(date);
+    if (_byDateCache.containsKey(key)) return _byDateCache[key];
+
     try {
-      final dateStr = _fmt(date);
       final uri = Uri.parse('$_base/api/logs/body').replace(queryParameters: {
-        'start_date': dateStr,
-        'end_date': dateStr,
+        'start_date': key,
+        'end_date': key,
         'page': '1',
         'limit': '1',
       });
@@ -64,9 +73,11 @@ class BodyService {
       debugPrint('getBody ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final list = jsonDecode(r.body)['data']['data'] as List;
-        if (list.isNotEmpty) {
-          return BodyLogEntry.fromJson(list.first as Map<String, dynamic>);
-        }
+        final entry = list.isNotEmpty
+            ? BodyLogEntry.fromJson(list.first as Map<String, dynamic>)
+            : null;
+        _byDateCache[key] = entry;
+        return entry;
       }
     } catch (e) {
       debugPrint('BodyService.getBody: $e');
@@ -92,6 +103,7 @@ class BodyService {
       );
       debugPrint('createBody ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
+        _byDateCache.remove(_fmt(date));
         return BodyLogEntry.fromJson(
             jsonDecode(r.body)['data'] as Map<String, dynamic>);
       }
@@ -120,6 +132,7 @@ class BodyService {
       );
       debugPrint('updateBody ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
+        _byDateCache.remove(_fmt(date));
         return BodyLogEntry.fromJson(
             jsonDecode(r.body)['data'] as Map<String, dynamic>);
       }
@@ -136,7 +149,9 @@ class BodyService {
         Uri.parse('$_base/api/logs/${_fmt(date)}/body/$id'),
       );
       debugPrint('deleteBody ${r.statusCode}: ${r.body}');
-      return _ok(r.statusCode);
+      final ok = _ok(r.statusCode);
+      if (ok) _byDateCache.remove(_fmt(date));
+      return ok;
     } catch (e) {
       debugPrint('BodyService.deleteBody: $e');
     }

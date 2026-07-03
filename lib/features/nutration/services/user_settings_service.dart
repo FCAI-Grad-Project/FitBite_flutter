@@ -61,16 +61,29 @@ class UserSettings {
 class UserSettingsService {
   final String _base = ApiConstants.baseUrl;
 
+  // Fetched independently by the dashboard and the settings screen. Cached
+  // only on a real successful response (never the `defaults` fallback used
+  // on error, so a transient failure can't poison the cache) and invalidated
+  // on save.
+  static UserSettings? _cached;
+
+  static void clearCache() => _cached = null;
+
   bool _ok(int code) => code >= 200 && code < 300;
 
   /// GET /api/users/me/settings
   Future<UserSettings> getSettings() async {
+    final cached = _cached;
+    if (cached != null) return cached;
+
     try {
       final r = await ApiClient.get(Uri.parse('$_base/api/users/me/settings'));
       debugPrint('getSettings ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;
-        return UserSettings.fromJson(data);
+        final settings = UserSettings.fromJson(data);
+        _cached = settings;
+        return settings;
       }
     } catch (e) {
       debugPrint('UserSettingsService.getSettings: $e');
@@ -90,7 +103,9 @@ class UserSettingsService {
         final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;
         // PATCH response may nest the settings object under a 'settings' key
         final inner = data['settings'] as Map<String, dynamic>? ?? data;
-        return UserSettings.fromJson(inner);
+        final updated = UserSettings.fromJson(inner);
+        _cached = updated;
+        return updated;
       }
     } catch (e) {
       debugPrint('UserSettingsService.saveSettings: $e');

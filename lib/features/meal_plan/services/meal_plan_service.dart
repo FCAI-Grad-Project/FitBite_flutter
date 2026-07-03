@@ -14,6 +14,16 @@ class MealPlanService {
   // change what that list should return.
   static final Map<String, ({List<MealPlan> plans, int total, int totalPages})> _plansCache = {};
 
+  // getSuggestions(planId) is called from both the main meal-plan screen
+  // (on load, after create, after autofill) and the landing screen — cached
+  // per plan, invalidated whenever that plan's entries change.
+  static final Map<String, MealPlanSuggestions> _suggestionsCache = {};
+
+  static void clearCache() {
+    _plansCache.clear();
+    _suggestionsCache.clear();
+  }
+
   bool _ok(int code) => code >= 200 && code < 300;
 
   // ── Plans ─────────────────────────────────────────────────────────────────
@@ -133,23 +143,31 @@ class MealPlanService {
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
       _plansCache.clear();
+      _suggestionsCache.remove(planId);
       return MealPlan.fromJson(body['data'] as Map<String, dynamic>);
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
   }
 
   Future<MealPlanSuggestions> getSuggestions(String id) async {
+    final cached = _suggestionsCache[id];
+    if (cached != null) return cached;
+
     final uri = Uri.parse('$_base/api/meal-plan/$id/suggest');
     final response = await ApiClient.get(uri);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
       final raw = body['data'];
-      if (raw is Map<String, dynamic>) return parseSuggestions(raw);
-      if (raw is Map) {
-        return parseSuggestions(
-            raw.map((k, v) => MapEntry(k.toString(), v)));
+      MealPlanSuggestions suggestions;
+      if (raw is Map<String, dynamic>) {
+        suggestions = parseSuggestions(raw);
+      } else if (raw is Map) {
+        suggestions = parseSuggestions(raw.map((k, v) => MapEntry(k.toString(), v)));
+      } else {
+        suggestions = {};
       }
-      return {};
+      _suggestionsCache[id] = suggestions;
+      return suggestions;
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
   }
@@ -172,6 +190,7 @@ class MealPlanService {
     debugPrint('[addMealEntry] ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 300))}');
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
+      _suggestionsCache.remove(planId);
       return MealPlanEntry.fromJson(body['data'] as Map<String, dynamic>);
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
@@ -190,6 +209,7 @@ class MealPlanService {
     final response = await ApiClient.patch(uri, body: jsonEncode(payload));
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
+      _suggestionsCache.remove(planId);
       return MealPlanEntry.fromJson(body['data'] as Map<String, dynamic>);
     }
     throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
@@ -205,6 +225,7 @@ class MealPlanService {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       throw Exception(body['message'] ?? 'HTTP ${response.statusCode}');
     }
+    _suggestionsCache.remove(planId);
   }
 
   Future<List<MealPlanEntry>> getMealEntries(String planId) async {

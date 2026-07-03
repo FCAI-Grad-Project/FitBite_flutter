@@ -16,6 +16,11 @@ class FavouriteService {
   static List<Map<String, dynamic>>? _mealFavCache;
   static List<Map<String, dynamic>>? _ingredientFavCache;
 
+  static void clearCache() {
+    _mealFavCache = null;
+    _ingredientFavCache = null;
+  }
+
   bool _isSuccess(int code) => code >= 200 && code < 300;
 
   // ── Meal Favourites ──────────────────────────────────────────────────────────

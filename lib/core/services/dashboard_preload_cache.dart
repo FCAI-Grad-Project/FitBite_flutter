@@ -20,6 +20,16 @@ class DashboardPreloadCache {
   static UserGoals? _goals;
   static BodyLogEntry? _bodyEntry;
 
+  static void clear() {
+    _date = null;
+    _log = null;
+    _waterMl = null;
+    _settings = null;
+    _profile = null;
+    _goals = null;
+    _bodyEntry = null;
+  }
+
   static bool _sameDay(DateTime d) {
     final date = _date;
     return date != null &&

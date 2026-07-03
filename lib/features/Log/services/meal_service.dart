@@ -15,6 +15,18 @@ class MealService {
   // kept forever.
   static final Map<String, Meal> _byIdCache = {};
 
+  // getMeals/getMyMeals browse lists are fetched independently by logFood's
+  // Meals tab, Meals_screen.dart, and CreateCustomMeal's discovery flow —
+  // each hitting the same default (empty search) query on mount. Cache per
+  // full query key; cleared on any create/update/delete/photo change since
+  // any of those can change what these lists return.
+  static final Map<String, List<Meal>> _listCache = {};
+
+  static void clearCache() {
+    _byIdCache.clear();
+    _listCache.clear();
+  }
+
   bool _isSuccess(int code) => code >= 200 && code < 300;
 
   Future<List<Meal>> getMeals({
@@ -24,6 +36,10 @@ class MealService {
     String type = '',
     String tag = '',
   }) async {
+    final cacheKey = 'meals:$page:$limit:$search:$type:$tag';
+    final cached = _listCache[cacheKey];
+    if (cached != null) return cached;
+
     final uri = Uri.parse("$baseUrl/api/meals").replace(queryParameters: {
       'page': page.toString(),
       'limit': limit.toString(),
@@ -47,7 +63,9 @@ class MealService {
         } else {
           return [];
         }
-        return mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
+        final meals = mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
+        _listCache[cacheKey] = meals;
+        return meals;
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
@@ -84,6 +102,7 @@ class MealService {
       if (_isSuccess(response.statusCode)) {
         final meal = Meal.fromJson(res['data'] as Map<String, dynamic>);
         _byIdCache[meal.id] = meal;
+        _listCache.clear();
         return meal;
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
@@ -106,6 +125,7 @@ class MealService {
       final res = jsonDecode(response.body);
       if (_isSuccess(response.statusCode)) {
         _byIdCache.remove(id);
+        _listCache.clear();
         final raw = res['data'];
         if (raw is Map<String, dynamic>) {
           final meal = Meal.fromJson(raw);
@@ -127,6 +147,10 @@ class MealService {
     int limit = 20,
     String search = '',
   }) async {
+    final cacheKey = 'mine:$page:$limit:$search';
+    final cached = _listCache[cacheKey];
+    if (cached != null) return cached;
+
     final uri = Uri.parse("$baseUrl/api/meals/mine").replace(queryParameters: {
       'page': page.toString(),
       'limit': limit.toString(),
@@ -148,7 +172,9 @@ class MealService {
         } else {
           return [];
         }
-        return mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
+        final meals = mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
+        _listCache[cacheKey] = meals;
+        return meals;
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
@@ -166,6 +192,7 @@ class MealService {
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
       _byIdCache.remove(id);
+      _listCache.clear();
     } catch (e) {
       debugPrint("Error deleting meal $id: $e");
       throw Exception(e.toString());
@@ -201,6 +228,7 @@ class MealService {
         throw Exception(msg);
       }
       _byIdCache.remove(mealId);
+      _listCache.clear();
       try {
         final decoded = jsonDecode(body) as Map<String, dynamic>;
         final data = decoded['data'] as Map<String, dynamic>?;
@@ -223,6 +251,7 @@ class MealService {
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
       _byIdCache.remove(mealId);
+      _listCache.clear();
     } catch (e) {
       debugPrint("Error deleting photo for meal $mealId: $e");
       throw Exception(e.toString());
