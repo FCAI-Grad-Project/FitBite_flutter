@@ -11,8 +11,8 @@ class StepIndicator extends StatelessWidget {
     required this.totalSteps,
   });
 
-  static const Color activeColor = Color(0xFF78B13F);
-  static const Color completedColor = Color(0xFF78B13F);
+  static const Color activeColor = Color(0xFF8BC53F);
+  static const Color completedColor = Color(0xFF8BC53F);
   static const Color inactiveColor = Color(0xFFE0E0E0);
 
   @override
@@ -130,7 +130,7 @@ class ActivityLevel extends StatefulWidget {
 }
 
 class _ActivityLevelState extends State<ActivityLevel> {
-  static const Color primaryGreen = Color(0xFF78B13F);
+  static const Color primaryGreen = Color(0xFF8BC53F);
 
   late int _selectedIndex;
 
@@ -272,7 +272,7 @@ class RulerMeasurement extends StatefulWidget {
 }
 
 class _RulerMeasurementState extends State<RulerMeasurement> {
-  static const Color primaryGreen = Color(0xFF78B13F);
+  static const Color primaryGreen = Color(0xFF8BC53F);
   static const double pxPerUnit = 10.0;
   static const double rulerH = 58.0;
   static const double majorH = 32.0;

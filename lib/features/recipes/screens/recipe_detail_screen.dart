@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../models/recipe_model.dart';
 import '../themes/recipe_theme.dart';
 import '../widgets/recipe_widgets.dart';
@@ -174,12 +176,13 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Hero image ────────────────────────────────────────────────
-            Image.network(
-              meal.imageUrlSafe,
+            CachedNetworkImage(
+              imageUrl: meal.imageUrlSafe,
+              cacheKey: ApiConstants.imageCacheKey(meal.imageUrlSafe),
               height: 240,
               width: double.infinity,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
+              errorWidget: (_, _, _) => Container(
                 height: 240,
                 color: const Color(0xFFCDD0D8),
                 child: Center(

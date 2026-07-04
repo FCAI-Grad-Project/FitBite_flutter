@@ -1,5 +1,9 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../Log/models/food_item.dart';
 import '../../Log/services/log_service.dart';
 import '../../Log/services/ingredient_service.dart';
@@ -82,20 +86,22 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     _entries = List<MealLogEntry>.from(widget.mealEntries);
   }
 
+  // scaledKcal/etc. treat their argument as grams — quantity alone is only
+  // correct when unit == 'g', so every item goes through gramsFor first.
   int get _totalKcal =>
-      _items.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
+      _items.fold(0, (s, f) => s + f.scaledKcal(f.gramsFor(f.quantity, f.unit) ?? f.quantity).toInt()) +
       _entries.fold(0, (s, e) => s + e.kcal.toInt());
 
   double get _totalProtein =>
-      _items.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity)) +
+      _items.fold(0.0, (s, f) => s + f.scaledProtein(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _entries.fold(0.0, (s, e) => s + e.protein);
 
   double get _totalCarbs =>
-      _items.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity)) +
+      _items.fold(0.0, (s, f) => s + f.scaledCarbs(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _entries.fold(0.0, (s, e) => s + e.carbs);
 
   double get _totalFat =>
-      _items.fold(0.0, (s, f) => s + f.scaledFat(f.quantity)) +
+      _items.fold(0.0, (s, f) => s + f.scaledFat(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _entries.fold(0.0, (s, e) => s + e.fat);
 
   void _showError(String msg) {
@@ -211,10 +217,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) {
-          final kcal = item.scaledKcal(qty).round();
-          final protein = item.scaledProtein(qty);
-          final carbs = item.scaledCarbs(qty);
-          final fat = item.scaledFat(qty);
+          final grams = item.gramsFor(qty, item.unit) ?? qty;
+          final kcal = item.scaledKcal(grams).round();
+          final protein = item.scaledProtein(grams);
+          final carbs = item.scaledCarbs(grams);
+          final fat = item.scaledFat(grams);
 
           void adjust(double delta) =>
               setModal(() => qty = (qty + delta).clamp(1.0, 9999.0));
@@ -634,7 +641,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   }
 
   Widget _ingredientRow(FoodItem item) {
-    final kcal = item.scaledKcal(item.quantity).round();
+    final kcal = item.scaledKcal(item.gramsFor(item.quantity, item.unit) ?? item.quantity).round();
     return InkWell(
       onTap: () => _showIngredientDetail(item),
       borderRadius: BorderRadius.circular(16),
@@ -837,6 +844,20 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
     MealType.snacks: false,
   };
 
+  static const _defaultMealImages = {
+    MealType.breakfast: 'assets/images/meal_breakfast.png',
+    MealType.lunch: 'assets/images/meal_lunch.png',
+    MealType.dinner: 'assets/images/meal_dinner.png',
+    MealType.snacks: 'assets/images/meal_snacks.svg',
+  };
+
+  final Map<MealType, String?> _customImagePaths = {
+    MealType.breakfast: null,
+    MealType.lunch: null,
+    MealType.dinner: null,
+    MealType.snacks: null,
+  };
+
   final Map<MealType, List<FoodItem>> _ingredients = {
     MealType.breakfast: [],
     MealType.lunch: [],
@@ -865,6 +886,51 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
     final idx = _mealDefs.indexWhere((d) => d.$1 == widget.initialMeal).clamp(0, 3);
     _tabController = TabController(length: 4, vsync: this, initialIndex: idx);
     _loadData();
+    _loadCustomImages();
+  }
+
+  Future<void> _loadCustomImages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final loaded = <MealType, String?>{
+      for (final t in MealType.values) t: prefs.getString('meal_image_${_mealTypeStr(t)}'),
+    };
+    if (!mounted) return;
+    setState(() => _customImagePaths.addAll(loaded));
+  }
+
+  Future<void> _pickMealImage(MealType type) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ImageSourceSheet(canReset: _customImagePaths[type] != null),
+    );
+    if (choice == null || !mounted) return;
+
+    if (choice == 'reset') {
+      await _setMealImage(type, null);
+      return;
+    }
+
+    final picked = await ImagePicker().pickImage(
+      source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 1000,
+      maxHeight: 1000,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    await _setMealImage(type, picked.path);
+  }
+
+  Future<void> _setMealImage(MealType type, String? path) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'meal_image_${_mealTypeStr(type)}';
+    if (path == null) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, path);
+    }
+    if (!mounted) return;
+    setState(() => _customImagePaths[type] = path);
   }
 
   @override
@@ -994,19 +1060,19 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
   // ── Totals ─────────────────────────────────────────────────────────────────
 
   int _mealKcal(MealType t) =>
-      _ingredients[t]!.fold(0, (s, f) => s + f.scaledKcal(f.quantity).toInt()) +
+      _ingredients[t]!.fold(0, (s, f) => s + f.scaledKcal(f.gramsFor(f.quantity, f.unit) ?? f.quantity).toInt()) +
       _mealEntries[t]!.fold(0, (s, e) => s + e.kcal.toInt());
 
   double _mealProtein(MealType t) =>
-      _ingredients[t]!.fold(0.0, (s, f) => s + f.scaledProtein(f.quantity)) +
+      _ingredients[t]!.fold(0.0, (s, f) => s + f.scaledProtein(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealEntries[t]!.fold(0.0, (s, e) => s + e.protein);
 
   double _mealCarbs(MealType t) =>
-      _ingredients[t]!.fold(0.0, (s, f) => s + f.scaledCarbs(f.quantity)) +
+      _ingredients[t]!.fold(0.0, (s, f) => s + f.scaledCarbs(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealEntries[t]!.fold(0.0, (s, e) => s + e.carbs);
 
   double _mealFat(MealType t) =>
-      _ingredients[t]!.fold(0.0, (s, f) => s + f.scaledFat(f.quantity)) +
+      _ingredients[t]!.fold(0.0, (s, f) => s + f.scaledFat(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
       _mealEntries[t]!.fold(0.0, (s, e) => s + e.fat);
 
   // ── Sync / CRUD ────────────────────────────────────────────────────────────
@@ -1206,12 +1272,13 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) {
           void adjust(double d) => setModal(() => qty = (qty + d).clamp(1.0, 9999.0));
+          final grams = item.gramsFor(qty, item.unit) ?? qty;
           return _EditSheet(
             title: item.name, subtitle: 'Per 100 ${item.unit}',
-            kcal: item.scaledKcal(qty).round(),
-            protein: item.scaledProtein(qty),
-            carbs: item.scaledCarbs(qty),
-            fat: item.scaledFat(qty),
+            kcal: item.scaledKcal(grams).round(),
+            protein: item.scaledProtein(grams),
+            carbs: item.scaledCarbs(grams),
+            fat: item.scaledFat(grams),
             quantityLabel: '${qty.round()} ${item.unit}',
             onDecrease: () => adjust(-10), onIncrease: () => adjust(10),
             onSave: () { Navigator.pop(ctx); _updateIngredient(item, qty); },
@@ -1348,8 +1415,8 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
             child: TabBarView(
               controller: _tabController,
               children: _mealDefs.map((def) {
-                final (type, label, emoji, _) = def;
-                return _buildTab(type, label, emoji);
+                final (type, label, emoji, icon) = def;
+                return _buildTab(type, label, emoji, icon);
               }).toList(),
             ),
           ),
@@ -1358,7 +1425,83 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
     );
   }
 
-  Widget _buildTab(MealType type, String label, String emoji) {
+  Widget _mealImageHeader(MealType type, String label, IconData icon) {
+    final customPath = _customImagePaths[type];
+    final defaultAsset = _defaultMealImages[type]!;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        width: double.infinity,
+        height: 160,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            customPath != null
+                ? Image.file(
+                    File(customPath),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _defaultMealAsset(defaultAsset),
+                  )
+                : _defaultMealAsset(defaultAsset),
+            Positioned(
+              bottom: 0, left: 0, right: 0,
+              child: Container(
+                height: 72,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 14, bottom: 14,
+              child: Row(children: [
+                Container(
+                  width: 30, height: 30,
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: Icon(icon, size: 16, color: _green),
+                ),
+                const SizedBox(width: 8),
+                Text(label,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
+              ]),
+            ),
+            Positioned(
+              top: 12, right: 12,
+              child: GestureDetector(
+                onTap: () => _pickMealImage(type),
+                child: Container(
+                  width: 34, height: 34,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), shape: BoxShape.circle),
+                  child: const Icon(Icons.edit_outlined, size: 17, color: _green),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _defaultMealAsset(String path) {
+    if (path.endsWith('.svg')) {
+      return Container(
+        color: const Color(0xFFF3FFE4),
+        child: SvgPicture.asset(path, fit: BoxFit.cover),
+      );
+    }
+    return Image.asset(
+      path,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Container(color: const Color(0xFFF3FFE4)),
+    );
+  }
+
+  Widget _buildTab(MealType type, String label, String emoji, IconData icon) {
     final items   = _ingredients[type]!;
     final entries = _mealEntries[type]!;
     final kcal    = _mealKcal(type);
@@ -1374,6 +1517,8 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _mealImageHeader(type, label, icon),
+            const SizedBox(height: 12),
             // Section header
             GestureDetector(
               onTap: () => setState(() => _collapsed[type] = !collapsed),
@@ -1506,10 +1651,11 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
   }
 
   Widget _ingredientRow(MealType type, FoodItem item) {
-    final kcal    = item.scaledKcal(item.quantity).round();
-    final protein = item.scaledProtein(item.quantity);
-    final carbs   = item.scaledCarbs(item.quantity);
-    final fat     = item.scaledFat(item.quantity);
+    final grams   = item.gramsFor(item.quantity, item.unit) ?? item.quantity;
+    final kcal    = item.scaledKcal(grams).round();
+    final protein = item.scaledProtein(grams);
+    final carbs   = item.scaledCarbs(grams);
+    final fat     = item.scaledFat(grams);
     return Dismissible(
       key: ValueKey('ing_${item.logId ?? item.id}'),
       direction: DismissDirection.endToStart,
@@ -1621,6 +1767,65 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: color)),
         ],
       );
+}
+
+// ── Meal image source sheet ───────────────────────────────────────────────────
+
+class _ImageSourceSheet extends StatelessWidget {
+  final bool canReset;
+
+  const _ImageSourceSheet({required this.canReset});
+
+  static const _green = Color(0xFF8BC53F);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40, height: 4,
+            decoration: BoxDecoration(color: const Color(0xFFE0E0E0), borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 20),
+          const Text('Change Meal Photo',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
+          const SizedBox(height: 20),
+          _option(context, Icons.camera_alt_outlined, 'Take Photo', () => Navigator.pop(context, 'camera')),
+          const SizedBox(height: 12),
+          _option(context, Icons.image_outlined, 'Choose from Gallery', () => Navigator.pop(context, 'gallery')),
+          if (canReset) ...[
+            const SizedBox(height: 12),
+            _option(context, Icons.restart_alt_rounded, 'Reset to Default', () => Navigator.pop(context, 'reset'),
+                color: const Color(0xFFE53935)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _option(BuildContext context, IconData icon, String label, VoidCallback onTap, {Color? color}) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: Color(0xFFEEEEEE)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        icon: Icon(icon, size: 20, color: color ?? _green),
+        label: Text(label,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color ?? const Color(0xFF1A1A1A))),
+      ),
+    );
+  }
 }
 
 // ── Edit bottom sheet ─────────────────────────────────────────────────────────

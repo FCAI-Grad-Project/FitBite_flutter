@@ -139,6 +139,14 @@ class MealPlanEntry {
   }
 }
 
+// True if two inclusive date ranges (compared by calendar day, ignoring
+// time-of-day) share at least one day.
+bool dateRangesOverlap(DateTime aStart, DateTime aEnd, DateTime bStart, DateTime bEnd) {
+  DateTime d(DateTime x) => DateTime(x.year, x.month, x.day);
+  final as = d(aStart), ae = d(aEnd), bs = d(bStart), be = d(bEnd);
+  return !ae.isBefore(bs) && !be.isBefore(as);
+}
+
 // Map<date, Map<mealType, List<SuggestedMeal>>>
 typedef MealPlanSuggestions = Map<String, Map<String, List<SuggestedMeal>>>;
 

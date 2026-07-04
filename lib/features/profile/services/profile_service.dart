@@ -7,12 +7,33 @@ import '../../../core/constants/api_constants.dart';
 import '../models/profile_model.dart';
 import 'dart:io';
 import 'package:http_parser/http_parser.dart';
+import 'settings_service.dart';
+import '../../../core/services/dashboard_preload_cache.dart';
+import '../../Log/services/ingredient_service.dart';
+import '../../Log/services/meal_service.dart';
+import '../../Log/services/favourite_service.dart';
+import '../../Log/services/log_service.dart';
+import '../../nutration/services/goals_service.dart';
+import '../../nutration/services/user_settings_service.dart';
+import '../../nutration/services/body_service.dart';
+import '../../nutration/services/water_service.dart';
+import '../../meal_plan/services/meal_plan_service.dart';
+import '../../recipes/service/recipe_service.dart';
 
 
 
 
 class ProfileService2 {
   final String baseUrl = ApiConstants.baseUrl;
+
+  // Read repeatedly by profile_cubit.dart (5 call sites) on nearly every
+  // cubit action. Cached here (self-contained: invalidated by this same
+  // class's updateProfile) — separate from setup/service/profile_service.dart's
+  // ProfileService.getMe(), which Home reads and which is intentionally left
+  // uncached since its writes go through this different class.
+  static UserProfile2? _cached;
+
+  static void clearCache() => _cached = null;
 
   Future<String> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -23,6 +44,9 @@ class ProfileService2 {
 
   // 📥 جلب البروفايل
   Future<UserProfile2> getProfile() async {
+    final cached = _cached;
+    if (cached != null) return cached;
+
     print('📥 [DEBUG] Getting profile...');
     final token = await _getToken();
     if (token.isEmpty) {
@@ -38,7 +62,9 @@ class ProfileService2 {
     print('📥 [DEBUG] GET Profile Response Status: ${response.statusCode}');
     print('📥 [DEBUG] GET Profile Response Body: ${response.body}');
 
-    return _handleResponse(response);
+    final profile = _handleResponse(response);
+    _cached = profile;
+    return profile;
   }
 
   // 📤 تحديث البروفايل (بـ userId من الـ Cubit)
@@ -85,6 +111,7 @@ class ProfileService2 {
     print('📤 [DEBUG] PUT Profile Response Body: ${response.body}');
 
     final body = _handleRawResponse(response);
+    _cached = null;
     return ProfileData2.fromJson(body['data']['profile']);
   }
 
@@ -116,6 +143,15 @@ class ProfileService2 {
 class GoalService2 {
   final String baseUrl = ApiConstants.baseUrl;
 
+  // Same reasoning as ProfileService2._cached above: read repeatedly by
+  // profile_cubit.dart, cached here self-contained (invalidated by this
+  // class's own updateGoals/recalculateGoals) — separate from
+  // nutration/services/goals_service.dart's already-cached GoalsService,
+  // which Home/meal-plan read and whose writes go through that other class.
+  static UserGoals2? _cached;
+
+  static void clearCache() => _cached = null;
+
   Future<String> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('access_token') ?? '';
@@ -123,6 +159,9 @@ class GoalService2 {
 
   // 📥 جلب الأهداف
   Future<UserGoals2> getGoals() async {
+    final cached = _cached;
+    if (cached != null) return cached;
+
     print('📥 [DEBUG] Getting goals...');
     final token = await _getToken();
     if (token.isEmpty) throw Exception('User not authenticated');
@@ -135,7 +174,9 @@ class GoalService2 {
     print('📥 [DEBUG] GET Goals Response Status: ${response.statusCode}');
     print('📥 [DEBUG] GET Goals Response Body: ${response.body}');
 
-    return _handleResponse(response);
+    final goals = _handleResponse(response);
+    _cached = goals;
+    return goals;
   }
 
   // 📤 تحديث الأهداف (بـ userId من الـ Cubit)
@@ -159,7 +200,9 @@ class GoalService2 {
     print('📤 [DEBUG] PUT Goals Response Status: ${response.statusCode}');
     print('📤 [DEBUG] PUT Goals Response Body: ${response.body}');
 
-    return _handleResponse(response);
+    final updated = _handleResponse(response);
+    _cached = updated;
+    return updated;
   }
 
   // 🔄 إعادة حساب الأهداف
@@ -180,6 +223,7 @@ class GoalService2 {
     print('🔄 [DEBUG] POST Recalculate Response Body: ${response.body}');
 
     _handleRecalculateResponse(response);
+    _cached = null;
   }
 
   // ========== Helper Methods ==========
@@ -275,20 +319,69 @@ class AllergyService2 {
     {'id': 'cmqpcvfn000i4eqwy2rikvac', 'name': 'Soy', 'description': 'Soybeans and soy-derived products'},
   ];
 
+  // These have no call sites today, but resolve from _catalogCache first
+  // (real, current IDs) rather than commonAllergies (stale IDs from an old
+  // seed run) — matching the sibling AllergyService in the setup flow,
+  // which hit the exact "Foreign key constraint failed" bug this avoids.
   static String? getAllergyIdByName(String name) {
-    final allergy = commonAllergies.firstWhere(
-          (a) => a['name']?.toLowerCase() == name.toLowerCase(),
-      orElse: () => {},
-    );
-    return allergy['id'];
+    final source = _catalogCache ?? commonAllergies
+        .map((e) => Allergy2(id: e['id']!, name: e['name']!, description: e['description']))
+        .toList();
+    for (final a in source) {
+      if (a.name.toLowerCase() == name.toLowerCase()) return a.id;
+    }
+    return null;
   }
 
   static String getAllergyNameById(String id) {
-    final allergy = commonAllergies.firstWhere(
-          (a) => a['id'] == id,
-      orElse: () => {'name': id},
+    final source = _catalogCache ?? commonAllergies
+        .map((e) => Allergy2(id: e['id']!, name: e['name']!, description: e['description']))
+        .toList();
+    for (final a in source) {
+      if (a.id == id) return a.name;
+    }
+    return id;
+  }
+
+  // The user's own allergy list, read repeatedly by allergy_cubit.dart (3
+  // call sites). Cached self-contained, invalidated on add/remove below.
+  static List<UserAllergy2>? _cached;
+
+  // The full allergy catalog (id/name/description) for the "pick an
+  // allergy" UI. `commonAllergies` above hardcodes IDs from an old seed
+  // run that don't match every environment's DB (addAllergy 404s with a
+  // foreign-key error against a re-seeded backend) — this fetches the
+  // live catalog from the server instead, so the IDs are always correct.
+  // Read-only reference data, cached for the app session.
+  static List<Allergy2>? _catalogCache;
+
+  static void clearCache() {
+    _cached = null;
+    _catalogCache = null;
+  }
+
+  // 📥 جلب كتالوج الحساسيات الكامل (بالـ IDs الحقيقية من السيرفر)
+  Future<List<Allergy2>> getAllergyCatalog() async {
+    final cached = _catalogCache;
+    if (cached != null) return cached;
+
+    final token = await _getToken();
+    if (token.isEmpty) throw Exception('User not authenticated');
+
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/users/allergies'),
+      headers: {'Authorization': 'Bearer $token'},
     );
-    return allergy['name']!;
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final body = jsonDecode(response.body);
+      final list = body['data']['allergies'] as List;
+      final catalog = list.map((e) => Allergy2.fromJson(e)).toList();
+      _catalogCache = catalog;
+      return catalog;
+    }
+    final error = jsonDecode(response.body);
+    throw Exception(error['message'] ?? 'Failed to fetch allergy catalog');
   }
 
   Future<String> _getToken() async {
@@ -298,6 +391,9 @@ class AllergyService2 {
 
   // 📥 جلب حساسيات المستخدم
   Future<List<UserAllergy2>> getAllergies() async {
+    final cached = _cached;
+    if (cached != null) return cached;
+
     final token = await _getToken();
     if (token.isEmpty) throw Exception('User not authenticated');
 
@@ -306,7 +402,9 @@ class AllergyService2 {
       headers: {'Authorization': 'Bearer $token'},
     );
 
-    return _handleGetResponse(response);
+    final allergies = _handleGetResponse(response);
+    _cached = allergies;
+    return allergies;
   }
 
   // 📤 إضافة حساسية
@@ -332,6 +430,7 @@ class AllergyService2 {
     );
 
     _handleResponse(response, allergyName);
+    _cached = null;
   }
 
   // 🗑️ حذف حساسية
@@ -345,6 +444,7 @@ class AllergyService2 {
     );
 
     _handleDeleteResponse(response);
+    _cached = null;
   }
 
   // ========== Helper Methods ==========
@@ -393,6 +493,29 @@ class LogoutService {
     await prefs.remove('refresh_token');
     await prefs.remove('user_id');
     await prefs.remove('profile_completed');
+    _clearAllServiceCaches();
+  }
+
+  // All the in-memory service caches added across the app are static, so
+  // they'd otherwise survive a logout and leak the previous user's data
+  // (meals, goals, log history, profile, ...) into the next login on the
+  // same running app instance.
+  void _clearAllServiceCaches() {
+    ProfileService2.clearCache();
+    GoalService2.clearCache();
+    AllergyService2.clearCache();
+    SettingsService.clearCache();
+    DashboardPreloadCache.clear();
+    IngredientService.clearCache();
+    MealService.clearCache();
+    FavouriteService.clearCache();
+    LogService.clearCache();
+    GoalsService.clearCache();
+    UserSettingsService.clearCache();
+    BodyService.clearCache();
+    WaterService.clearCache();
+    MealPlanService.clearCache();
+    MealsApiService.clearCache();
   }
 
   Future<void> logout() async {

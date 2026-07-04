@@ -9,7 +9,20 @@ class VerifyEmailScreen extends StatefulWidget {
   final String email;
   final String password;
 
-  const VerifyEmailScreen({super.key, required this.email, required this.password});
+  // True when we're arriving here because a login/signup attempt just
+  // discovered an already-existing-but-unverified account — no email was
+  // actually sent for that discovery (it's a side effect of a failed
+  // login/signup, not a fresh registration), so there's nothing in the
+  // user's inbox yet unless we send one ourselves. False for the normal
+  // just-signed-up path, where register() already sent the first code.
+  final bool autoResend;
+
+  const VerifyEmailScreen({
+    super.key,
+    required this.email,
+    required this.password,
+    this.autoResend = false,
+  });
 
   @override
   State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
@@ -27,6 +40,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   void initState() {
     super.initState();
     _startTimer();
+    if (widget.autoResend) {
+      // Fire-and-forget: best-effort, same as the manual resend button's
+      // own error handling (silently ignored so a network blip doesn't
+      // block the user from just typing a code they already have).
+      _authService.resendVerification(widget.email).catchError((_) {});
+    }
   }
 
   @override

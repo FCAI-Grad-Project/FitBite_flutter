@@ -3,6 +3,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 
 class ChangeProfilePhotoSheet extends StatefulWidget {
   final String? currentImageUrl;
@@ -180,7 +182,9 @@ class _ChangeProfilePhotoSheetState extends State<ChangeProfilePhotoSheet> {
 
   ImageProvider? _getImageProvider(String? path) {
     if (path == null) return null;
-    if (path.startsWith('http')) return NetworkImage(path);
+    if (path.startsWith('http')) {
+      return CachedNetworkImageProvider(path, cacheKey: ApiConstants.imageCacheKey(path));
+    }
     return FileImage(File(path));
   }
 }

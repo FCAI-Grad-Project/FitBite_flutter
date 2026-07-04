@@ -56,6 +56,7 @@ class _BarcodeScanResultScreenState extends State<BarcodeScanResultScreen> {
       setState(() {
         _item = item;
         _grams = item?.quantity ?? 100;
+        _unit = item?.unit ?? 'g';
         _gramsCtrl.text = _grams.toInt().toString();
         _state = item == null ? _LookupState.notFound : _LookupState.found;
       });
@@ -96,7 +97,7 @@ class _BarcodeScanResultScreenState extends State<BarcodeScanResultScreen> {
             const SizedBox(height: 8),
             ...[
               ('Breakfast', 'BREAKFAST', Icons.wb_sunny_rounded, Color(0xFFFF8C42)),
-              ('Lunch', 'LUNCH', Icons.restaurant_rounded, Color(0xFF2DC5A2)),
+              ('Lunch', 'LUNCH', Icons.restaurant_rounded, Color(0xFF8BC53F)),
               ('Dinner', 'DINNER', Icons.nights_stay_rounded, Color(0xFF7E57C2)),
               ('Snack', 'SNACK', Icons.cookie_outlined, Color(0xFFEC407A)),
             ].map((opt) {
@@ -364,17 +365,17 @@ class _BarcodeScanResultScreenState extends State<BarcodeScanResultScreen> {
         const SizedBox(height: 20),
         Row(
           children: [
-            _statBox('Calories', item.scaledKcal(_grams).toStringAsFixed(0), const Color(0xFFFF6B35)),
+            _statBox('Calories', item.scaledKcal(item.gramsFor(_grams, _unit) ?? _grams).toStringAsFixed(0), const Color(0xFFFF6B35)),
             const SizedBox(width: 12),
-            _statBox('Protein', item.scaledProtein(_grams).toStringAsFixed(1), const Color(0xFF4CAF50)),
+            _statBox('Protein', item.scaledProtein(item.gramsFor(_grams, _unit) ?? _grams).toStringAsFixed(1), const Color(0xFF4CAF50)),
           ],
         ),
         const SizedBox(height: 12),
         Row(
           children: [
-            _statBox('Carbs', item.scaledCarbs(_grams).toStringAsFixed(1), const Color(0xFFFF8F00)),
+            _statBox('Carbs', item.scaledCarbs(item.gramsFor(_grams, _unit) ?? _grams).toStringAsFixed(1), const Color(0xFFFF8F00)),
             const SizedBox(width: 12),
-            _statBox('Fat', item.scaledFat(_grams).toStringAsFixed(1), const Color(0xFF9C27B0)),
+            _statBox('Fat', item.scaledFat(item.gramsFor(_grams, _unit) ?? _grams).toStringAsFixed(1), const Color(0xFF9C27B0)),
           ],
         ),
       ],

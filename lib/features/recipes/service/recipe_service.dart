@@ -8,7 +8,29 @@ class MealsApiService {
 
   MealsApiService({this.baseUrl = ApiConstants.baseUrl});
 
+  // Recipes are curated/global content — this service has no write methods
+  // at all, so once fetched they're safe to cache for the rest of the app
+  // session with no invalidation. This also means MealsCubit's own
+  // per-instance _typeCache resetting on every screen re-visit is harmless:
+  // the underlying service call below now answers from cache instead of
+  // the network regardless.
+  static final Map<String, MealsResponse> _pagedCache = {};
+  static SimpleRecipesResponse? _featuredCache;
+  static SimpleRecipesResponse? _recommendedCache;
+
+  static void clearCache() {
+    _pagedCache.clear();
+    _featuredCache = null;
+    _recommendedCache = null;
+  }
+
   Future<MealsResponse> _getPagedMeals(Map<String, String> queryParams) async {
+    final cacheKey = (queryParams.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))
+        .map((e) => '${e.key}=${e.value}')
+        .join('&');
+    final cached = _pagedCache[cacheKey];
+    if (cached != null) return cached;
+
     final uri = Uri.parse('$baseUrl/api/meals').replace(
       queryParameters: queryParams.isEmpty ? null : queryParams,
     );
@@ -16,33 +38,45 @@ class MealsApiService {
     if (response.statusCode != 200) {
       throw Exception('Failed to load meals (status ${response.statusCode})');
     }
-    return MealsResponse.fromJson(
+    final result = MealsResponse.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
+    _pagedCache[cacheKey] = result;
+    return result;
   }
 
   Future<SimpleRecipesResponse> getFeaturedMeals() async {
+    final cached = _featuredCache;
+    if (cached != null) return cached;
+
     final uri = Uri.parse('$baseUrl/api/recipes/featured');
     final response = await ApiClient.get(uri);
     if (response.statusCode != 200) {
       throw Exception(
           'Failed to load featured meals (status ${response.statusCode})');
     }
-    return SimpleRecipesResponse.fromJson(
+    final result = SimpleRecipesResponse.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
+    _featuredCache = result;
+    return result;
   }
 
   Future<SimpleRecipesResponse> getRecommendedMeals() async {
+    final cached = _recommendedCache;
+    if (cached != null) return cached;
+
     final uri = Uri.parse('$baseUrl/api/recipes/recommended');
     final response = await ApiClient.get(uri);
     if (response.statusCode != 200) {
       throw Exception(
           'Failed to load recommended meals (status ${response.statusCode})');
     }
-    return SimpleRecipesResponse.fromJson(
+    final result = SimpleRecipesResponse.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
+    _recommendedCache = result;
+    return result;
   }
 
   Future<MealsResponse> getMealsByType({

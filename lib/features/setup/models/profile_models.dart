@@ -1,7 +1,7 @@
 // lib/features/setup/models/profile_models.dart
 
 enum Gender { MALE, FEMALE, OTHER }
-enum ActivityLevel { SEDENTARY, LIGHTLY_ACTIVE, MODERATELY_ACTIVE, VERY_ACTIVE, ATHLETE }
+enum ActivityLevel { SEDENTARY, LIGHTLY_ACTIVE, MODERATELY_ACTIVE, VERY_ACTIVE, EXTRA_ACTIVE }
 
 // 👈 تم تعديل المسميات هنا بالظبط لتطابق الـ Schema بتاعة الباك إند
 enum ProgressPace { RELAXED, BALANCED, AGGRESSIVE }

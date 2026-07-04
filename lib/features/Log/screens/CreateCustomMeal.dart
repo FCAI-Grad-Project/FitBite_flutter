@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../models/meal_model.dart';
 import '../models/food_item.dart';
 import '../services/meal_service.dart';
@@ -749,8 +751,12 @@ class _PhotoCard extends StatelessWidget {
           if (image != null)
             Image.file(image!, fit: BoxFit.cover)
           else if (existingUrl != null && existingUrl!.isNotEmpty)
-            Image.network(existingUrl!, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, size: 40, color: Colors.grey)))
+            CachedNetworkImage(
+              imageUrl: existingUrl!,
+              cacheKey: ApiConstants.imageCacheKey(existingUrl!),
+              fit: BoxFit.cover,
+              errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, size: 40, color: Colors.grey)),
+            )
           else
             Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Container(

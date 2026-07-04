@@ -58,14 +58,18 @@ class ProfileCubit extends Cubit<ProfileState> {
     return '${_dob!.year}-${_dob!.month.toString().padLeft(2, '0')}-${_dob!.day.toString().padLeft(2, '0')}';
   }
 
+  // Display-only — the review screen's human-readable label. This is
+  // independent of _parseActivityLevel() below, which is what actually
+  // gets sent to the backend, so reformatting this can't affect the
+  // submitted value.
   String get activityLevelName {
     switch (_activityLevel) {
-      case 0: return 'SEDENTARY';
-      case 1: return 'LIGHTLY_ACTIVE';
-      case 2: return 'MODERATELY_ACTIVE';
-      case 3: return 'VERY_ACTIVE';
-      case 4: return 'ATHLETE';
-      default: return 'MODERATELY_ACTIVE';
+      case 0: return 'Sedentary';
+      case 1: return 'Lightly Active';
+      case 2: return 'Moderately Active';
+      case 3: return 'Very Active';
+      case 4: return 'Extra Active';
+      default: return 'Moderately Active';
     }
   }
 
@@ -266,16 +270,16 @@ class ProfileCubit extends Cubit<ProfileState> {
       case 1: return ActivityLevel.LIGHTLY_ACTIVE;
       case 2: return ActivityLevel.MODERATELY_ACTIVE;
       case 3: return ActivityLevel.VERY_ACTIVE;
-      case 4: return ActivityLevel.ATHLETE;
+      case 4: return ActivityLevel.EXTRA_ACTIVE;
       default: return ActivityLevel.MODERATELY_ACTIVE;
     }
   }
 
   ProgressPace _parseProgressPace(String pace) {
     switch (pace) {
-      case 'Slow': return ProgressPace.RELAXED;
+      case 'Relaxed': return ProgressPace.RELAXED;
       case 'Balanced': return ProgressPace.BALANCED;
-      case 'Fast': return ProgressPace.AGGRESSIVE;
+      case 'Aggressive': return ProgressPace.AGGRESSIVE;
       default: return ProgressPace.BALANCED;
     }
   }

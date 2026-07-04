@@ -6,6 +6,14 @@ import '../../../core/services/api_client.dart';
 class LogService {
   final String baseUrl = ApiConstants.baseUrl;
 
+  // getLogByDate is called independently by the dashboard, the daily-log
+  // screen, and meal-detail screens — navigating between them re-fetched the
+  // same day repeatedly. Cache per date string, invalidated whenever that
+  // date's log is written to below.
+  static final Map<String, Map<String, dynamic>> _logByDateCache = {};
+
+  static void clearCache() => _logByDateCache.clear();
+
   String _fmt(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
@@ -67,6 +75,7 @@ class LogService {
           throw Exception("HTTP ${response.statusCode}");
         }
       }
+      _logByDateCache.remove(_fmt(date));
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       return res['data'] as Map<String, dynamic>? ?? {};
     } catch (e) {
@@ -88,7 +97,10 @@ class LogService {
         'portion_multiplier': portionMultiplier,
       }));
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
+      if (_isSuccess(response.statusCode)) {
+        _logByDateCache.remove(_fmt(date));
+        return res['data'] as Map<String, dynamic>? ?? {};
+      }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
       debugPrint("Error updating logged meal: $e");
@@ -107,6 +119,7 @@ class LogService {
         final res = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
+      _logByDateCache.remove(_fmt(date));
     } catch (e) {
       debugPrint("Error deleting logged meal: $e");
       throw Exception(e.toString());
@@ -134,7 +147,10 @@ class LogService {
       final response = await ApiClient.post(uri, body: body);
       debugPrint("logIngredient ${response.statusCode}: ${response.body}");
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
+      if (_isSuccess(response.statusCode)) {
+        _logByDateCache.remove(_fmt(date));
+        return res['data'] as Map<String, dynamic>? ?? {};
+      }
       final msg = (res['message'] as String?) ?? '';
       if (msg.toLowerCase().contains('100g') || msg.toLowerCase().contains('portion')) {
         throw Exception('This ingredient cannot be logged — nutrition data is incomplete.');
@@ -161,7 +177,10 @@ class LogService {
         'unit':     _normalizeUnit(unit),
       }));
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
+      if (_isSuccess(response.statusCode)) {
+        _logByDateCache.remove(_fmt(date));
+        return res['data'] as Map<String, dynamic>? ?? {};
+      }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
       debugPrint("Error updating logged ingredient: $e");
@@ -180,6 +199,7 @@ class LogService {
         final res = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
+      _logByDateCache.remove(_fmt(date));
     } catch (e) {
       debugPrint("Error deleting logged ingredient: $e");
       throw Exception(e.toString());
@@ -208,15 +228,21 @@ class LogService {
   }
 
   Future<Map<String, dynamic>> getLogByDate(DateTime date) async {
-    final uri = Uri.parse("$baseUrl/api/logs/${_fmt(date)}");
+    final key = _fmt(date);
+    final cached = _logByDateCache[key];
+    if (cached != null) return cached;
+
+    final uri = Uri.parse("$baseUrl/api/logs/$key");
     try {
       final response = await ApiClient.get(uri);
-      debugPrint('getLogByDate ${_fmt(date)} → ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 400))}');
+      debugPrint('getLogByDate $key → ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 400))}');
       if (!_isSuccess(response.statusCode)) return {};
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      return res['data'] as Map<String, dynamic>? ?? {};
+      final data = res['data'] as Map<String, dynamic>? ?? {};
+      _logByDateCache[key] = data;
+      return data;
     } catch (e) {
-      debugPrint("Error fetching log for ${_fmt(date)}: $e");
+      debugPrint("Error fetching log for $key: $e");
       return {};
     }
   }

@@ -14,82 +14,97 @@ class AllergyCubit extends Cubit<AllergyState> {
       : _allergyService = allergyService,
         super(AllergyInitial());
 
+  // The allergy picker (profile/screens/allergy.dart) fires one
+  // addAllergy/removeAllergy call per tap, and users naturally tap several
+  // chips in quick succession. addAllergy/removeAllergy used to bail out
+  // immediately with `if (state is! AllergyLoaded) return;` — but the very
+  // first call's own `emit(AllergyLoading())` flips the state away from
+  // AllergyLoaded, so every tap that landed while an earlier one was still
+  // in flight got silently dropped (e.g. selecting 6 items could leave
+  // only 2-3 actually saved, with no error shown, since the UI's local
+  // checkbox state was set optimistically regardless).
+  //
+  // Fix: chain every add/remove onto a single queue so they always run
+  // one at a time, in order, and none are ever skipped. _lastLoaded (not
+  // the possibly-transient `state`) is what each queued op reads for
+  // context, so a later op still has the right data even while an earlier
+  // one's Loading/Updated emissions are in flight.
+  AllergyLoaded? _lastLoaded;
+  Future<void> _opQueue = Future.value();
+
+  Future<void> _enqueue(Future<void> Function() op) {
+    final result = _opQueue.then((_) => op());
+    // Keep the queue alive even if this op throws, so later queued ops
+    // still run instead of the chain dying on the first failure.
+    _opQueue = result.catchError((_) {});
+    return result;
+  }
+
   // ========== 📥 جلب الحساسيات ==========
   Future<void> loadAllergies() async {
     emit(AllergyLoading());
     try {
       final allergies = await _allergyService.getAllergies();
-      final allAvailable = AllergyService2.commonAllergies
-          .map((e) => Allergy2(
-        id: e['id']!,
-        name: e['name']!,
-        description: e['description'],
-      ))
-          .toList();
+      final allAvailable = await _allergyService.getAllergyCatalog();
 
-      emit(AllergyLoaded(
+      _lastLoaded = AllergyLoaded(
         allergies: allergies,
         allAvailableAllergies: allAvailable,
-      ));
+      );
+      emit(_lastLoaded!);
     } catch (e) {
       emit(AllergyError(message: e.toString()));
     }
   }
 
   // ========== 📤 إضافة حساسية ==========
-  Future<void> addAllergy(String allergyId, String severity) async {
-    final currentState = state;
-    if (currentState is! AllergyLoaded) return;
+  Future<void> addAllergy(String allergyId, String severity) {
+    return _enqueue(() async {
+      final base = _lastLoaded;
+      if (base == null) return;
 
-    emit(AllergyLoading());
-    try {
-      await _allergyService.addAllergy(allergyId, severity);
+      emit(AllergyLoading());
+      try {
+        await _allergyService.addAllergy(allergyId, severity);
 
-      final updatedAllergies = await _allergyService.getAllergies();
+        final updatedAllergies = await _allergyService.getAllergies();
 
-      emit(AllergyLoaded(
-        allergies: updatedAllergies,
-        allAvailableAllergies: currentState.allAvailableAllergies,
-      ));
-
-      emit(AllergyUpdated(message: 'Allergy added successfully!'));
-
-      await Future.delayed(const Duration(seconds: 1));
-      emit(AllergyLoaded(
-        allergies: updatedAllergies,
-        allAvailableAllergies: currentState.allAvailableAllergies,
-      ));
-    } catch (e) {
-      emit(AllergyError(message: e.toString()));
-    }
+        _lastLoaded = AllergyLoaded(
+          allergies: updatedAllergies,
+          allAvailableAllergies: base.allAvailableAllergies,
+        );
+        emit(_lastLoaded!);
+        emit(AllergyUpdated(message: 'Allergy added successfully!'));
+        emit(_lastLoaded!);
+      } catch (e) {
+        emit(AllergyError(message: e.toString()));
+      }
+    });
   }
 
   // ========== 🗑️ حذف حساسية ==========
-  Future<void> removeAllergy(String allergyId) async {
-    final currentState = state;
-    if (currentState is! AllergyLoaded) return;
+  Future<void> removeAllergy(String allergyId) {
+    return _enqueue(() async {
+      final base = _lastLoaded;
+      if (base == null) return;
 
-    emit(AllergyLoading());
-    try {
-      await _allergyService.removeAllergy(allergyId);
+      emit(AllergyLoading());
+      try {
+        await _allergyService.removeAllergy(allergyId);
 
-      final updatedAllergies = await _allergyService.getAllergies();
+        final updatedAllergies = await _allergyService.getAllergies();
 
-      emit(AllergyLoaded(
-        allergies: updatedAllergies,
-        allAvailableAllergies: currentState.allAvailableAllergies,
-      ));
-
-      emit(AllergyUpdated(message: 'Allergy removed successfully!'));
-
-      await Future.delayed(const Duration(seconds: 1));
-      emit(AllergyLoaded(
-        allergies: updatedAllergies,
-        allAvailableAllergies: currentState.allAvailableAllergies,
-      ));
-    } catch (e) {
-      emit(AllergyError(message: e.toString()));
-    }
+        _lastLoaded = AllergyLoaded(
+          allergies: updatedAllergies,
+          allAvailableAllergies: base.allAvailableAllergies,
+        );
+        emit(_lastLoaded!);
+        emit(AllergyUpdated(message: 'Allergy removed successfully!'));
+        emit(_lastLoaded!);
+      } catch (e) {
+        emit(AllergyError(message: e.toString()));
+      }
+    });
   }
 
   // ========== 🧹 إعادة تعيين ==========

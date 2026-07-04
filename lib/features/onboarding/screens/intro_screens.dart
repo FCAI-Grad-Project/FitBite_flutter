@@ -71,11 +71,18 @@ class OnboardingScreen1 extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
+        // Was a SingleChildScrollView with fixed-height gaps (80/80px
+        // before the logo and before the button) — a Column inside a
+        // scroll view only ever takes its content's natural height, so
+        // on any screen taller than that fixed sum, everything sat
+        // clumped in the upper portion with a large dead gap below the
+        // page dots. Spacers here fill the real available height instead,
+        // so the layout scales with the device.
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Column(
             children: [
-              const SizedBox(height: 80),
+              const Spacer(flex: 2),
               Image.asset('assets/images/FitBite Logo.png', height: 140),
               const SizedBox(height: 24),
               RichText(
@@ -101,7 +108,7 @@ class OnboardingScreen1 extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: Color(0xFF888888), height: 1.6),
               ),
-              const SizedBox(height: 80),
+              const Spacer(flex: 3),
               CustomGradientButton(
                 text: 'Get Started  →',
                 onTap: () {
@@ -180,7 +187,10 @@ class OnboardingScreen2 extends StatelessWidget {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarding_seen', true);
     if (!context.mounted) return;
-    Navigator.pushReplacementNamed(context, '/login');
+    // A first-time user finishing/skipping onboarding doesn't have an
+    // account yet — send them to sign up, not log in (Login still has a
+    // "Sign Up" link for anyone who taps back).
+    Navigator.pushReplacementNamed(context, '/signup');
   }
 
   @override
@@ -281,7 +291,9 @@ class OnboardingScreen3 extends StatelessWidget {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarding_seen', true);
     if (!context.mounted) return;
-    Navigator.pushReplacementNamed(context, '/login');
+    // Same reasoning as _skipToLogin above: a brand-new user has no
+    // account yet, so send them to sign up first.
+    Navigator.pushReplacementNamed(context, '/signup');
   }
 
   @override

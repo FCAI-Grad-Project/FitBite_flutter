@@ -29,20 +29,35 @@ class _ScanFoodScreenState extends State<ScanFoodScreen> {
 
   bool _switchingMode = false;
 
+  // Bumped by every activate/deactivate call so a slow _activateFoodCamera
+  // from a previous call can tell it's been superseded and must dispose
+  // the controller it just created instead of adopting it. Without this,
+  // switching to Barcode mode while the initial food-camera init was still
+  // pending let that init complete afterward and silently reassign
+  // _cameraController out from under barcode mode, leaking the handle.
+  int _cameraGeneration = 0;
+
   @override
   void initState() {
     super.initState();
-    _activateFoodCamera();
+    // Block _switchMode until the initial camera is ready, same as it
+    // blocks itself between subsequent switches.
+    _switchingMode = true;
+    _activateFoodCamera().whenComplete(() {
+      if (mounted) setState(() => _switchingMode = false);
+    });
   }
 
   @override
   void dispose() {
+    _cameraGeneration++;
     _cameraController?.dispose();
     _scannerController?.dispose();
     super.dispose();
   }
 
   Future<void> _activateFoodCamera() async {
+    final myGeneration = ++_cameraGeneration;
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) return;
@@ -54,10 +69,16 @@ class _ScanFoodScreenState extends State<ScanFoodScreen> {
       await controller.initialize();
       final maxZoom = await controller.getMaxZoomLevel();
       final minZoom = await controller.getMinZoomLevel();
-      if (!mounted) {
+      if (!mounted || myGeneration != _cameraGeneration) {
+        // Superseded by a mode switch (or the screen was disposed) while
+        // this was initializing — don't adopt it, just clean it up.
         await controller.dispose();
         return;
       }
+      // Defensive: dispose any controller already sitting in
+      // _cameraController before replacing it, so nothing leaks even if
+      // this ever races with another activation that already assigned one.
+      final old = _cameraController;
       setState(() {
         _cameraController = controller;
         _maxZoom = maxZoom;
@@ -65,6 +86,7 @@ class _ScanFoodScreenState extends State<ScanFoodScreen> {
         _zoom = minZoom;
         _flashOn = false;
       });
+      await old?.dispose();
     } catch (_) {
       // Camera unavailable (permission denied, no hardware, etc.) — preview
       // area falls back to its placeholder state.
@@ -72,6 +94,7 @@ class _ScanFoodScreenState extends State<ScanFoodScreen> {
   }
 
   Future<void> _deactivateFoodCamera() async {
+    _cameraGeneration++; // invalidate any in-flight _activateFoodCamera
     final controller = _cameraController;
     _cameraController = null;
     await controller?.dispose();

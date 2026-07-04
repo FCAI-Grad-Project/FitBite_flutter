@@ -2,12 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../cubits/profile_cubit.dart';
-import '../cubits/profile_state.dart';
 import '../widgets/setup_common_widgets.dart';
-import '../service/profile_service.dart';
-import '../../../features/nutration/screens/nutrationHome.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:country_to_timezone/country_to_timezone.dart';
 import 'avatar_sheet.dart';
@@ -22,7 +18,7 @@ class SetupPersonalScreen extends StatefulWidget {
 }
 
 class _SetupPersonalScreenState extends State<SetupPersonalScreen> {
-  static const Color primaryGreen = Color(0xFF78B13F);
+  static const Color primaryGreen = Color(0xFF8BC53F);
 
   final TextEditingController _usernameController = TextEditingController();
   String selectedGender = '';
@@ -74,9 +70,8 @@ class _SetupPersonalScreenState extends State<SetupPersonalScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => ChangeProfilePhotoSheet(
-        currentLocalImagePath: _selectedImage?.path,
-      ),
+      builder: (_) =>
+          ChangeProfilePhotoSheet(currentLocalImagePath: _selectedImage?.path),
     );
 
     if (result == null) return;
@@ -181,12 +176,19 @@ class _SetupPersonalScreenState extends State<SetupPersonalScreen> {
             children: [
               // Back Button
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: GestureDetector(
                     onTap: () => Navigator.maybePop(context),
-                    child: const Icon(Icons.arrow_back, color: Colors.black87, size: 24),
+                    child: const Icon(
+                      Icons.arrow_back,
+                      color: Colors.black87,
+                      size: 24,
+                    ),
                   ),
                 ),
               ),
@@ -255,11 +257,23 @@ class _SetupPersonalScreenState extends State<SetupPersonalScreen> {
                         valueText: selectedDate == null
                             ? null
                             : '${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}',
-                        suffixIcon: const Icon(Icons.calendar_today_outlined, color: Colors.grey, size: 20),
+                        suffixIcon: const Icon(
+                          Icons.calendar_today_outlined,
+                          color: Colors.grey,
+                          size: 20,
+                        ),
                         onTap: () async {
                           final now = DateTime.now();
-                          final maxDate = DateTime(now.year - 15, now.month, now.day);
-                          final minDate = DateTime(now.year - 120, now.month, now.day);
+                          final maxDate = DateTime(
+                            now.year - 15,
+                            now.month,
+                            now.day,
+                          );
+                          final minDate = DateTime(
+                            now.year - 120,
+                            now.month,
+                            now.day,
+                          );
                           final date = await showDatePicker(
                             context: context,
                             initialDate: DateTime(1995, 3, 12),
@@ -290,7 +304,8 @@ class _SetupPersonalScreenState extends State<SetupPersonalScreen> {
                       // Gender Selector
                       GenderSelector(
                         selectedGender: selectedGender,
-                        onGenderSelected: (gender) => setState(() => selectedGender = gender),
+                        onGenderSelected: (gender) =>
+                            setState(() => selectedGender = gender),
                         primaryGreen: primaryGreen,
                       ),
                       const SizedBox(height: 50),

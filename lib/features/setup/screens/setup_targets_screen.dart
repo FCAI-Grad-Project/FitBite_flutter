@@ -17,7 +17,7 @@ class SetupTargetsScreen extends StatefulWidget {
 }
 
 class _SetupTargetsScreenState extends State<SetupTargetsScreen> {
-  static const Color primaryGreen = Color(0xFF78B13F);
+  static const Color primaryGreen = Color(0xFF8BC53F);
 
   double waistline = 90;
   double targetWeight = 75;
@@ -36,6 +36,18 @@ class _SetupTargetsScreenState extends State<SetupTargetsScreen> {
   }
 
   void _openAllergiesSheet() async {
+    // Fetch the real allergy catalog first so the sheet only offers names
+    // that actually exist server-side, and so getAllergyIdByName resolves
+    // to a current, valid ID instead of the stale hardcoded fallback.
+    List<String> catalogNames = [];
+    try {
+      final catalog = await AllergyService().getAllergyCatalog();
+      catalogNames = catalog.map((a) => a['name']!).toList();
+    } catch (_) {
+      // Offline/error — sheet falls back to its own default list below.
+    }
+    if (!mounted) return;
+
     final result = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
@@ -44,6 +56,7 @@ class _SetupTargetsScreenState extends State<SetupTargetsScreen> {
       ),
       builder: (_) => AllergiesSheet(
         selectedAllergies: selectedAllergyNames,
+        availableAllergyNames: catalogNames,
       ),
     );
     if (result != null) {

@@ -13,7 +13,7 @@ class SetupPreferencesScreen extends StatefulWidget {
 }
 
 class _SetupPreferencesScreenState extends State<SetupPreferencesScreen> {
-  static const Color primaryGreen = Color(0xFF78B13F);
+  static const Color primaryGreen = Color(0xFF8BC53F);
 
   String selectedDiet = 'Mediterranean';
   String selectedSkill = 'Intermediate';

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../services/log_service.dart';
 import '../services/ingredient_service.dart';
 import '../services/meal_service.dart';
@@ -298,6 +300,11 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
     if (next.isBefore(tomorrow)) { setState(() => _date = next); _load(); }
   }
 
+  bool _isToday(DateTime d) {
+    final now = DateTime.now();
+    return d.year == now.year && d.month == now.month && d.day == now.day;
+  }
+
   String get _dateLabel {
     final now   = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -367,7 +374,12 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           const SizedBox(width: 4),
           IconButton(
             icon: Icon(Icons.chevron_right_rounded,
-                color: _date.day == DateTime.now().day ? Colors.grey[300] : const Color(0xFF8BC53F)),
+                // Compare full dates, not just day-of-month — this used to
+                // render "disabled" grey for any date sharing today's
+                // day-of-month (e.g. viewing June 4 while today is July 4),
+                // even though tapping still worked since _nextDay's own
+                // guard already compares full dates correctly.
+                color: _isToday(_date) ? Colors.grey[300] : const Color(0xFF8BC53F)),
             onPressed: _nextDay,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -768,14 +780,13 @@ class _LogCard extends StatelessWidget {
                     width: 44, height: 44,
                     color: accent.withValues(alpha: 0.12),
                     child: imageUrl != null && imageUrl!.isNotEmpty
-                        ? Image.network(
-                            imageUrl!,
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl!,
+                            cacheKey: ApiConstants.imageCacheKey(imageUrl!),
                             fit: BoxFit.cover,
-                            loadingBuilder: (ctx, child, progress) => progress == null
-                                ? child
-                                : Center(child: SizedBox(width: 18, height: 18,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: accent))),
-                            errorBuilder: (ctx, e, st) => Icon(icon, size: 22, color: accent),
+                            placeholder: (ctx, url) => Center(child: SizedBox(width: 18, height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: accent))),
+                            errorWidget: (ctx, url, e) => Icon(icon, size: 22, color: accent),
                           )
                         : emoji != null && emoji!.isNotEmpty
                             ? Center(child: Text(emoji!, style: const TextStyle(fontSize: 24)))

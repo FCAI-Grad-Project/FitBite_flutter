@@ -250,7 +250,7 @@ class _FoodScanResultScreenState extends State<FoodScanResultScreen> {
             const SizedBox(height: 8),
             ...[
               ('Breakfast', 'BREAKFAST', Icons.wb_sunny_rounded,    Color(0xFFFF8C42)),
-              ('Lunch',     'LUNCH',     Icons.restaurant_rounded,   Color(0xFF2DC5A2)),
+              ('Lunch',     'LUNCH',     Icons.restaurant_rounded,   Color(0xFF8BC53F)),
               ('Dinner',    'DINNER',    Icons.nights_stay_rounded,  Color(0xFF7E57C2)),
               ('Snack',     'SNACK',     Icons.cookie_outlined,      Color(0xFFEC407A)),
             ].map((opt) {

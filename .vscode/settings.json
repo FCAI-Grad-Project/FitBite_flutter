@@ -5,5 +5,8 @@
         "**/android/**",
         "**/build/**",
         "**/.gradle/**"
-    ]
+    ],
+    "commentTranslate.hover.enabled": true,
+    "java.dependency.syncWithFolderExplorer": false,
+    "java.dependency.packagePresentation": "flat"
 }

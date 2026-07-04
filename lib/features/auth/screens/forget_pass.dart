@@ -30,7 +30,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await _authService.forgotPassword(_emailController.text.trim());
+      // Same case-sensitive, no-normalization lookup as login/signup — a
+      // mismatched case here would silently fail to find the account
+      // while still showing the generic "if that email exists, sent"
+      // success message, since that response is deliberately non-committal.
+      await _authService.forgotPassword(_emailController.text.trim().toLowerCase());
 
       if (!mounted) return;
 

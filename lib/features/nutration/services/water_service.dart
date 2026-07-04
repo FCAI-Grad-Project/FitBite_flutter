@@ -6,6 +6,14 @@ import '../../../core/services/api_client.dart';
 class WaterService {
   final String _base = ApiConstants.baseUrl;
 
+  // getWaterForDate is called independently by the startup preload and the
+  // dashboard cubit. addWater/removeWater already return the fresh total
+  // from the server, so on success we just write that known-correct value
+  // straight into the cache instead of invalidating and forcing a re-fetch.
+  static final Map<String, int> _byDateCache = {};
+
+  static void clearCache() => _byDateCache.clear();
+
   String _fmt(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
@@ -23,10 +31,18 @@ class WaterService {
 
   /// GET /api/logs/{date}/water → current total in ml, or 0 on failure.
   Future<int> getWaterForDate(DateTime date) async {
+    final key = _fmt(date);
+    final cached = _byDateCache[key];
+    if (cached != null) return cached;
+
     try {
-      final r = await ApiClient.get(Uri.parse('$_base/api/logs/${_fmt(date)}/water'));
+      final r = await ApiClient.get(Uri.parse('$_base/api/logs/$key/water'));
       debugPrint('getWater ${r.statusCode}: ${r.body}');
-      if (_ok(r.statusCode)) return _parse(r.body) ?? 0;
+      if (_ok(r.statusCode)) {
+        final total = _parse(r.body) ?? 0;
+        _byDateCache[key] = total;
+        return total;
+      }
     } catch (e) {
       debugPrint('WaterService.getWater: $e');
     }
@@ -42,7 +58,11 @@ class WaterService {
         body: jsonEncode({'water_ml': amount}),
       );
       debugPrint('addWater ${r.statusCode}: ${r.body}');
-      if (_ok(r.statusCode)) return _parse(r.body);
+      if (_ok(r.statusCode)) {
+        final total = _parse(r.body);
+        if (total != null) _byDateCache[_fmt(date)] = total;
+        return total;
+      }
     } catch (e) {
       debugPrint('WaterService.addWater: $e');
     }
@@ -58,7 +78,11 @@ class WaterService {
         body: jsonEncode({'water_ml': amount}),
       );
       debugPrint('removeWater ${r.statusCode}: ${r.body}');
-      if (_ok(r.statusCode)) return _parse(r.body);
+      if (_ok(r.statusCode)) {
+        final total = _parse(r.body);
+        if (total != null) _byDateCache[_fmt(date)] = total;
+        return total;
+      }
     } catch (e) {
       debugPrint('WaterService.removeWater: $e');
     }

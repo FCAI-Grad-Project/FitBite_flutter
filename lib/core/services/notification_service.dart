@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'device_service.dart';
 import '../../features/profile/models/app_settings.dart';
 import '../../features/profile/services/settings_service.dart';
+import '../../features/profile/services/profile_service.dart' show ProfileService2;
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -104,11 +105,32 @@ class NotificationService {
     }
   }
 
+  /// Resolves tz.local to the user's actual IANA zone (stored from setup's
+  /// country picker) instead of leaving it at the package default of UTC.
+  /// Without this, _scheduleDaily's daily recurrence was anchored to a
+  /// fixed UTC hour/minute — equivalent to local time only in zones with
+  /// no DST; anywhere that observes DST, reminders would drift by an hour
+  /// relative to the wall-clock time the user picked after the next
+  /// transition.
+  static Future<void> _ensureLocalTimeZone() async {
+    try {
+      final profile = await ProfileService2().getProfile();
+      final tzName = profile.profile.timeZone;
+      if (tzName != null && tzName.isNotEmpty) {
+        tz.setLocalLocation(tz.getLocation(tzName));
+      }
+    } catch (e) {
+      debugPrint('NotificationService: could not resolve user timezone — $e');
+    }
+  }
+
   /// Cancels all reminders then re-schedules based on [s].
   static Future<void> applySettings(AppSettings s) async {
     await cancelAllReminders();
 
     if (!s.notificationsEnabled) return;
+
+    await _ensureLocalTimeZone();
 
     if (s.mealRemindersEnabled) {
       await _scheduleDaily(
@@ -160,14 +182,16 @@ class NotificationService {
     final hour = int.tryParse(parts[0]) ?? 8;
     final minute = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
 
-    // Dart's DateTime.now() is already in the device's local timezone.
-    // Convert the target local time to UTC so TZDateTime can represent it.
-    final now = DateTime.now();
-    var localTarget = DateTime(now.year, now.month, now.day, hour, minute);
-    if (localTarget.isBefore(now)) {
-      localTarget = localTarget.add(const Duration(days: 1));
+    // Build directly in tz.local (resolved to the user's real IANA zone by
+    // _ensureLocalTimeZone) so matchDateTimeComponents.time recurs at the
+    // same local wall-clock time across DST transitions, instead of a
+    // fixed UTC hour/minute that only happens to line up with local time
+    // in zones with no DST.
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    if (scheduled.isBefore(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
     }
-    final scheduled = tz.TZDateTime.from(localTarget.toUtc(), tz.UTC);
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(

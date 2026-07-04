@@ -8,19 +8,36 @@ import '../models/meal_model.dart';
 class FavouriteService {
   final String baseUrl = ApiConstants.baseUrl;
 
+  // Favourite lists are re-fetched independently by every tab/screen that
+  // shows them (the "Meals" tab and "Favourites" tab in logFood.dart both
+  // called this on every mount). Cache the raw list per kind and invalidate
+  // on the corresponding add/remove call — every derived getter below reads
+  // through these two, so caching here covers all of them at once.
+  static List<Map<String, dynamic>>? _mealFavCache;
+  static List<Map<String, dynamic>>? _ingredientFavCache;
+
+  static void clearCache() {
+    _mealFavCache = null;
+    _ingredientFavCache = null;
+  }
+
   bool _isSuccess(int code) => code >= 200 && code < 300;
 
   // ── Meal Favourites ──────────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> getFavourites() async {
+    final cached = _mealFavCache;
+    if (cached != null) return cached;
+
     final uri = Uri.parse("$baseUrl/api/meals/favorites");
     try {
       final response = await ApiClient.get(uri);
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       if (_isSuccess(response.statusCode)) {
         final data = res['data'];
-        if (data is List) return data.cast<Map<String, dynamic>>();
-        return [];
+        final list = data is List ? data.cast<Map<String, dynamic>>() : <Map<String, dynamic>>[];
+        _mealFavCache = list;
+        return list;
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
@@ -42,6 +59,7 @@ class FavouriteService {
         final res = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
+      _mealFavCache = null;
     } catch (e) {
       debugPrint("Error adding meal favourite $mealId: $e");
       throw Exception(e.toString());
@@ -56,6 +74,7 @@ class FavouriteService {
         final res = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
+      _mealFavCache = null;
     } catch (e) {
       debugPrint("Error removing meal favourite $mealId: $e");
       throw Exception(e.toString());
@@ -95,13 +114,17 @@ class FavouriteService {
   // ── Ingredient Favourites ────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> _getIngredientFavouritesRaw() async {
+    final cached = _ingredientFavCache;
+    if (cached != null) return cached;
+
     final uri = Uri.parse("$baseUrl/api/ingredients/favorites");
     final response = await ApiClient.get(uri);
     final res = jsonDecode(response.body) as Map<String, dynamic>;
     if (_isSuccess(response.statusCode)) {
       final data = res['data'];
-      if (data is List) return data.cast<Map<String, dynamic>>();
-      return [];
+      final list = data is List ? data.cast<Map<String, dynamic>>() : <Map<String, dynamic>>[];
+      _ingredientFavCache = list;
+      return list;
     }
     throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
   }
@@ -148,6 +171,7 @@ class FavouriteService {
         final res = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
+      _ingredientFavCache = null;
     } catch (e) {
       debugPrint("Error adding ingredient favourite $ingredientId: $e");
       throw Exception(e.toString());
@@ -162,6 +186,7 @@ class FavouriteService {
         final res = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
+      _ingredientFavCache = null;
     } catch (e) {
       debugPrint("Error removing ingredient favourite $ingredientId: $e");
       throw Exception(e.toString());

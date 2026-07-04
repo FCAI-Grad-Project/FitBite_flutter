@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../models/food_item.dart';
 import '../services/favourite_service.dart';
 
@@ -621,11 +623,12 @@ class _FoodAvatar extends StatelessWidget {
     if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(14),
-        child: Image.network(
-          item.imageUrl!,
+        child: CachedNetworkImage(
+          imageUrl: item.imageUrl!,
+          cacheKey: ApiConstants.imageCacheKey(item.imageUrl!),
           width: 60, height: 60,
           fit: BoxFit.cover,
-          errorBuilder: (context, error, stack) => _placeholder(),
+          errorWidget: (context, url, error) => _placeholder(),
         ),
       );
     }
