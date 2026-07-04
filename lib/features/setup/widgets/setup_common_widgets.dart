@@ -212,14 +212,18 @@ class _ActivityLevelState extends State<ActivityLevel> {
                   const SizedBox(height: 6),
                   SizedBox(
                     width: 60,
-                    child: Text(
-                      _items[i].label,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 10,
-                        height: 1.3,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                        color: isSelected ? primaryGreen : Colors.black54,
+                    height: 26,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _items[i].label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.3,
+                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                          color: isSelected ? primaryGreen : Colors.black54,
+                        ),
                       ),
                     ),
                   ),

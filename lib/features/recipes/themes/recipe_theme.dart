@@ -64,6 +64,5 @@ class AppTheme {
     useMaterial3: true,
     colorSchemeSeed: AppColors.primary,
     scaffoldBackgroundColor: AppColors.background,
-    fontFamily: 'SF Pro Display', // fallback to system sans-serif
   );
 }
