@@ -13,7 +13,7 @@ class AllergiesSection extends StatelessWidget {
     required this.selectedAllergyNames,
     required this.onAddAllergy,
     required this.onRemoveAllergy,
-    this.primaryGreen = const Color(0xFF78B13F),
+    this.primaryGreen = const Color(0xFF8BC53F),
     this.title = 'Allergies & Intolerances',
     this.subtitle = 'Select all that apply',
   });

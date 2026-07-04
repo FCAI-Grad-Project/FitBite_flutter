@@ -17,7 +17,7 @@ class SetupTargetsScreen extends StatefulWidget {
 }
 
 class _SetupTargetsScreenState extends State<SetupTargetsScreen> {
-  static const Color primaryGreen = Color(0xFF78B13F);
+  static const Color primaryGreen = Color(0xFF8BC53F);
 
   double waistline = 90;
   double targetWeight = 75;

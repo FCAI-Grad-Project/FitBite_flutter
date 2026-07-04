@@ -340,6 +340,7 @@ import '../validator/auth.dart';
 import '../services/auth.dart';
 import 'signup.dart';
 import 'forget_pass.dart';
+import 'verify_email.dart';
 import '../../nutration/screens/nutrationHome.dart';
 import '../../../features/setup/screens/setup_personal_screen.dart' deferred as setup1;
 import '../../../features/setup/service/profile_service.dart';
@@ -371,9 +372,14 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
+    // The backend's email lookup is case-sensitive with no normalization,
+    // and accounts are always stored lowercase (signup lowercases before
+    // sending) — normalize here too, or a differently-cased but otherwise
+    // correct email/password looks like "Invalid credentials".
+    final email = _emailController.text.trim().toLowerCase();
     try {
       final response = await _authService.login(
-        _emailController.text.trim(),
+        email,
         _passwordController.text,
       );
 
@@ -424,12 +430,30 @@ class _LoginScreenState extends State<LoginScreen> {
       final display = (msg.contains('TimeoutException') || msg.contains('SocketException') || msg.contains('Connection refused'))
           ? 'Cannot reach server. Check your connection and try again.'
           : msg.replaceAll('Exception: ', '');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(display),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+
+      // The backend says this specifically (not a generic auth failure) —
+      // it's an unambiguous signal the account just isn't verified yet, so
+      // go straight to the verify screen instead of making the user read
+      // an error and tap something to get there.
+      if (display.toLowerCase().contains('verify your email')) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VerifyEmailScreen(
+              email: email,
+              password: _passwordController.text,
+              autoResend: true,
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(display),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

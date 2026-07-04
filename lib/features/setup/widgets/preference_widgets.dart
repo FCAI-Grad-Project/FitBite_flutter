@@ -15,7 +15,7 @@ class OptionSelector extends StatelessWidget {
     required this.options,
     required this.selectedOption,
     required this.onOptionSelected,
-    this.primaryGreen = const Color(0xFF78B13F),
+    this.primaryGreen = const Color(0xFF8BC53F),
   });
 
   @override
@@ -79,7 +79,7 @@ class OptionSelector extends StatelessWidget {
                           width: 20,
                           height: 20,
                           decoration: const BoxDecoration(
-                            color: Color(0xFF78B13F),
+                            color: Color(0xFF8BC53F),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -112,7 +112,7 @@ class DietList extends StatelessWidget {
     required this.diets,
     required this.selectedDiet,
     required this.onDietSelected,
-    this.primaryGreen = const Color(0xFF78B13F),
+    this.primaryGreen = const Color(0xFF8BC53F),
   });
 
   @override

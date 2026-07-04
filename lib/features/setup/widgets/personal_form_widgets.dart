@@ -60,7 +60,7 @@ class CustomTextField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF78B13F)),
+              borderSide: const BorderSide(color: Color(0xFF8BC53F)),
             ),
           ),
         ),
@@ -82,7 +82,7 @@ class CountryPickerWidget extends StatelessWidget {
     required this.selectedCountryFlag,
     required this.selectedTimeZone,
     required this.onTap,
-    this.primaryGreen = const Color(0xFF78B13F),
+    this.primaryGreen = const Color(0xFF8BC53F),
   });
 
   @override
@@ -169,7 +169,7 @@ class GenderSelector extends StatelessWidget {
     super.key,
     required this.selectedGender,
     required this.onGenderSelected,
-    this.primaryGreen = const Color(0xFF78B13F),
+    this.primaryGreen = const Color(0xFF8BC53F),
   });
 
   @override
@@ -234,7 +234,7 @@ class ProfileImagePicker extends StatelessWidget {
     required this.selectedImage,
     required this.isUploading,
     required this.onImageTap,
-    this.primaryGreen = const Color(0xFF78B13F),
+    this.primaryGreen = const Color(0xFF8BC53F),
   });
 
   @override

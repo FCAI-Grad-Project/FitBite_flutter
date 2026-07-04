@@ -35,6 +35,9 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
   static const _gray = Color(0xFF718096);
   static const _bgGreen = Color(0xFFF3FFE4);
   static const _bgBlue = Color(0xFFF0F5FF);
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  String _fmtDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
   // Persists the user-selected plan ID across screen recreations (e.g. nav pop/push)
   static String? _lastSelectedPlanId;
@@ -202,11 +205,87 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
     );
     if (end == null || !mounted) return;
 
+    final overlap = await _findOverlappingPlan(start, end);
+    if (overlap != null) {
+      if (!mounted) return;
+      await _showOverlapDialog(overlap);
+      return;
+    }
+
     setState(() {
       _genStart = start;
       _genEnd = end;
     });
     await _generatePlan();
+  }
+
+  // Checks the range against the user's existing plans so an overlap is
+  // caught client-side, with a message naming the conflicting plan, instead
+  // of only surfacing the backend's generic overlap error after the request.
+  Future<MealPlan?> _findOverlappingPlan(DateTime start, DateTime end) async {
+    final result = await _service.getMealPlans(page: 1, limit: 50);
+    for (final p in result.plans) {
+      if (dateRangesOverlap(start, end, p.startDate, p.endDate)) return p;
+    }
+    return null;
+  }
+
+  Future<void> _showOverlapDialog(MealPlan plan) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF5F5),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.event_busy_rounded, color: Colors.red, size: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text('Overlapping Dates',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1B1B1B))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'This range overlaps with "${plan.name.isNotEmpty ? plan.name : 'New Plan'}" '
+                '(${_fmtDate(plan.startDate)} – ${_fmtDate(plan.endDate)}). '
+                "Choose a range that doesn't overlap with an existing plan.",
+                style: const TextStyle(fontSize: 14, color: Color(0xFF666666), height: 1.5),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(ctx),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(color: _green, borderRadius: BorderRadius.circular(12)),
+                    child: const Center(
+                      child: Text('Got it',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _generatePlan() async {
@@ -1303,10 +1382,22 @@ class _PreviousPlansSheet extends StatefulWidget {
 
 class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
   static const _green = Color(0xFF78B13F);
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   List<MealPlan> _plans = [];
   bool _loading = true;
   String? _error;
+
+  String _fmtDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+
+  Future<MealPlan?> _findOverlappingPlan(DateTime start, DateTime end, {String? excludeId}) async {
+    final result = await widget.service.getMealPlans(page: 1, limit: 50);
+    for (final p in result.plans) {
+      if (p.id == excludeId) continue;
+      if (dateRangesOverlap(start, end, p.startDate, p.endDate)) return p;
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -1430,6 +1521,7 @@ class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
         text: plan.name.isNotEmpty ? plan.name : 'New Plan');
     final descCtrl = TextEditingController(text: plan.description);
     DateTime newEndDate = plan.endDate;
+    String? dateError;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1539,7 +1631,12 @@ class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
                         child: child!,
                       ),
                     );
-                    if (picked != null) setDlg(() => newEndDate = picked);
+                    if (picked != null) {
+                      setDlg(() {
+                        newEndDate = picked;
+                        dateError = null;
+                      });
+                    }
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -1564,6 +1661,22 @@ class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
                     ),
                   ),
                 ),
+                if (dateError != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.error_outline_rounded, size: 14, color: Colors.red),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          dateError!,
+                          style: const TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 28),
                 Row(
                   children: [
@@ -1589,7 +1702,18 @@ class _PreviousPlansSheetState extends State<_PreviousPlansSheet> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: GestureDetector(
-                        onTap: () => Navigator.pop(ctx, true),
+                        onTap: () async {
+                          final overlap = await _findOverlappingPlan(
+                              plan.startDate, newEndDate,
+                              excludeId: plan.id);
+                          if (overlap != null) {
+                            setDlg(() => dateError =
+                                'Overlaps with "${overlap.name.isNotEmpty ? overlap.name : 'New Plan'}" '
+                                '(${_fmtDate(overlap.startDate)} – ${_fmtDate(overlap.endDate)}).');
+                            return;
+                          }
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        },
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           decoration: BoxDecoration(

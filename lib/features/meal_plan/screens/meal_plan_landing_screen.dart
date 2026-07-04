@@ -36,18 +36,43 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> with Scan
 
   bool _generating = false;
   bool _loadingPrev = false;
+  String? _dateRangeError;
 
   static const _green = Color(0xFF72AA12);
   static const _cardGreen = Color(0xFFF3FFE4);
   static const _cardBlue = Color(0xFFF0F5FF);
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   int _navIndex = 2;
 
   int get _planDays => _endDate.difference(_startDate).inDays + 1;
 
+  String _fmtDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+
+  // Checks the range against the user's existing plans so an overlap is
+  // caught client-side, with a message naming the conflicting plan, instead
+  // of only surfacing the backend's generic overlap error after the request.
+  Future<MealPlan?> _findOverlappingPlan(DateTime start, DateTime end) async {
+    final result = await _service.getMealPlans(page: 1, limit: 50);
+    for (final p in result.plans) {
+      if (dateRangesOverlap(start, end, p.startDate, p.endDate)) return p;
+    }
+    return null;
+  }
+
   Future<void> _generatePlan() async {
-    setState(() => _generating = true);
+    setState(() {
+      _generating = true;
+      _dateRangeError = null;
+    });
     try {
+      final overlap = await _findOverlappingPlan(_startDate, _endDate);
+      if (overlap != null) {
+        setState(() => _dateRangeError =
+            'Overlaps with "${overlap.name.isNotEmpty ? overlap.name : 'New Plan'}" '
+            '(${_fmtDate(overlap.startDate)} – ${_fmtDate(overlap.endDate)}). Pick a different range.');
+        return;
+      }
       final plan = await _service.createMealPlan(
         description: 'My meal plan',
         startDate: _startDate,
@@ -124,6 +149,7 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> with Scan
     );
     if (picked == null) return;
     setState(() {
+      _dateRangeError = null;
       if (isStart) {
         _startDate = picked;
         if (_endDate.isBefore(_startDate)) {
@@ -337,6 +363,22 @@ class _MealPlanLandingScreenState extends State<MealPlanLandingScreen> with Scan
               ],
             ),
           ),
+          if (_dateRangeError != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.error_outline_rounded, size: 15, color: Colors.red),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _dateRangeError!,
+                    style: const TextStyle(fontSize: 12, color: Colors.red, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

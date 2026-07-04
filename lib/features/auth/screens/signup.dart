@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth.dart';
 import '../validator/auth.dart';
 import 'login.dart';
 import 'verify_email.dart';
+import '../../nutration/screens/nutrationHome.dart';
+import '../../../features/setup/screens/setup_personal_screen.dart' deferred as setup1;
+import '../../../features/setup/service/profile_service.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -34,9 +38,10 @@ class _SignupScreenState extends State<SignupScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
+    final email = _emailController.text.trim().toLowerCase();
     try {
       final response = await _authService.signup(
-        _emailController.text.trim().toLowerCase(),
+        email,
         _passwordController.text,
         'user',
       );
@@ -48,7 +53,7 @@ class _SignupScreenState extends State<SignupScreen> {
           context,
           MaterialPageRoute(
             builder: (_) => VerifyEmailScreen(
-              email: _emailController.text.trim(),
+              email: email,
               password: _passwordController.text,
             ),
           ),
@@ -58,14 +63,86 @@ class _SignupScreenState extends State<SignupScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceAll('Exception: ', '')),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      final display = e.toString().replaceAll('Exception: ', '');
+
+      // The backend returns this same message whether the email is
+      // already verified or still pending — it doesn't leak which, for
+      // security (an attacker probing emails shouldn't learn which exist).
+      // We can still find out for the person actually typing here: try
+      // logging in with what they just entered and act on the *specific*
+      // result instead of guessing.
+      if (display.toLowerCase().contains('already in use')) {
+        await _handleExistingEmail();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(display),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _handleExistingEmail() async {
+    // Must match how _onSignUp normalizes it before the backend ever sees
+    // it — the backend's email lookup is case-sensitive with no
+    // normalization, so a mismatched case here would look up a row that
+    // doesn't exist and be misread as "wrong password".
+    final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+    try {
+      final response = await _authService.login(email, password);
+      if (!mounted) return;
+      if (response.success && response.user != null) {
+        // Their password matches a real, verified account — just log them
+        // in instead of leaving them stuck on the signup form.
+        final prefs = await SharedPreferences.getInstance();
+        if (response.accessToken != null) {
+          await prefs.setString('access_token', response.accessToken!);
+        }
+        await prefs.setBool('onboarding_seen', true);
+        final profileExists =
+            await ProfileService().checkProfileExists(response.accessToken ?? '');
+        if (!mounted) return;
+        if (profileExists == true) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const HomeScreen()),
+          );
+        } else {
+          await setup1.loadLibrary();
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => setup1.SetupPersonalScreen()),
+          );
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      final loginMsg = e.toString().toLowerCase();
+      if (loginMsg.contains('verify your email')) {
+        // Confirmed unverified — go straight to the code screen.
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VerifyEmailScreen(email: email, password: password, autoResend: true),
+          ),
+        );
+      } else {
+        // Exists, but this password doesn't match it — say so precisely
+        // instead of the generic "already in use".
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'This email is already registered with a different password. Try logging in instead.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     }
   }
 

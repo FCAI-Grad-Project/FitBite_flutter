@@ -7,7 +7,7 @@ import '../../../features/nutration/screens/nutrationHome.dart'; // استيرا
 class ReviewDetailsScreen extends StatelessWidget {
   const ReviewDetailsScreen({super.key});
 
-  static const Color primaryGreen = Color(0xFF78B13F);
+  static const Color primaryGreen = Color(0xFF8BC53F);
 
   @override
   Widget build(BuildContext context) {
@@ -298,21 +298,33 @@ class ReviewDetailsScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(icon, color: primaryGreen, size: 20),
               const SizedBox(width: 12),
+              // label is always a short, fixed string ("Allergies",
+              // "Height", ...) — it doesn't need to flex. value can be
+              // arbitrarily long (e.g. every allergy comma-joined), so
+              // *that* side needs to be the Expanded/wrapping one.
+              // Previously this was reversed: the unconstrained value took
+              // its full intrinsic width first, leaving the Expanded label
+              // with ~zero space, which made Flutter wrap "Allergies"
+              // one character per line, and the value itself still
+              // overflowed off the right edge of the screen.
+              Text(
+                label,
+                style: const TextStyle(fontSize: 14, color: Colors.black54),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  label,
-                  style: const TextStyle(fontSize: 14, color: Colors.black54),
-                ),
-              ),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.black87,
+                  value,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.black87,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

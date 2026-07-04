@@ -58,14 +58,18 @@ class ProfileCubit extends Cubit<ProfileState> {
     return '${_dob!.year}-${_dob!.month.toString().padLeft(2, '0')}-${_dob!.day.toString().padLeft(2, '0')}';
   }
 
+  // Display-only — the review screen's human-readable label. This is
+  // independent of _parseActivityLevel() below, which is what actually
+  // gets sent to the backend, so reformatting this can't affect the
+  // submitted value.
   String get activityLevelName {
     switch (_activityLevel) {
-      case 0: return 'SEDENTARY';
-      case 1: return 'LIGHTLY_ACTIVE';
-      case 2: return 'MODERATELY_ACTIVE';
-      case 3: return 'VERY_ACTIVE';
-      case 4: return 'EXTRA_ACTIVE';
-      default: return 'MODERATELY_ACTIVE';
+      case 0: return 'Sedentary';
+      case 1: return 'Lightly Active';
+      case 2: return 'Moderately Active';
+      case 3: return 'Very Active';
+      case 4: return 'Extra Active';
+      default: return 'Moderately Active';
     }
   }
 

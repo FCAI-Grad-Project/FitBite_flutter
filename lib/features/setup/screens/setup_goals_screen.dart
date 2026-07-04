@@ -12,7 +12,7 @@ class SetupGoalsScreen extends StatefulWidget {
 }
 
 class _SetupGoalsScreenState extends State<SetupGoalsScreen> {
-  static const Color primaryGreen = Color(0xFF78B13F);
+  static const Color primaryGreen = Color(0xFF8BC53F);
   String selectedGoal = 'Lose Weight';
 
   final List<Map<String, dynamic>> goals = [

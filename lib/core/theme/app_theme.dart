@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  static const Color primaryTeal = Color(0xFF2DC5A2);
+  // Was a distinct teal (0xFF2DC5A2); unified to the brand green below.
+  static const Color primaryTeal = Color(0xFF8BC53F);
   static const Color secondaryGreen = Color(0xFF66BB6A);
   static const Color errorRed = Color(0xFFE57373);
   static const Color background = Color(0xFFF5F7F5);

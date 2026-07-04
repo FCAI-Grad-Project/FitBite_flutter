@@ -32,7 +32,7 @@ class FoodLogScreen extends StatefulWidget {
     this.tabs = const ['Ingredients', 'Recent', 'Meals', 'Favourites'],
     this.onDone,
     this.onScanCamera,
-    this.addButtonColor = const Color(0xFF2DC5A2),
+    this.addButtonColor = const Color(0xFF8BC53F),
     this.initialSearch,
   });
 
@@ -714,7 +714,7 @@ class _MealCard extends StatefulWidget {
 class _MealCardState extends State<_MealCard> {
   static const _typeColors = {
     'BREAKFAST': Color(0xFFFF8C42),
-    'LUNCH':     Color(0xFF2DC5A2),
+    'LUNCH':     Color(0xFF8BC53F),
     'DINNER':    Color(0xFF7E57C2),
     'SNACK':     Color(0xFFEC407A),
   };
@@ -1066,7 +1066,7 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
                 context: context,
                 item: _favIngredients[i],
                 mealName: widget.mealTitle,
-                accentColor: const Color(0xFF2DC5A2),
+                accentColor: const Color(0xFF8BC53F),
                 onSaveToMeal: (_, qty) {},
                 onSaveWithMealType: (updatedItem, qty, _) =>
                     _saveIngredientToMeal(updatedItem, qty),
@@ -1076,7 +1076,7 @@ class _FavouritesTabContentState extends State<_FavouritesTabContent> {
                 context: context,
                 item: _favIngredients[i],
                 mealName: widget.mealTitle,
-                accentColor: const Color(0xFF2DC5A2),
+                accentColor: const Color(0xFF8BC53F),
                 onSaveToMeal: (item, qty) {},
                 onSaveWithMealType: (updatedItem, qty, _) =>
                     _saveIngredientToMeal(updatedItem, qty),
@@ -1371,7 +1371,7 @@ class _ErrorState extends StatelessWidget {
               onPressed: onRetry,
               icon: const Icon(Icons.refresh, size: 18),
               label: const Text('Retry'),
-              style: TextButton.styleFrom(foregroundColor: Color(0xFF2DC5A2)),
+              style: TextButton.styleFrom(foregroundColor: Color(0xFF8BC53F)),
             ),
           ],
         ),
@@ -1634,7 +1634,7 @@ class _AppBar extends StatelessWidget implements PreferredSizeWidget {
 
   static const _kTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
   static const _kIcons = [Icons.wb_sunny_rounded, Icons.restaurant_rounded, Icons.nights_stay_rounded, Icons.cookie_outlined];
-  static const _kColors = [Color(0xFFFF8C42), Color(0xFF2DC5A2), Color(0xFF7E57C2), Color(0xFFEC407A)];
+  static const _kColors = [Color(0xFFFF8C42), Color(0xFF8BC53F), Color(0xFF7E57C2), Color(0xFFEC407A)];
 
   @override
   Size get preferredSize => const Size.fromHeight(56);

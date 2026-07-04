@@ -6,6 +6,7 @@ import 'core/services/notification_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/services/dashboard_preload_cache.dart';
 import 'features/auth/screens/login.dart';
+import 'features/auth/screens/signup.dart';
 import 'features/auth/services/auth.dart';
 import 'features/nutration/screens/nutrationHome.dart';
 import 'features/setup/cubits/profile_cubit.dart';
@@ -64,6 +65,7 @@ class FitBiteApp extends StatelessWidget {
         home: const _StartupScreen(),
         routes: {
           '/login': (context) => const LoginScreen(),
+          '/signup': (context) => const SignupScreen(),
         },
       ),
     );
@@ -242,7 +244,7 @@ class _StartupScreenState extends State<_StartupScreen> {
           children: [
             Image.asset('assets/images/Splash Logo.png', width: 220),
             const SizedBox(height: 40),
-            const CircularProgressIndicator(color: Color(0xFF2DC5A2)),
+            const CircularProgressIndicator(color: Color(0xFF8BC53F)),
           ],
         ),
       ),
