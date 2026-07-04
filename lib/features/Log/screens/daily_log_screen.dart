@@ -5,6 +5,7 @@ import '../services/log_service.dart';
 import '../services/ingredient_service.dart';
 import '../services/meal_service.dart';
 import 'logFood.dart';
+import '../../scan/screens/scan_food_screen.dart';
 
 // ─── Colors ──────────────────────────────────────────────────────────────────
 const _kTeal   = Color(0xFF8BC53F);
@@ -475,10 +476,19 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           mealEmoji: '🍽',
           items: const [],
           logDate: _date,
+          onScanCamera: _onScanFoodTap,
           onDone: (_, added) => _load(),
         ),
       ),
     );
+  }
+
+  Future<void> _onScanFoodTap() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ScanFoodScreen()),
+    );
+    if (mounted) _load();
   }
 
   static const _mealOrder = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'];

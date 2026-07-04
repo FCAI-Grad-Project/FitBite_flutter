@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
+import '../../../core/services/api_client.dart';
 import '../models/food_item.dart';
 
 class IngredientService {
@@ -104,10 +105,12 @@ class IngredientService {
         .replace(queryParameters: {'limit': limit.toString()});
 
     try {
-      final response = await http.get(
-        uri,
-        headers: {"Content-Type": "application/json"},
-      );
+      // GET /api/ingredients/recent requires auth (unlike the other two
+      // endpoints in this class, which are intentionally public) — the
+      // raw http.get above never attached a token at all, so this always
+      // 401'd with "No token provided". ApiClient attaches it correctly
+      // and gets the 401-refresh-retry behavior for free.
+      final response = await ApiClient.get(uri);
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);

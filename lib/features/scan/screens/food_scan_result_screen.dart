@@ -23,6 +23,10 @@ class _EditableItem {
   final double originalProteinG;
   final double originalCarbsG;
   final double originalFatG;
+  final String? ingredientId;
+  final String? mealId;
+  final double? mealServingSize;
+  final String? mealServingUnit;
 
   _EditableItem.fromDetection(DetectionItem d)
       : uid = _counter++,
@@ -33,7 +37,11 @@ class _EditableItem {
         originalCalories = d.calories,
         originalProteinG = d.proteinG,
         originalCarbsG = d.carbsG,
-        originalFatG = d.fatG;
+        originalFatG = d.fatG,
+        ingredientId = d.ingredientId,
+        mealId = d.mealId,
+        mealServingSize = d.mealServingSize,
+        mealServingUnit = d.mealServingUnit;
 
   double get _ratio => grams / originalGrams;
   double get calories => originalCalories * _ratio;
@@ -195,7 +203,10 @@ class _FoodScanResultScreenState extends State<FoodScanResultScreen> {
         _stopTipCycle();
         final ml = data['ml_response'];
         if (ml is Map<String, dynamic>) {
-          final result = FoodScanResult.fromMlResponse(ml);
+          final result = FoodScanResult.fromMlResponse(
+            ml,
+            resolvedItems: data['items'] as List<dynamic>?,
+          );
           setState(() {
             _items = result.items.map(_EditableItem.fromDetection).toList();
             _state = _DetectionState.completed;
@@ -291,21 +302,51 @@ class _FoodScanResultScreenState extends State<FoodScanResultScreen> {
 
     for (final item in List<_EditableItem>.from(_items)) {
       try {
-        final matches = await _ingredientService.getIngredients(
-          search: item.name,
-          limit: 1,
-        );
-        if (matches.isNotEmpty) {
+        // Prefer the catalog match the server already resolved for this
+        // detection (FoodDetectionKeyMapping) — it's guaranteed to be the
+        // same food/nutrition data shown in the result card. Falling back to
+        // a live name search here previously could match an unrelated
+        // ingredient and log the wrong food with the wrong calories.
+        if (item.ingredientId != null) {
           await _logService.logIngredient(
             date: DateTime.now(),
-            ingredientId: matches.first.id,
+            ingredientId: item.ingredientId!,
             quantity: item.grams,
             unit: 'g',
             mealType: mealType,
           );
           logged++;
+        } else if (item.mealId != null) {
+          final servingSize = item.mealServingSize;
+          final unit = (item.mealServingUnit ?? '').toLowerCase();
+          final isWeightBased = unit.contains('g') && !unit.contains('mg');
+          final multiplier = (servingSize != null && servingSize > 0 && isWeightBased)
+              ? item.grams / servingSize
+              : 1.0;
+          await _logService.logMeal(
+            date: DateTime.now(),
+            mealId: item.mealId!,
+            mealType: mealType,
+            portionMultiplier: multiplier,
+          );
+          logged++;
         } else {
-          failed++;
+          final matches = await _ingredientService.getIngredients(
+            search: item.name,
+            limit: 1,
+          );
+          if (matches.isNotEmpty) {
+            await _logService.logIngredient(
+              date: DateTime.now(),
+              ingredientId: matches.first.id,
+              quantity: item.grams,
+              unit: 'g',
+              mealType: mealType,
+            );
+            logged++;
+          } else {
+            failed++;
+          }
         }
       } catch (_) {
         failed++;

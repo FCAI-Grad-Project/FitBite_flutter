@@ -41,6 +41,7 @@ mixin ScanMenuMixin<T extends StatefulWidget> on State<T> {
           mealEmoji: emoji,
           logDate: DateTime.now(),
           items: const [],
+          onScanCamera: onScanFoodTap,
         ),
       ),
     );

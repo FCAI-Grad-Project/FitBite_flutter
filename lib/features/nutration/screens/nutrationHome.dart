@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
 import '../../Log/screens/daily_log_screen.dart';
@@ -50,6 +52,38 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
   // Pure UI state — everything else lives in DashboardCubit.
   int _navIndex = 0;
   bool _isScanMenuOpen = false;
+
+  // Meal-type header photos are user-customizable (see TodaysMealsScreen),
+  // stored in SharedPreferences under the same 'meal_image_<TYPE>' keys so
+  // a change there is reflected here instead of this card always showing
+  // the default asset.
+  final Map<MealType, String?> _customMealImages = {
+    for (final t in MealType.values) t: null,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCustomMealImages();
+  }
+
+  Future<void> _loadCustomMealImages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final loaded = <MealType, String?>{
+      for (final t in MealType.values) t: prefs.getString('meal_image_${_mealTypeStr(t)}'),
+    };
+    if (!mounted) return;
+    setState(() => _customMealImages.addAll(loaded));
+  }
+
+  String _mealTypeStr(MealType type) {
+    switch (type) {
+      case MealType.breakfast: return 'BREAKFAST';
+      case MealType.lunch:     return 'LUNCH';
+      case MealType.dinner:    return 'DINNER';
+      case MealType.snacks:    return 'SNACK';
+    }
+  }
 
   String _streakMotivation(int streakDays) {
     if (streakDays == 0) return 'Log today to start your streak!';
@@ -473,6 +507,7 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
           mealEmoji: emoji,
           logDate: state.date,
           items: List.from(state.mealItems[type]!),
+          onScanCamera: _onScanFoodTap,
           onDone: (addedItems, mealType) {
             // Group items by the meal type they were added under
             final grouped = <MealType, List<FoodItem>>{};
@@ -1032,6 +1067,26 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
     );
   }
 
+  Widget _mealCardImage(MealType type, String defaultAsset, Color color) {
+    final customPath = _customMealImages[type];
+    if (customPath != null) {
+      return Image.file(
+        File(customPath),
+        fit: BoxFit.cover,
+        errorBuilder: (ctx, err, st) => _mealDefaultAsset(defaultAsset, color),
+      );
+    }
+    return _mealDefaultAsset(defaultAsset, color);
+  }
+
+  Widget _mealDefaultAsset(String path, Color color) {
+    if (path.endsWith('.svg')) {
+      return SvgPicture.asset(path, fit: BoxFit.cover);
+    }
+    return Image.asset(path, fit: BoxFit.cover,
+        errorBuilder: (ctx, err, st) => Container(color: color));
+  }
+
   Widget _mealCard(
     DashboardState state,
     MealType type, String label, String emoji, String imagePath,
@@ -1050,7 +1105,10 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
             initialMeal: type,
           ),
         ),
-      ).then((_) => cubit.loadLog());
+      ).then((_) {
+        cubit.loadLog();
+        _loadCustomMealImages();
+      });
     }
 
     return GestureDetector(
@@ -1070,11 +1128,7 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
                   Positioned.fill(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(18),
-                      child: imagePath.endsWith('.svg')
-                          ? SvgPicture.asset(imagePath, fit: BoxFit.cover)
-                          : Image.asset(imagePath, fit: BoxFit.cover,
-                              errorBuilder: (ctx, err, st) => Container(color: color),
-                            ),
+                      child: _mealCardImage(type, imagePath, color),
                     ),
                   ),
                   if (hasFood)
