@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../models/profile_model.dart';
+import '../../../core/utils/app_logger.dart';
 
 import '../services/profile_service.dart';
 
@@ -30,14 +31,14 @@ class ProfileCubit2 extends Cubit<ProfileState> {
 
   // ========== 📥 جلب البروفايل ==========
   Future<void> loadProfile() async {
-    print('🔄 [DEBUG] loadProfile() called');
+    AppLogger.d('🔄 [DEBUG] loadProfile() called');
     emit(ProfileLoading());
     try {
       final profile = await _profileService.getProfile();
       final goals = await _goalService.getGoals();
 
-      print('✅ [DEBUG] Profile loaded: ${profile.profile.name}');
-      print('✅ [DEBUG] Goals loaded: ${goals.goalType}');
+      AppLogger.d('✅ [DEBUG] Profile loaded: ${profile.profile.name}');
+      AppLogger.d('✅ [DEBUG] Goals loaded: ${goals.goalType}');
 
       final loadedState = ProfileLoaded(
         userProfile: profile,
@@ -48,14 +49,14 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       _lastLoaded = loadedState;
       emit(loadedState);
     } catch (e) {
-      print('❌ [DEBUG] loadProfile error: $e');
+      AppLogger.d('❌ [DEBUG] loadProfile error: $e');
       emit(ProfileError(message: e.toString()));
     }
   }
 
   // ========== 📤 تحديث البروفايل ==========
   Future<void> updateProfile(ProfileData2 profileData) async {
-    print('🔄 [DEBUG] updateProfile() called');
+    AppLogger.d('🔄 [DEBUG] updateProfile() called');
 
     // ✅ نجيب userId من _lastLoaded أولاً
     String? userId = _lastLoaded?.userProfile.id;
@@ -68,11 +69,11 @@ class ProfileCubit2 extends Cubit<ProfileState> {
     }
 
     if (userId == null || userId.isEmpty) {
-      print('❌ [DEBUG] User ID is null or empty!');
+      AppLogger.d('❌ [DEBUG] User ID is null or empty!');
       throw Exception('User ID not found');
     }
 
-    print('🆔 [DEBUG] User ID: $userId');
+    AppLogger.d('🆔 [DEBUG] User ID: $userId');
 
     emit(ProfileLoading());
     try {
@@ -81,7 +82,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       final profile = await _profileService.getProfile();
       final goals = await _goalService.getGoals();
 
-      print('✅ [DEBUG] Profile updated successfully!');
+      AppLogger.d('✅ [DEBUG] Profile updated successfully!');
 
       final loadedState = ProfileLoaded(
         userProfile: profile,
@@ -94,7 +95,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       emit(ProfileUpdateSuccess(message: 'Profile updated successfully!'));
       emit(loadedState);
     } catch (e) {
-      print('❌ [DEBUG] updateProfile error: $e');
+      AppLogger.d('❌ [DEBUG] updateProfile error: $e');
       emit(ProfileError(message: e.toString()));
 
       if (_lastLoaded != null) {
@@ -106,7 +107,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
 
   // ========== 📸 رفع الصورة ==========
   Future<void> uploadAvatar(File imageFile) async {
-    print('🔄 [DEBUG] uploadAvatar() called');
+    AppLogger.d('🔄 [DEBUG] uploadAvatar() called');
     emit(ProfileLoading());
     try {
       final imageUrl = await _avatarService.uploadAvatar(imageFile);
@@ -114,7 +115,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       final profile = await _profileService.getProfile();
       final goals = await _goalService.getGoals();
 
-      print('✅ [DEBUG] Avatar uploaded successfully!');
+      AppLogger.d('✅ [DEBUG] Avatar uploaded successfully!');
 
       final loadedState = ProfileLoaded(
         userProfile: profile,
@@ -126,7 +127,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       emit(loadedState);
       emit(AvatarUploadSuccess(imageUrl: imageUrl));
     } catch (e) {
-      print('❌ [DEBUG] uploadAvatar error: $e');
+      AppLogger.d('❌ [DEBUG] uploadAvatar error: $e');
       emit(ProfileError(message: e.toString()));
 
       if (_lastLoaded != null) {
@@ -145,7 +146,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       final profile = await _profileService.getProfile();
       final freshGoals = await _goalService.getGoals();
 
-      print('✅ [DEBUG] Goals updated successfully!');
+      AppLogger.d('✅ [DEBUG] Goals updated successfully!');
 
       final loadedState = ProfileLoaded(
         userProfile: profile,
@@ -158,7 +159,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       emit(ProfileUpdateSuccess(message: 'Goals updated successfully!'));
       emit(loadedState);
     } catch (e) {
-      print('❌ [DEBUG] updateGoals error: $e');
+      AppLogger.d('❌ [DEBUG] updateGoals error: $e');
       if (_lastLoaded != null) {
         emit(_lastLoaded!);
       }
@@ -168,7 +169,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
 
   // ========== 🔄 إعادة حساب الأهداف ==========
   Future<void> recalculateGoals() async {
-    print('🔄 [DEBUG] recalculateGoals() called');
+    AppLogger.d('🔄 [DEBUG] recalculateGoals() called');
     emit(ProfileLoading());
     try {
       await _goalService.recalculateGoals();
@@ -176,7 +177,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       final profile = await _profileService.getProfile();
       final goals = await _goalService.getGoals();
 
-      print('✅ [DEBUG] Goals recalculated successfully!');
+      AppLogger.d('✅ [DEBUG] Goals recalculated successfully!');
 
       final loadedState = ProfileLoaded(
         userProfile: profile,
@@ -188,7 +189,7 @@ class ProfileCubit2 extends Cubit<ProfileState> {
       emit(loadedState);
       emit(ProfileUpdateSuccess(message: 'Goals recalculated successfully!'));
     } catch (e) {
-      print('❌ [DEBUG] recalculateGoals error: $e');
+      AppLogger.d('❌ [DEBUG] recalculateGoals error: $e');
       emit(ProfileError(message: e.toString()));
 
       if (_lastLoaded != null) {
