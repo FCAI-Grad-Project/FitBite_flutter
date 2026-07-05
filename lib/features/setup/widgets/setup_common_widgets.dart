@@ -53,10 +53,7 @@ class StepIndicator extends StatelessWidget {
     return Container(
       width: 32,
       height: 32,
-      decoration: BoxDecoration(
-        color: bgColor,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: bgColor, shape: BoxShape.circle),
       child: Center(
         child: Text(
           '$step',
@@ -87,10 +84,7 @@ class CustomGradientButton extends StatelessWidget {
       height: 48,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFFB8F568),
-            Color(0xFF72AA12),
-          ],
+          colors: [Color(0xFFB8F568), Color(0xFF72AA12)],
         ),
         borderRadius: BorderRadius.circular(30),
       ),
@@ -173,16 +167,12 @@ class _ActivityLevelState extends State<ActivityLevel> {
                 color: Colors.black87,
               ),
             ),
-            const Spacer(),
-            Flexible(
-              child: Text(
-                _descriptions[_selectedIndex],
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-              ),
-            ),
           ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _descriptions[_selectedIndex],
+          style: const TextStyle(fontSize: 13, color: Colors.grey),
         ),
         const SizedBox(height: 16),
         Row(
@@ -201,7 +191,9 @@ class _ActivityLevelState extends State<ActivityLevel> {
                     height: 54,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isSelected ? primaryGreen : const Color(0xFFF0F0F0),
+                      color: isSelected
+                          ? primaryGreen
+                          : const Color(0xFFF0F0F0),
                     ),
                     child: Icon(
                       _items[i].icon,
@@ -221,7 +213,9 @@ class _ActivityLevelState extends State<ActivityLevel> {
                         style: TextStyle(
                           fontSize: 10,
                           height: 1.3,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.normal,
                           color: isSelected ? primaryGreen : Colors.black54,
                         ),
                       ),
@@ -340,97 +334,101 @@ class _RulerMeasurementState extends State<RulerMeasurement> {
         const SizedBox(height: 8),
         Center(
           child: RichText(
-            text: TextSpan(children: [
-              TextSpan(
-                text: '${_currentValue.toInt()}',
-                style: const TextStyle(
-                  fontSize: 42,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                  height: 1,
+            text: TextSpan(
+              children: [
+                TextSpan(
+                  text: '${_currentValue.toInt()}',
+                  style: const TextStyle(
+                    fontSize: 42,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                    height: 1,
+                  ),
                 ),
-              ),
-              TextSpan(
-                text: widget.selectedUnit,
-                style: const TextStyle(
-                  fontSize: 18,
-                  color: primaryGreen,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 6),
-        LayoutBuilder(builder: (context, constraints) {
-          final viewWidth = constraints.maxWidth;
-          final halfWidth = viewWidth / 2;
-          _initController(halfWidth);
-
-          final totalUnits = (widget.max - widget.min).toInt();
-
-          return Container(
-            height: rulerH,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(6),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  offset: const Offset(0, 4),
-                  blurRadius: 10,
-                  spreadRadius: -2,
+                TextSpan(
+                  text: widget.selectedUnit,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    color: primaryGreen,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Stack(
-                children: [
-                  SingleChildScrollView(
-                    controller: _sc,
-                    scrollDirection: Axis.horizontal,
-                    physics: const ClampingScrollPhysics(),
-                    child: SizedBox(
-                      width: totalUnits * pxPerUnit + viewWidth,
-                      height: rulerH,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: halfWidth),
-                        child: CustomPaint(
-                          size: Size(totalUnits * pxPerUnit, rulerH),
-                          painter: _RulerPainter(
-                            min: widget.min,
-                            max: widget.max,
-                            currentValue: _currentValue,
-                            pxPerUnit: pxPerUnit,
-                            primaryGreen: primaryGreen,
-                            majorH: majorH,
-                            minorH: minorH,
-                            totalHeight: rulerH,
-                            textAreaH: textAreaH,
-                            gap: gap,
+          ),
+        ),
+        const SizedBox(height: 6),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final viewWidth = constraints.maxWidth;
+            final halfWidth = viewWidth / 2;
+            _initController(halfWidth);
+
+            final totalUnits = (widget.max - widget.min).toInt();
+
+            return Container(
+              height: rulerH,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    offset: const Offset(0, 4),
+                    blurRadius: 10,
+                    spreadRadius: -2,
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Stack(
+                  children: [
+                    SingleChildScrollView(
+                      controller: _sc,
+                      scrollDirection: Axis.horizontal,
+                      physics: const ClampingScrollPhysics(),
+                      child: SizedBox(
+                        width: totalUnits * pxPerUnit + viewWidth,
+                        height: rulerH,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: halfWidth),
+                          child: CustomPaint(
+                            size: Size(totalUnits * pxPerUnit, rulerH),
+                            painter: _RulerPainter(
+                              min: widget.min,
+                              max: widget.max,
+                              currentValue: _currentValue,
+                              pxPerUnit: pxPerUnit,
+                              primaryGreen: primaryGreen,
+                              majorH: majorH,
+                              minorH: minorH,
+                              totalHeight: rulerH,
+                              textAreaH: textAreaH,
+                              gap: gap,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    left: halfWidth - 1,
-                    top: rulerH - majorH - textAreaH - gap,
-                    child: Container(
-                      width: 2,
-                      height: majorH,
-                      decoration: BoxDecoration(
-                        color: primaryGreen,
-                        borderRadius: BorderRadius.circular(1),
+                    Positioned(
+                      left: halfWidth - 1,
+                      top: rulerH - majorH - textAreaH - gap,
+                      child: Container(
+                        width: 2,
+                        height: majorH,
+                        decoration: BoxDecoration(
+                          color: primaryGreen,
+                          borderRadius: BorderRadius.circular(1),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          },
+        ),
       ],
     );
   }

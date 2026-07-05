@@ -1,4 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+Widget _optionIcon(Map<String, dynamic> option, Color color, double size) {
+  final iconAsset = option['iconAsset'] as String?;
+  if (iconAsset != null) {
+    // Some icon assets already bake in their own background circle + glyph
+    // color (self-contained badge art); tinting those with a flat
+    // ColorFilter paints the whole badge one color and erases the glyph.
+    // Only tint assets that are a single-color silhouette meant to adopt
+    // the selection color.
+    final tint = option['tintIcon'] as bool? ?? true;
+    return SvgPicture.asset(
+      iconAsset,
+      width: size,
+      height: size,
+      colorFilter: tint ? ColorFilter.mode(color, BlendMode.srcIn) : null,
+    );
+  }
+  return Icon(option['icon'] as IconData, color: color, size: size);
+}
 
 class OptionSelector extends StatelessWidget {
   final String title;
@@ -52,17 +72,19 @@ class OptionSelector extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isSelected ? const Color(0xFFF0FAF0) : Colors.white,
                     border: Border.all(
-                      color: isSelected ? primaryGreen : const Color(0xFFE0E0E0),
+                      color: isSelected
+                          ? primaryGreen
+                          : const Color(0xFFE0E0E0),
                       width: isSelected ? 1.5 : 1,
                     ),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
                     children: [
-                      Icon(
-                        option['icon'] as IconData,
-                        color: isSelected ? primaryGreen : Colors.grey,
-                        size: 24,
+                      _optionIcon(
+                        option,
+                        isSelected ? primaryGreen : Colors.grey,
+                        24,
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -70,7 +92,9 @@ class OptionSelector extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           color: isSelected ? primaryGreen : Colors.grey,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.normal,
                         ),
                       ),
                       if (isSelected) ...[
@@ -122,7 +146,11 @@ class DietList extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.restaurant_menu, color: Color(0xFF5CB85C), size: 22),
+            const Icon(
+              Icons.restaurant_menu,
+              color: Color(0xFF5CB85C),
+              size: 22,
+            ),
             const SizedBox(width: 6),
             const Text(
               'Diet Preference',
@@ -142,7 +170,10 @@ class DietList extends StatelessWidget {
             child: GestureDetector(
               onTap: () => onDietSelected(diet['title'] as String),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected ? const Color(0xFFF0FAF0) : Colors.white,
                   border: Border.all(
@@ -153,10 +184,10 @@ class DietList extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      diet['icon'] as IconData,
-                      color: isSelected ? primaryGreen : Colors.grey,
-                      size: 22,
+                    _optionIcon(
+                      diet,
+                      isSelected ? primaryGreen : Colors.grey,
+                      22,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -190,13 +221,19 @@ class DietList extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: isSelected ? primaryGreen : const Color(0xFFE0E0E0),
+                          color: isSelected
+                              ? primaryGreen
+                              : const Color(0xFFE0E0E0),
                           width: 2,
                         ),
                         color: isSelected ? primaryGreen : Colors.white,
                       ),
                       child: isSelected
-                          ? const Icon(Icons.check, color: Colors.white, size: 14)
+                          ? const Icon(
+                              Icons.check,
+                              color: Colors.white,
+                              size: 14,
+                            )
                           : null,
                     ),
                   ],

@@ -171,161 +171,165 @@ class _SetupPersonalScreenState extends State<SetupPersonalScreen> {
       backgroundColor: Colors.white,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              // Back Button
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
+        child: Column(
+          children: [
+            // Back Button
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: GestureDetector(
+                  onTap: () => Navigator.maybePop(context),
+                  child: const Icon(
+                    Icons.arrow_back,
+                    color: Colors.black87,
+                    size: 24,
+                  ),
                 ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: GestureDetector(
-                    onTap: () => Navigator.maybePop(context),
-                    child: const Icon(
-                      Icons.arrow_back,
-                      color: Colors.black87,
-                      size: 24,
+              ),
+            ),
+
+            // Step Indicator (static header, stays visible while the form below scrolls)
+            const StepIndicator(currentStep: 1, totalSteps: 5),
+            const SizedBox(height: 16),
+
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    // Header
+                    const Text(
+                      "Let's Set Up Your\nProfile",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                        height: 1.3,
+                      ),
                     ),
-                  ),
-                ),
-              ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Tell us a bit about yourself',
+                      style: TextStyle(fontSize: 14, color: primaryGreen),
+                    ),
+                    const SizedBox(height: 20),
 
-              // Step Indicator
-              const StepIndicator(currentStep: 1, totalSteps: 5),
-              const SizedBox(height: 16),
+                    // Profile Image Picker
+                    ProfileImagePicker(
+                      selectedImage: _selectedImage,
+                      isUploading: _isUploading,
+                      onImageTap: _handleImageSelection,
+                      primaryGreen: primaryGreen,
+                    ),
+                    const SizedBox(height: 40),
 
-              // Header
-              const Text(
-                "Let's Set Up Your\nProfile",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                  height: 1.3,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Tell us a bit about yourself',
-                style: TextStyle(fontSize: 14, color: primaryGreen),
-              ),
-              const SizedBox(height: 20),
+                    // Form Fields
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Username Field
+                            CustomTextField(
+                              label: 'Username',
+                              hintText: 'fitbite_user',
+                              controller: _usernameController,
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Username is required';
+                                }
+                                if (value.length < 3) {
+                                  return 'Username must be at least 3 characters';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 25),
 
-              // Profile Image Picker
-              ProfileImagePicker(
-                selectedImage: _selectedImage,
-                isUploading: _isUploading,
-                onImageTap: _handleImageSelection,
-                primaryGreen: primaryGreen,
-              ),
-              const SizedBox(height: 40),
+                            // Date of Birth Field
+                            CustomTextField(
+                              label: 'Date of Birth',
+                              hintText: 'Select your date of birth',
+                              readOnly: true,
+                              valueText: selectedDate == null
+                                  ? null
+                                  : '${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}',
+                              suffixIcon: const Icon(
+                                Icons.calendar_today_outlined,
+                                color: Colors.grey,
+                                size: 20,
+                              ),
+                              onTap: () async {
+                                final now = DateTime.now();
+                                final maxDate = DateTime(
+                                  now.year - 15,
+                                  now.month,
+                                  now.day,
+                                );
+                                final minDate = DateTime(
+                                  now.year - 120,
+                                  now.month,
+                                  now.day,
+                                );
+                                final date = await showDatePicker(
+                                  context: context,
+                                  initialDate: DateTime(1995, 3, 12),
+                                  firstDate: minDate,
+                                  lastDate: maxDate,
+                                );
+                                if (date != null)
+                                  setState(() => selectedDate = date);
+                              },
+                              validator: (value) {
+                                if (selectedDate == null) {
+                                  return 'Date of birth is required';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 25),
 
-              // Form Fields
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Username Field
-                      CustomTextField(
-                        label: 'Username',
-                        hintText: 'fitbite_user',
-                        controller: _usernameController,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Username is required';
-                          }
-                          if (value.length < 3) {
-                            return 'Username must be at least 3 characters';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 25),
+                            // Country Picker
+                            CountryPickerWidget(
+                              selectedCountryName: _selectedCountryName,
+                              selectedCountryFlag: _selectedCountryFlag,
+                              selectedTimeZone: _selectedTimeZone,
+                              onTap: _openCountryPicker,
+                              primaryGreen: primaryGreen,
+                            ),
+                            const SizedBox(height: 25),
 
-                      // Date of Birth Field
-                      CustomTextField(
-                        label: 'Date of Birth',
-                        hintText: 'Select your date of birth',
-                        readOnly: true,
-                        valueText: selectedDate == null
-                            ? null
-                            : '${selectedDate!.day}/${selectedDate!.month}/${selectedDate!.year}',
-                        suffixIcon: const Icon(
-                          Icons.calendar_today_outlined,
-                          color: Colors.grey,
-                          size: 20,
-                        ),
-                        onTap: () async {
-                          final now = DateTime.now();
-                          final maxDate = DateTime(
-                            now.year - 15,
-                            now.month,
-                            now.day,
-                          );
-                          final minDate = DateTime(
-                            now.year - 120,
-                            now.month,
-                            now.day,
-                          );
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: DateTime(1995, 3, 12),
-                            firstDate: minDate,
-                            lastDate: maxDate,
-                          );
-                          if (date != null) setState(() => selectedDate = date);
-                        },
-                        validator: (value) {
-                          if (selectedDate == null) {
-                            return 'Date of birth is required';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 25),
+                            // Gender Selector
+                            GenderSelector(
+                              selectedGender: selectedGender,
+                              onGenderSelected: (gender) =>
+                                  setState(() => selectedGender = gender),
+                              primaryGreen: primaryGreen,
+                            ),
+                            const SizedBox(height: 50),
 
-                      // Country Picker
-                      CountryPickerWidget(
-                        selectedCountryName: _selectedCountryName,
-                        selectedCountryFlag: _selectedCountryFlag,
-                        selectedTimeZone: _selectedTimeZone,
-                        onTap: _openCountryPicker,
-                        primaryGreen: primaryGreen,
-                      ),
-                      const SizedBox(height: 25),
-
-                      // Gender Selector
-                      GenderSelector(
-                        selectedGender: selectedGender,
-                        onGenderSelected: (gender) =>
-                            setState(() => selectedGender = gender),
-                        primaryGreen: primaryGreen,
-                      ),
-                      const SizedBox(height: 50),
-
-                      // Next Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: CustomGradientButton(
-                          text: 'Next',
-                          onTap: _goToNextStep,
+                            // Next Button
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: CustomGradientButton(
+                                text: 'Next',
+                                onTap: _goToNextStep,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 20),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

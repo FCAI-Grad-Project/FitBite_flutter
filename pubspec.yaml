@@ -86,4 +86,9 @@ flutter:
     - assets/images/water.svg
     - assets/images/waist.svg
     - assets/images/age.svg
+    - "assets/images/Pescatarian icon_setup.svg"
+    - "assets/images/Keto icon_setup.svg"
+    - assets/images/bignner_setup.svg
+    - assets/images/intermediate_setup.svg
+    - assets/images/advanced_setup.svg
 

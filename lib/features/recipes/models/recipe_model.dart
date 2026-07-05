@@ -22,7 +22,7 @@ class MealsResponse {
   factory MealsResponse.fromJson(Map<String, dynamic> json) => MealsResponse(
         success: json['success'] as bool? ?? false,
         statusCode: json['statusCode'] as int? ?? 0,
-        data: MealsData.fromJson(json['data'] as Map<String, dynamic>),
+        data: MealsData.fromJson(json['data'] as Map<String, dynamic>? ?? {}),
         timestamp: json['timestamp'] as String? ?? '',
       );
 }
@@ -37,7 +37,7 @@ class MealsData {
         meals: (json['meals'] as List<dynamic>? ?? [])
             .map((e) => Meal.fromJson(e as Map<String, dynamic>))
             .toList(),
-        meta: MetaInfo.fromJson(json['meta'] as Map<String, dynamic>),
+        meta: MetaInfo.fromJson(json['meta'] as Map<String, dynamic>? ?? {}),
       );
 }
 
@@ -158,7 +158,9 @@ class Meal {
           return e.toString();
         }).where((s) => s.isNotEmpty).toList(),
         ingredients: (json['ingredients'] as List<dynamic>? ?? [])
-            .map((e) => MealIngredient.fromJson(e as Map<String, dynamic>))
+            .map((e) => e as Map<String, dynamic>)
+            .where((e) => e['ingredient'] != null || e['id'] != null)
+            .map(MealIngredient.fromJson)
             .toList(),
         visibility: json['visibility'] == null
             ? null
@@ -257,21 +259,29 @@ class MealIngredient {
     required this.ingredient,
   });
 
-  factory MealIngredient.fromJson(Map<String, dynamic> json) => MealIngredient(
-        mealId: json['meal_id'] as String? ?? '',
-        ingredientId: json['ingredient_id'] as String? ?? '',
-        quantity: json['quantity'] as num? ?? 0,
-        unit: json['unit'] as String? ?? '',
-        caloriesContribution:
-            (json['calories_contribution'] as num? ?? 0).toDouble(),
-        proteinContribution:
-            (json['protein_contribution'] as num? ?? 0).toDouble(),
-        carbContribution:
-            (json['carb_contribution'] as num? ?? 0).toDouble(),
-        fatContribution: (json['fat_contribution'] as num? ?? 0).toDouble(),
-        ingredient:
-            Ingredient.fromJson(json['ingredient'] as Map<String, dynamic>),
-      );
+  // Two shapes come from the backend for the same conceptual data:
+  //  - nested (meal detail endpoint): { quantity, unit, ingredient_id,
+  //    calories_contribution, ..., ingredient: {...full ingredient...} }
+  //  - flat (meal list/featured/recommended endpoints): { quantity, unit,
+  //    id, name, emoji } with no nested "ingredient" object and no
+  //    per-macro contribution fields.
+  factory MealIngredient.fromJson(Map<String, dynamic> json) {
+    final nested = json['ingredient'] as Map<String, dynamic>?;
+    return MealIngredient(
+      mealId: json['meal_id'] as String? ?? '',
+      ingredientId:
+          json['ingredient_id'] as String? ?? json['id'] as String? ?? '',
+      quantity: json['quantity'] as num? ?? 0,
+      unit: json['unit'] as String? ?? '',
+      caloriesContribution:
+          (json['calories_contribution'] as num? ?? 0).toDouble(),
+      proteinContribution:
+          (json['protein_contribution'] as num? ?? 0).toDouble(),
+      carbContribution: (json['carb_contribution'] as num? ?? 0).toDouble(),
+      fatContribution: (json['fat_contribution'] as num? ?? 0).toDouble(),
+      ingredient: Ingredient.fromJson(nested ?? json),
+    );
+  }
 }
 
 class Ingredient {
