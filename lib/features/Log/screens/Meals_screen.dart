@@ -6,6 +6,7 @@ import '../services/log_service.dart';
 import '../services/favourite_service.dart';
 import 'CreateCustomMeal.dart';
 import '../../recipes/screens/recipes_screen.dart' deferred as recipes_lib;
+import '../../scan/screens/scan_food_screen.dart';
 
 const _kGreen  = Color(0xFF8BC53F);
 const _kGreenD = Color(0xFF78B13F);
@@ -125,7 +126,13 @@ class _CustomMealsScreenState extends State<CustomMealsScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.camera_alt_outlined, color: Colors.grey),
+            IconButton(
+              icon: const Icon(Icons.camera_alt_outlined, color: Colors.grey),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ScanFoodScreen()),
+              ),
+            ),
             const SizedBox(width: 4),
           ],
         ),

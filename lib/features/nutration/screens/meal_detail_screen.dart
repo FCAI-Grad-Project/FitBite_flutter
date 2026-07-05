@@ -9,6 +9,7 @@ import '../../Log/services/log_service.dart';
 import '../../Log/services/ingredient_service.dart';
 import '../../Log/services/meal_service.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
+import '../../scan/screens/scan_food_screen.dart';
 import '../models/nutrition_model.dart';
 import 'date_picker_modal.dart';
 import '../../recipes/screens/recipes_screen.dart' deferred as recipes_lib;
@@ -1104,6 +1105,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         builder: (_) => log_screen.FoodLogScreen(
           mealTitle: label, mealEmoji: emoji, logDate: _date,
           items: List.from(_ingredients[type]!),
+          onScanCamera: _onScanFoodTap,
           onDone: (added, _) {
             setState(() => _ingredients[type] = added);
             _syncLog(type, old, added);
@@ -1111,6 +1113,14 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         ),
       ),
     ).then((_) => _loadData());
+  }
+
+  Future<void> _onScanFoodTap() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ScanFoodScreen()),
+    );
+    if (mounted) _loadData();
   }
 
   void _showError(String msg) {

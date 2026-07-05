@@ -88,7 +88,7 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
     _quantity = widget.item.quantity > 0 ? widget.item.quantity : 100;
     final itemUnit = widget.item.unit.contains('ml') ? 'ml' : 'g';
     _unit = _availableUnits.contains(itemUnit) ? itemUnit : _availableUnits.first;
-    _qtyController.text = _quantity.toInt().toString();
+    _qtyController.text = _formatQty(_quantity);
     _isStarred = widget.item.isStarred;
     _loadStarred();
   }
@@ -134,6 +134,12 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
     final parsed = double.tryParse(v);
     if (parsed != null && parsed > 0) setState(() => _quantity = parsed);
   }
+
+  // Whole numbers show without a decimal point ("2"), fractional amounts
+  // (e.g. half an egg) keep it ("0.5"), so the field doesn't fight the user
+  // by re-truncating what they just typed.
+  String _formatQty(double q) =>
+      q == q.roundToDouble() ? q.toInt().toString() : q.toString();
 
   Future<void> _save() async {
     if (widget.onSaveWithMealType != null) {
@@ -282,7 +288,7 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${_quantity.toInt()} $_unit',
+                          '${_formatQty(_quantity)} $_unit',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -391,15 +397,26 @@ class _FoodDetailSheetState extends State<FoodDetailSheet> {
                           ),
                           child: TextField(
                             controller: _qtyController,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                              TextInputFormatter.withFunction((oldValue, newValue) {
+                                if ('.'.allMatches(newValue.text).length > 1) return oldValue;
+                                return newValue;
+                              }),
+                            ],
                             textAlign: TextAlign.center,
+                            textAlignVertical: TextAlignVertical.center,
                             style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFF1A1A1A),
                             ),
-                            decoration: const InputDecoration(border: InputBorder.none),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
+                            ),
                             onChanged: _onQtyChanged,
                           ),
                         ),
