@@ -344,6 +344,7 @@ import 'verify_email.dart';
 import '../../nutration/screens/nutrationHome.dart';
 import '../../../features/setup/screens/setup_personal_screen.dart' deferred as setup1;
 import '../../../features/setup/service/profile_service.dart';
+import '../../../core/services/notification_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -392,6 +393,12 @@ class _LoginScreenState extends State<LoginScreen> {
           await prefs.setString('access_token', response.accessToken!);
         }
         await prefs.setBool('onboarding_seen', true);
+
+        // The app-startup registration attempt in main.dart runs before the
+        // user is logged in, so it has no access_token to authenticate with
+        // and silently fails — this is the only place a freshly-authenticated
+        // session gets a chance to actually register the device for push.
+        NotificationService.requestPermissionAndRegister();
 
         final token = response.accessToken ?? '';
         final profileExists = await ProfileService().checkProfileExists(token);

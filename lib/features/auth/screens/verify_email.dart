@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth.dart';
 import 'login.dart';
 import '../../../features/setup/screens/setup_personal_screen.dart';
+import '../../../core/services/notification_service.dart';
 
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
@@ -98,6 +99,13 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('access_token', response.accessToken!);
         await prefs.setBool('onboarding_seen', true);
+
+        // The app-startup registration attempt in main.dart runs before the
+        // user is logged in, so it has no access_token to authenticate with
+        // and silently fails — this is the only place a freshly-authenticated
+        // session gets a chance to actually register the device for push.
+        NotificationService.requestPermissionAndRegister();
+
         if (!mounted) return;
 
         Navigator.pushAndRemoveUntil(

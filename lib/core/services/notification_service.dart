@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -115,7 +116,9 @@ class NotificationService {
     try {
       final settings = await SettingsService().getSettings();
       await applySettings(settings);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('NotificationService: applyFromServer failed: $e');
+    }
   }
 
   /// Resolves tz.local to the user's actual IANA zone (stored from setup's
@@ -132,7 +135,14 @@ class NotificationService {
       if (tzName != null && tzName.isNotEmpty) {
         tz.setLocalLocation(tz.getLocation(tzName));
       }
-    } catch (_) {}
+    } catch (e, s) {
+      // Silently leaving tz.local at its previous value (package default is
+      // UTC) means every reminder below gets scheduled against the wrong
+      // wall-clock time with no visible symptom other than "it never fires
+      // when expected" — surface it instead of swallowing it.
+      debugPrint('NotificationService: failed to resolve local timezone: $e');
+      FirebaseCrashlytics.instance.recordError(e, s, fatal: false);
+    }
   }
 
   /// Cancels all reminders then re-schedules based on [s].
@@ -235,20 +245,30 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (_) {
+    } catch (e) {
       // Exact alarms not permitted (Android 12+ permission not granted);
       // fall back to inexact so the reminder still fires approximately on time.
-      await _local.zonedSchedule(
-        id,
-        title,
-        body,
-        scheduled,
-        details,
-        androidScheduleMode: AndroidScheduleMode.inexact,
-        matchDateTimeComponents: DateTimeComponents.time,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
+      debugPrint('NotificationService: exact schedule failed for id=$id: $e');
+      try {
+        await _local.zonedSchedule(
+          id,
+          title,
+          body,
+          scheduled,
+          details,
+          androidScheduleMode: AndroidScheduleMode.inexact,
+          matchDateTimeComponents: DateTimeComponents.time,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      } catch (e2, s2) {
+        // If even the inexact fallback throws, this reminder silently never
+        // gets scheduled at all with no other visible symptom — this was
+        // previously swallowed entirely, making that failure mode
+        // undiagnosable.
+        debugPrint('NotificationService: inexact schedule also failed for id=$id: $e2');
+        FirebaseCrashlytics.instance.recordError(e2, s2, fatal: false);
+      }
     }
   }
 }
