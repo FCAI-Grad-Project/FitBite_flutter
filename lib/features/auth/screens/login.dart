@@ -344,6 +344,7 @@ import 'verify_email.dart';
 import '../../nutration/screens/nutrationHome.dart';
 import '../../../features/setup/screens/setup_personal_screen.dart' deferred as setup1;
 import '../../../features/setup/service/profile_service.dart';
+import '../../../core/services/notification_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -392,6 +393,12 @@ class _LoginScreenState extends State<LoginScreen> {
           await prefs.setString('access_token', response.accessToken!);
         }
         await prefs.setBool('onboarding_seen', true);
+
+        // The startup-time registration in main.dart fires before login (when
+        // there's no access_token yet) and is never retried, so without this
+        // the backend never learns this device's FCM token for the now-signed-in
+        // user and push notifications silently never arrive.
+        NotificationService.requestPermissionAndRegister();
 
         final token = response.accessToken ?? '';
         final profileExists = await ProfileService().checkProfileExists(token);

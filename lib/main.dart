@@ -73,6 +73,7 @@ class FitBiteApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
+        navigatorKey: NotificationService.navigatorKey,
         title: 'FitBite',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,

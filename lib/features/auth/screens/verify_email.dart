@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth.dart';
 import 'login.dart';
 import '../../../features/setup/screens/setup_personal_screen.dart';
+import '../../../core/services/notification_service.dart';
 
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
@@ -98,6 +99,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('access_token', response.accessToken!);
         await prefs.setBool('onboarding_seen', true);
+        NotificationService.requestPermissionAndRegister();
         if (!mounted) return;
 
         Navigator.pushAndRemoveUntil(

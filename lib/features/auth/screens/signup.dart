@@ -7,6 +7,7 @@ import 'verify_email.dart';
 import '../../nutration/screens/nutrationHome.dart';
 import '../../../features/setup/screens/setup_personal_screen.dart' deferred as setup1;
 import '../../../features/setup/service/profile_service.dart';
+import '../../../core/services/notification_service.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -104,6 +105,7 @@ class _SignupScreenState extends State<SignupScreen> {
           await prefs.setString('access_token', response.accessToken!);
         }
         await prefs.setBool('onboarding_seen', true);
+        NotificationService.requestPermissionAndRegister();
         final profileExists =
             await ProfileService().checkProfileExists(response.accessToken ?? '');
         if (!mounted) return;

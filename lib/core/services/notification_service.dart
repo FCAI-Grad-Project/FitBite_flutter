@@ -1,13 +1,16 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../utils/app_logger.dart';
 import 'device_service.dart';
 import '../../features/profile/models/app_settings.dart';
 import '../../features/profile/services/settings_service.dart';
 import '../../features/profile/services/profile_service.dart' show ProfileService2;
+import '../../features/nutration/screens/nutrationHome.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -17,6 +20,12 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
+
+  /// Assigned to `MaterialApp.navigatorKey` so a tapped notification can
+  /// navigate without needing a `BuildContext` of its own — the FCM
+  /// callbacks that receive the tap run outside the widget tree.
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'fitbite_reminders',
@@ -75,6 +84,27 @@ class NotificationService {
         ),
       );
     });
+
+    // Tapped while the app was in the background.
+    FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
+
+    // Tapped while the app was fully terminated — the message that actually
+    // launched the process, so it isn't delivered through onMessageOpenedApp.
+    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+    if (initialMessage != null) _handleNotificationTap(initialMessage);
+  }
+
+  /// All current reminder/notification types just need to bring the user
+  /// into the app; there's no per-notification deep link target yet, so
+  /// route everything to Home rather than building unused navigation for
+  /// data payloads nothing currently sends.
+  static void _handleNotificationTap(RemoteMessage message) {
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) return;
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
   }
 
   /// Requests the notification permission (shows a system dialog on
@@ -235,9 +265,10 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (_) {
+    } catch (e) {
       // Exact alarms not permitted (Android 12+ permission not granted);
       // fall back to inexact so the reminder still fires approximately on time.
+      AppLogger.d('⚠️ Exact alarm scheduling failed for id=$id, falling back to inexact: $e');
       await _local.zonedSchedule(
         id,
         title,

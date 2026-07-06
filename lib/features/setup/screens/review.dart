@@ -23,9 +23,16 @@ class ReviewDetailsScreen extends StatelessWidget {
                 backgroundColor: primaryGreen,
               ),
             );
-            Navigator.pushReplacement(
+            // Clears the whole setup-wizard stack (Personal → Body → Goals →
+            // Targets → Preferences → Review) instead of just swapping out
+            // this screen — pushReplacement alone left those screens buried
+            // under Home, so any later `popUntil(isFirst)` (e.g. tapping the
+            // Dashboard tab from Meal Plan) landed back on the first setup
+            // screen instead of the dashboard.
+            Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(builder: (_) => const HomeScreen()),
+              (route) => false,
             );
           } else if (state is ProfileSetupError) {
             ScaffoldMessenger.of(context).showSnackBar(
