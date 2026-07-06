@@ -331,8 +331,14 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     try {
-      final fcmToken = await NotificationService.getToken();
-      if (fcmToken != null) await DeviceService.unregisterToken(fcmToken);
+      // FCM cleanup is best-effort and network/Play-Services dependent — if
+      // it throws, it must not stop the actual logout (clearing the local
+      // session) from happening below.
+      try {
+        final fcmToken = await NotificationService.getToken();
+        if (fcmToken != null) await DeviceService.unregisterToken(fcmToken);
+      } catch (_) {}
+
       final logService = LogoutService();
       await logService.logout();
       // Local reminders are scheduled per-user; without this they keep
