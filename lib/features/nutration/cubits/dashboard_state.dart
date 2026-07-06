@@ -31,6 +31,10 @@ class LoggedMeal {
     final fromMacros = (baseProtein * 4 + baseCarbs * 4 + baseFat * 9) * portionMultiplier;
     return fromMacros > 0 ? fromMacros : baseCalories * portionMultiplier;
   }
+
+  double get protein => baseProtein * portionMultiplier;
+  double get carb => baseCarbs * portionMultiplier;
+  double get fat => baseFat * portionMultiplier;
 }
 
 Map<MealType, List<T>> _emptyMealMap<T>() => {
@@ -126,11 +130,14 @@ class DashboardState {
   }
 
   double get totalProtein =>
-      allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.gramsFor(f.quantity, f.unit) ?? f.quantity));
+      allItems.fold(0.0, (s, f) => s + f.scaledProtein(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
+      mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.protein);
   double get totalFat =>
-      allItems.fold(0.0, (s, f) => s + f.scaledFat(f.gramsFor(f.quantity, f.unit) ?? f.quantity));
+      allItems.fold(0.0, (s, f) => s + f.scaledFat(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
+      mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.fat);
   double get totalCarb =>
-      allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.gramsFor(f.quantity, f.unit) ?? f.quantity));
+      allItems.fold(0.0, (s, f) => s + f.scaledCarbs(f.gramsFor(f.quantity, f.unit) ?? f.quantity)) +
+      mealLogs.values.expand((l) => l).fold(0.0, (s, m) => s + m.carb);
 
   DashboardState copyWith({
     DateTime? date,
