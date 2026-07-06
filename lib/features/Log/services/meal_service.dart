@@ -4,36 +4,10 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
-import '../../recipes/service/recipe_service.dart' show MealsApiService;
 import '../models/meal_model.dart';
 
 class MealService {
   final String baseUrl = ApiConstants.baseUrl;
-
-  // Unlike ingredients, meals can be edited/deleted by their owner, so
-  // cached entries are invalidated on every write below instead of being
-  // kept forever.
-  static final Map<String, Meal> _byIdCache = {};
-
-  // getMeals/getMyMeals browse lists are fetched independently by logFood's
-  // Meals tab, Meals_screen.dart, and CreateCustomMeal's discovery flow —
-  // each hitting the same default (empty search) query on mount. Cache per
-  // full query key; cleared on any create/update/delete/photo change since
-  // any of those can change what these lists return.
-  static final Map<String, List<Meal>> _listCache = {};
-
-  static void clearCache() {
-    _byIdCache.clear();
-    _listCache.clear();
-  }
-
-  // MealsApiService (recipes module) reads this exact same /api/meals
-  // resource for the Recipes browsing screens under its own static cache,
-  // assumed there to be "curated/global content" that never changes. It
-  // does change — through the writes below — so every write here has to
-  // drop that cache too, or a created/edited/deleted meal (or its photo)
-  // stays invisible/stale on the Recipes screens until logout.
-  static void _clearRecipesBrowseCache() => MealsApiService.clearCache();
 
   bool _isSuccess(int code) => code >= 200 && code < 300;
 
@@ -44,10 +18,6 @@ class MealService {
     String type = '',
     String tag = '',
   }) async {
-    final cacheKey = 'meals:$page:$limit:$search:$type:$tag';
-    final cached = _listCache[cacheKey];
-    if (cached != null) return cached;
-
     final uri = Uri.parse("$baseUrl/api/meals").replace(queryParameters: {
       'page': page.toString(),
       'limit': limit.toString(),
@@ -70,9 +40,7 @@ class MealService {
         } else {
           return [];
         }
-        final meals = mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
-        _listCache[cacheKey] = meals;
-        return meals;
+        return mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
@@ -81,17 +49,12 @@ class MealService {
   }
 
   Future<Meal> getMealById(String id) async {
-    final cached = _byIdCache[id];
-    if (cached != null) return cached;
-
     final uri = Uri.parse("$baseUrl/api/meals/$id");
     try {
       final response = await ApiClient.get(uri);
       if (_isSuccess(response.statusCode)) {
         final Map<String, dynamic> responseData = jsonDecode(response.body);
-        final meal = Meal.fromJson(responseData['data'] as Map<String, dynamic>);
-        _byIdCache[id] = meal;
-        return meal;
+        return Meal.fromJson(responseData['data'] as Map<String, dynamic>);
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
@@ -105,11 +68,7 @@ class MealService {
       final response = await ApiClient.post(uri, body: jsonEncode(data));
       final res = jsonDecode(response.body);
       if (_isSuccess(response.statusCode)) {
-        final meal = Meal.fromJson(res['data'] as Map<String, dynamic>);
-        _byIdCache[meal.id] = meal;
-        _listCache.clear();
-        _clearRecipesBrowseCache();
-        return meal;
+        return Meal.fromJson(res['data'] as Map<String, dynamic>);
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
@@ -127,14 +86,9 @@ class MealService {
       }
       final res = jsonDecode(response.body);
       if (_isSuccess(response.statusCode)) {
-        _byIdCache.remove(id);
-        _listCache.clear();
-        _clearRecipesBrowseCache();
         final raw = res['data'];
         if (raw is Map<String, dynamic>) {
-          final meal = Meal.fromJson(raw);
-          _byIdCache[id] = meal;
-          return meal;
+          return Meal.fromJson(raw);
         }
         // data field missing or null — fetch fresh copy
         return getMealById(id);
@@ -150,10 +104,6 @@ class MealService {
     int limit = 20,
     String search = '',
   }) async {
-    final cacheKey = 'mine:$page:$limit:$search';
-    final cached = _listCache[cacheKey];
-    if (cached != null) return cached;
-
     final uri = Uri.parse("$baseUrl/api/meals/mine").replace(queryParameters: {
       'page': page.toString(),
       'limit': limit.toString(),
@@ -174,9 +124,7 @@ class MealService {
         } else {
           return [];
         }
-        final meals = mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
-        _listCache[cacheKey] = meals;
-        return meals;
+        return mealsList.map((j) => Meal.fromJson(j as Map<String, dynamic>)).toList();
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
@@ -192,9 +140,6 @@ class MealService {
         final res = jsonDecode(response.body);
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
-      _byIdCache.remove(id);
-      _listCache.clear();
-      _clearRecipesBrowseCache();
     } catch (e) {
       throw Exception(e.toString());
     }
@@ -226,9 +171,6 @@ class MealService {
         }
         throw Exception(msg);
       }
-      _byIdCache.remove(mealId);
-      _listCache.clear();
-      _clearRecipesBrowseCache();
       try {
         final decoded = jsonDecode(body) as Map<String, dynamic>;
         final data = decoded['data'] as Map<String, dynamic>?;
@@ -249,9 +191,6 @@ class MealService {
         final res = jsonDecode(response.body);
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
-      _byIdCache.remove(mealId);
-      _listCache.clear();
-      _clearRecipesBrowseCache();
     } catch (e) {
       throw Exception(e.toString());
     }

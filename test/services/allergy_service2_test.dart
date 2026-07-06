@@ -16,44 +16,12 @@ void main() {
   late String allergyId;
 
   setUp(() async {
-    AllergyService2.clearCache();
     await signInTestUser();
     final catalog = await AllergyService2().getAllergyCatalog();
     allergyId = catalog.first.id;
   });
 
-  test('getAllergyCatalog caches — second call returns the identical instance', () async {
-    final service = AllergyService2();
-    final first = await service.getAllergyCatalog();
-    final second = await service.getAllergyCatalog();
-
-    expect(first, isNotEmpty);
-    expect(identical(first, second), isTrue);
-  });
-
-  test('getAllergies caches — second call returns the identical instance', () async {
-    final service = AllergyService2();
-    final first = await service.getAllergies();
-    final second = await service.getAllergies();
-
-    expect(identical(first, second), isTrue);
-  });
-
-  test('clearCache forces a fresh fetch of both getAllergies and getAllergyCatalog', () async {
-    final service = AllergyService2();
-    final firstAllergies = await service.getAllergies();
-    final firstCatalog = await service.getAllergyCatalog();
-
-    AllergyService2.clearCache();
-
-    final secondAllergies = await service.getAllergies();
-    final secondCatalog = await service.getAllergyCatalog();
-
-    expect(identical(firstAllergies, secondAllergies), isFalse);
-    expect(identical(firstCatalog, secondCatalog), isFalse);
-  });
-
-  test('addAllergy/removeAllergy invalidate the cache, using a real catalog ID', () async {
+  test('addAllergy/removeAllergy are reflected on the next getAllergies read', () async {
     final service = AllergyService2();
 
     final startState = await service.getAllergies();
@@ -66,14 +34,10 @@ void main() {
 
     await service.addAllergy(allergyId, 'LOW');
     final afterAdd = await service.getAllergies();
-    expect(identical(before, afterAdd), isFalse,
-        reason: 'adding an allergy must invalidate the cached list');
     expect(afterAdd.any((a) => a.allergy.id == allergyId), isTrue);
 
     await service.removeAllergy(allergyId);
     final afterRemove = await service.getAllergies();
-    expect(identical(afterAdd, afterRemove), isFalse,
-        reason: 'removing an allergy must invalidate the cached list too');
     expect(afterRemove.any((a) => a.allergy.id == allergyId), isFalse);
   });
 }

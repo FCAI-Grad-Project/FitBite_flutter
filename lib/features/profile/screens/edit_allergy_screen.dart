@@ -14,10 +14,28 @@ class EditAllergiesPage extends StatefulWidget {
 }
 
 class _EditAllergiesPageState extends State<EditAllergiesPage> {
+  // Local staging area — nothing here hits the network until "Save Changes"
+  // is tapped, which diffs this against the server's last-known list and
+  // commits in one batch (see AllergyCubit.saveAllergyChanges). Previously
+  // every tap on a chip called addAllergy/removeAllergy immediately, so
+  // allergies were persisted (and a toast shown) before the user ever
+  // pressed Save.
+  List<UserAllergy2>? _pending;
+  List<UserAllergy2>? _lastLoadedAllergies;
+
   @override
   void initState() {
     super.initState();
     context.read<AllergyCubit>().loadAllergies();
+  }
+
+  bool get _hasChanges {
+    final pending = _pending;
+    final loaded = _lastLoadedAllergies;
+    if (pending == null || loaded == null) return false;
+    final pendingIds = pending.map((a) => a.allergy.id).toSet();
+    final loadedIds = loaded.map((a) => a.allergy.id).toSet();
+    return pendingIds.length != loadedIds.length || !pendingIds.containsAll(loadedIds);
   }
 
   @override
@@ -33,34 +51,42 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(state.message), backgroundColor: Colors.green),
           );
+          Navigator.pop(context);
+        }
+        if (state is AllergyLoaded) {
+          _lastLoadedAllergies = state.allergies;
+          // Only seed the local staging list on first load — later
+          // AllergyLoaded emissions (e.g. mid-save) shouldn't clobber
+          // in-progress local edits.
+          _pending ??= List.from(state.allergies);
         }
       },
       builder: (context, state) {
-        if (state is AllergyLoading) {
+        if (state is AllergyLoading && _pending == null) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        if (state is AllergyLoaded) {
-          return _buildContent(context, state);
+        if (state is AllergyLoaded || _pending != null) {
+          final allAvailable = state is AllergyLoaded
+              ? state.allAvailableAllergies
+              : (context.read<AllergyCubit>().state as AllergyLoaded?)?.allAvailableAllergies ?? [];
+          return _buildContent(context, allAvailable);
         }
 
         return Scaffold(
-          backgroundColor: Colors.white,
-          body: SafeArea(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('No allergies data available'),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => context.read<AllergyCubit>().loadAllergies(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text('No allergies data available'),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => context.read<AllergyCubit>().loadAllergies(),
+                  child: const Text('Retry'),
+                ),
+              ],
             ),
           ),
         );
@@ -68,9 +94,8 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
     );
   }
 
-  Widget _buildContent(BuildContext context, AllergyLoaded state) {
-    final userAllergies = state.allergies;
-    final allAllergies = state.allAvailableAllergies;
+  Widget _buildContent(BuildContext context, List<Allergy2> allAllergies) {
+    final userAllergies = _pending ?? const <UserAllergy2>[];
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -120,7 +145,10 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                         return AllergiesChip(
                           label: allergy.name,
                           onRemove: () {
-                            context.read<AllergyCubit>().removeAllergy(allergy.id);
+                            setState(() {
+                              _pending = List.from(userAllergies)
+                                ..removeWhere((a) => a.allergy.id == allergy.id);
+                            });
                           },
                         );
                       }).toList(),
@@ -140,11 +168,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
                     ),
                   const SizedBox(height: 30),
                   OutlinedButton(
-                    onPressed: () => _openAddAllergiesSheet(
-                      context,
-                      allAllergies,
-                      userAllergies,
-                    ),
+                    onPressed: () => _openAddAllergiesSheet(context, allAllergies),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                       side: const BorderSide(color: Color(0xFFE0E0E0), width: 1.2),
@@ -226,9 +250,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
               right: 24,
               child: CustomGradientButton(
                 text: 'Save Changes',
-                onTap: () {
-                  Navigator.pop(context);
-                },
+                onTap: () => _saveChanges(context),
               ),
             ),
           ],
@@ -237,23 +259,35 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
     );
   }
 
-  void _openAddAllergiesSheet(
-    BuildContext context,
-    List<Allergy2> allAllergies,
-    List<UserAllergy2> selectedAllergies,
-  ) {
+  void _saveChanges(BuildContext context) {
+    if (!_hasChanges) {
+      Navigator.pop(context);
+      return;
+    }
+    final finalIds = (_pending ?? const <UserAllergy2>[]).map((a) => a.allergy.id).toList();
+    context.read<AllergyCubit>().saveAllergyChanges(finalIds);
+  }
+
+  void _openAddAllergiesSheet(BuildContext context, List<Allergy2> allAllergies) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => AllergiesSheet(
+      builder: (_) => AllergiesSheet(
         allAllergies: allAllergies,
-        selectedAllergies: selectedAllergies,
-        onAddAllergy: (allergyId, severity) {
-          context.read<AllergyCubit>().addAllergy(allergyId, severity);
+        selectedIds: (_pending ?? const <UserAllergy2>[]).map((a) => a.allergy.id).toList(),
+        onAdd: (allergyId) {
+          final allergy = allAllergies.firstWhere((a) => a.id == allergyId);
+          setState(() {
+            _pending = List.from(_pending ?? const <UserAllergy2>[])
+              ..add(UserAllergy2(allergy: allergy, severity: 'LOW'));
+          });
         },
-        onRemoveAllergy: (allergyId) {
-          context.read<AllergyCubit>().removeAllergy(allergyId);
+        onRemove: (allergyId) {
+          setState(() {
+            _pending = List.from(_pending ?? const <UserAllergy2>[])
+              ..removeWhere((a) => a.allergy.id == allergyId);
+          });
         },
       ),
     );

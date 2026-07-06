@@ -5,14 +5,6 @@ import '../../../core/services/api_client.dart';
 class LogService {
   final String baseUrl = ApiConstants.baseUrl;
 
-  // getLogByDate is called independently by the dashboard, the daily-log
-  // screen, and meal-detail screens — navigating between them re-fetched the
-  // same day repeatedly. Cache per date string, invalidated whenever that
-  // date's log is written to below.
-  static final Map<String, Map<String, dynamic>> _logByDateCache = {};
-
-  static void clearCache() => _logByDateCache.clear();
-
   String _fmt(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
@@ -45,7 +37,6 @@ class LogService {
       final response = await ApiClient.post(uri, body: '{}');
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       if (_isSuccess(response.statusCode)) {
-        _logByDateCache.remove(_fmt(date));
         return res['data'] as Map<String, dynamic>? ?? {};
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
@@ -76,7 +67,6 @@ class LogService {
           throw Exception("HTTP ${response.statusCode}");
         }
       }
-      _logByDateCache.remove(_fmt(date));
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       return res['data'] as Map<String, dynamic>? ?? {};
     } catch (e) {
@@ -98,7 +88,6 @@ class LogService {
       }));
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       if (_isSuccess(response.statusCode)) {
-        _logByDateCache.remove(_fmt(date));
         return res['data'] as Map<String, dynamic>? ?? {};
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
@@ -118,7 +107,6 @@ class LogService {
         final res = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
-      _logByDateCache.remove(_fmt(date));
     } catch (e) {
       throw Exception(e.toString());
     }
@@ -144,7 +132,6 @@ class LogService {
       final response = await ApiClient.post(uri, body: body);
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       if (_isSuccess(response.statusCode)) {
-        _logByDateCache.remove(_fmt(date));
         return res['data'] as Map<String, dynamic>? ?? {};
       }
       final msg = (res['message'] as String?) ?? '';
@@ -173,7 +160,6 @@ class LogService {
       }));
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       if (_isSuccess(response.statusCode)) {
-        _logByDateCache.remove(_fmt(date));
         return res['data'] as Map<String, dynamic>? ?? {};
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
@@ -193,7 +179,6 @@ class LogService {
         final res = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
       }
-      _logByDateCache.remove(_fmt(date));
     } catch (e) {
       throw Exception(e.toString());
     }
@@ -220,18 +205,12 @@ class LogService {
   }
 
   Future<Map<String, dynamic>> getLogByDate(DateTime date) async {
-    final key = _fmt(date);
-    final cached = _logByDateCache[key];
-    if (cached != null) return cached;
-
-    final uri = Uri.parse("$baseUrl/api/logs/$key");
+    final uri = Uri.parse("$baseUrl/api/logs/${_fmt(date)}");
     try {
       final response = await ApiClient.get(uri);
       if (!_isSuccess(response.statusCode)) return {};
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      final data = res['data'] as Map<String, dynamic>? ?? {};
-      _logByDateCache[key] = data;
-      return data;
+      return res['data'] as Map<String, dynamic>? ?? {};
     } catch (_) {
       return {};
     }

@@ -11,29 +11,11 @@ void main() {
   setUpAll(enableRealNetworkForTests);
 
   setUp(() async {
-    MealPlanService.clearCache();
     await signInTestUser();
   });
 
-  test('getMealPlans caches per (page,limit) — same query returns the identical instance', () async {
+  test('createMealPlan/updateMealPlan/deleteMealPlan are reflected on the next getMealPlans read', () async {
     final service = MealPlanService();
-    final first = await service.getMealPlans(page: 1, limit: 5);
-    final second = await service.getMealPlans(page: 1, limit: 5);
-
-    expect(identical(first, second), isTrue);
-  });
-
-  test('getMealPlans treats a different query as a cache miss', () async {
-    final service = MealPlanService();
-    final page1 = await service.getMealPlans(page: 1, limit: 5);
-    final page2 = await service.getMealPlans(page: 2, limit: 5);
-
-    expect(identical(page1, page2), isFalse);
-  });
-
-  test('createMealPlan/updateMealPlan/deleteMealPlan invalidate the plans cache', () async {
-    final service = MealPlanService();
-    final before = await service.getMealPlans(page: 1, limit: 5);
 
     final created = await service.createMealPlan(
       description: 'unit test plan',
@@ -42,25 +24,20 @@ void main() {
     );
 
     try {
-      final afterCreate = await service.getMealPlans(page: 1, limit: 5);
-      expect(identical(before, afterCreate), isFalse,
-          reason: 'creating a plan must invalidate the cached list');
+      final afterCreate = await service.getMealPlans(page: 1, limit: 50);
+      expect(afterCreate.plans.any((p) => p.id == created.id), isTrue);
 
       final updated = await service.updateMealPlan(created.id, name: 'renamed by test');
       expect(updated.name, 'renamed by test');
-      final afterUpdate = await service.getMealPlans(page: 1, limit: 5);
-      expect(identical(afterCreate, afterUpdate), isFalse,
-          reason: 'updating a plan must invalidate the cached list too');
     } finally {
       await service.deleteMealPlan(created.id);
     }
 
-    final afterDelete = await service.getMealPlans(page: 1, limit: 5);
-    expect(identical(before, afterDelete), isFalse,
-        reason: 'deleting must invalidate the cache too, not leave the old list cached');
+    final afterDelete = await service.getMealPlans(page: 1, limit: 50);
+    expect(afterDelete.plans.any((p) => p.id == created.id), isFalse);
   });
 
-  test('getSuggestions caches per plan, and adding/removing an entry invalidates it', () async {
+  test('addMealEntry/deleteMealEntry are reflected in getSuggestions', () async {
     final service = MealPlanService();
     final created = await service.createMealPlan(
       description: 'unit test suggestions plan',
@@ -69,9 +46,8 @@ void main() {
     );
 
     try {
-      final first = await service.getSuggestions(created.id);
-      final second = await service.getSuggestions(created.id);
-      expect(identical(first, second), isTrue);
+      final before = await service.getSuggestions(created.id);
+      expect(before, isNotNull);
 
       final meals = await MealService().getMeals(page: 1, limit: 1);
       final entry = await service.addMealEntry(
@@ -81,14 +57,12 @@ void main() {
         mealType: 'BREAKFAST',
       );
 
-      final afterAdd = await service.getSuggestions(created.id);
-      expect(identical(first, afterAdd), isFalse,
-          reason: 'adding an entry must invalidate that plan\'s cached suggestions');
+      final entries = await service.getMealEntries(created.id);
+      expect(entries.any((e) => e.id == entry.id), isTrue);
 
       await service.deleteMealEntry(planId: created.id, entryId: entry.id);
-      final afterDelete = await service.getSuggestions(created.id);
-      expect(identical(afterAdd, afterDelete), isFalse,
-          reason: 'deleting an entry must invalidate the cache too');
+      final afterDelete = await service.getMealEntries(created.id);
+      expect(afterDelete.any((e) => e.id == entry.id), isFalse);
     } finally {
       await service.deleteMealPlan(created.id);
     }

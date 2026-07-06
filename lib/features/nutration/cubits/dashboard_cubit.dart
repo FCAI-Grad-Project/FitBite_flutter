@@ -127,9 +127,14 @@ class DashboardCubit extends Cubit<DashboardState> {
         profileImageUrl: profile.imageUrl as String?,
         userName: profile.name as String,
         weightKg: state.weightKg == 0 ? profile.weight as double : null,
-        startWeightKg: state.startWeightKg == 0
-            ? (goals?.startWeight ?? (profile.weight as double))
-            : null,
+        // Unlike weightKg/heightCm/waistCm (only ever seeded once, then
+        // owned by today's body-log entry below), startWeightKg's source of
+        // truth is always goals.startWeight — the backend resets it to the
+        // user's current weight whenever target_weight actually changes
+        // (a "new goal" baseline). Freezing it after first load meant that
+        // reset was never picked up without a full app restart, so the
+        // progress ring kept computing against a stale baseline.
+        startWeightKg: goals?.startWeight ?? (profile.weight as double),
         heightCm: state.heightCm == 0 ? profile.height as double : null,
         waistCm: state.waistCm == 0 ? profile.waistCm as double : null,
         goalType: goals?.goalType,

@@ -8,6 +8,7 @@ import 'photo_sheet.dart';
 import 'edit_body_screen.dart';
 import 'edit_goal_screen.dart';
 import 'edit_personal_screen.dart';
+import '../../nutration/services/body_service.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -374,6 +375,30 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
       await cubit.updateProfile(profileData);
 
+      // Home's "Current Weight" reads today's body-log entry in preference
+      // to profile.weight (see DashboardCubit), so a weight/height/waist
+      // edit here has to also land in today's body log — otherwise Home
+      // keeps showing whatever was last logged there until the user makes
+      // a separate body-measurement entry.
+      if (weight != null || height != null || waist != null) {
+        try {
+          final bodyService = BodyService();
+          final today = DateTime.now();
+          final existing = await bodyService.getBodyForDate(today);
+          final syncWeight = weight ?? existing?.weightKg;
+          final syncHeight = height ?? existing?.heightCm;
+          final syncWaist = waist ?? existing?.waistCm;
+          if (syncWeight != null && syncHeight != null && syncWaist != null) {
+            await bodyService.saveBodyLog(
+              today, syncWeight, syncHeight, syncWaist,
+              existingId: existing?.id,
+            );
+          }
+        } catch (_) {
+          // Best-effort — profile save already succeeded either way.
+        }
+      }
+
       String? goalsError;
       if (snapshotGoalType != null || snapshotDiet != null || snapshotTargetWeight != null) {
         try {
@@ -449,9 +474,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       try {
         // uploadAvatar() already re-fetches profile+goals and emits the
         // refreshed ProfileLoaded state itself — a follow-up loadProfile()
-        // call here was redundant and (before ProfileService2._cached was
-        // invalidated on upload) would clobber the fresh avatar URL with
-        // the stale cached one.
+        // call here would be redundant.
         await cubit.uploadAvatar(File(result));
         if (mounted) setState(() => _tempAvatarPath = null);
       } catch (_) {

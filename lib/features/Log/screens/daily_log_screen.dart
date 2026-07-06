@@ -4,6 +4,7 @@ import '../../../core/constants/api_constants.dart';
 import '../services/log_service.dart';
 import '../services/ingredient_service.dart';
 import '../services/meal_service.dart';
+import '../models/food_item.dart';
 import 'logFood.dart';
 import '../../scan/screens/scan_food_screen.dart';
 
@@ -475,10 +476,47 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           items: const [],
           logDate: _date,
           onScanCamera: _onScanFoodTap,
-          onDone: (_, added) => _load(),
+          onDone: _syncAddedItems,
         ),
       ),
     );
+  }
+
+  String _toApiMealType(String title) {
+    switch (title.toLowerCase()) {
+      case 'breakfast': return 'BREAKFAST';
+      case 'lunch':     return 'LUNCH';
+      case 'dinner':    return 'DINNER';
+      case 'snack':
+      case 'snacks':    return 'SNACK';
+      default:          return 'BREAKFAST';
+    }
+  }
+
+  // FoodLogScreen only actually posts to the backend for items added via its
+  // Favourites/Meals tabs (those await the network call before returning).
+  // Items added via the plain ingredient search/browse tab are local-only —
+  // FoodLogScreen's own docs say the caller is responsible for logging
+  // those. nutrationHome.dart's caller does this via DashboardCubit's
+  // _syncLog; this screen used to just discard `addedItems` and reload,
+  // which silently dropped every ingredient added that way.
+  Future<void> _syncAddedItems(List<FoodItem> addedItems, String mealType) async {
+    final toLog = addedItems.where((i) => i.logId == null);
+    for (final item in toLog) {
+      try {
+        await _logService.logIngredient(
+          date: _date,
+          ingredientId: item.id,
+          quantity: item.quantity,
+          unit: item.unit,
+          mealType: _toApiMealType(item.logMealType ?? mealType),
+        );
+      } catch (_) {
+        // Best-effort — _load() below just won't show this one; matches
+        // this screen's existing best-effort error handling elsewhere.
+      }
+    }
+    if (mounted) _load();
   }
 
   Future<void> _onScanFoodTap() async {

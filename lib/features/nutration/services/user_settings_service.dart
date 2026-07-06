@@ -1,7 +1,6 @@
 import 'dart:convert';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
-import '../../profile/services/settings_service.dart' show SettingsService;
 
 class UserSettings {
   final int cupSizeMl;
@@ -26,22 +25,6 @@ class UserSettings {
         notifTime: '10:30',
       );
 
-  factory UserSettings.fromJson(Map<String, dynamic> j) {
-    return UserSettings(
-      cupSizeMl:    (j['water_cup_size_ml'] as num?)?.toInt() ?? 250,
-      waterGoalMl:  (j['water_goal_ml']     as num?)?.toInt() ?? 3000,
-      notifEnabled: (j['water_reminder_enabled'] as bool?) ?? false,
-      notifDays:    List.filled(7, true),
-      notifTime:    '10:30',
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'water_cup_size_ml':      cupSizeMl,
-        'water_goal_ml':          waterGoalMl,
-        'water_reminder_enabled': notifEnabled,
-      };
-
   UserSettings copyWith({
     int? cupSizeMl,
     int? waterGoalMl,
@@ -61,52 +44,100 @@ class UserSettings {
 class UserSettingsService {
   final String _base = ApiConstants.baseUrl;
 
-  // Fetched independently by the dashboard and the settings screen. Cached
-  // only on a real successful response (never the `defaults` fallback used
-  // on error, so a transient failure can't poison the cache) and invalidated
-  // on save.
-  static UserSettings? _cached;
-
-  static void clearCache() => _cached = null;
-
   bool _ok(int code) => code >= 200 && code < 300;
 
-  /// GET /api/users/me/settings
+  // water_reminder_enabled lives on the general settings resource
+  // (GET/PATCH /api/users/me/settings — shared with meal reminders and the
+  // master notifications toggle). goal_ml/cup_size_ml are NOT part of that
+  // resource's schema at all — they live on the dedicated
+  // GET/PUT /api/users/me/water-settings endpoint. Sending them to the
+  // general endpoint (as this used to) gets silently dropped by its Zod
+  // schema, so cup size/goal never actually persisted.
   Future<UserSettings> getSettings() async {
-    final cached = _cached;
-    if (cached != null) return cached;
+    bool notifEnabled = false;
+    int cupSizeMl = 250;
+    int waterGoalMl = 3000;
 
     try {
       final r = await ApiClient.get(Uri.parse('$_base/api/users/me/settings'));
       if (_ok(r.statusCode)) {
         final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;
-        final settings = UserSettings.fromJson(data);
-        _cached = settings;
-        return settings;
+        notifEnabled = (data['water_reminder_enabled'] as bool?) ?? false;
       }
     } catch (_) {}
-    return UserSettings.defaults;
+
+    try {
+      final r = await ApiClient.get(Uri.parse('$_base/api/users/me/water-settings'));
+      if (_ok(r.statusCode)) {
+        final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;
+        cupSizeMl = (data['cup_size_ml'] as num?)?.toInt() ?? 250;
+        waterGoalMl = (data['goal_ml'] as num?)?.toInt() ?? 3000;
+      }
+    } catch (_) {}
+
+    return UserSettings(
+      cupSizeMl: cupSizeMl,
+      waterGoalMl: waterGoalMl,
+      notifEnabled: notifEnabled,
+      notifDays: List.filled(7, true),
+      notifTime: '10:30',
+    );
   }
 
-  /// PATCH /api/users/me/settings
+  /// PATCH /api/users/me/settings (water_reminder_enabled) +
+  /// PUT /api/users/me/water-settings (goal_ml/cup_size_ml).
+  ///
+  /// Turning the water reminder on here also flips the master
+  /// notifications_enabled switch on: NotificationService.applySettings
+  /// gates every reminder (meal and water) behind that master flag, which
+  /// only Profile's "Notification Settings" screen otherwise exposes. Without
+  /// this, enabling "Water Reminders" from here would silently do nothing
+  /// if the user had never visited that other screen — the exact
+  /// "not synced" symptom this fixes. Turning it off only touches the
+  /// water-specific flag, since other reminder types may still be wanted.
   Future<UserSettings?> saveSettings(UserSettings settings) async {
+    bool ok = true;
+
     try {
+      final body = <String, dynamic>{'water_reminder_enabled': settings.notifEnabled};
+      if (settings.notifEnabled) body['notifications_enabled'] = true;
       final r = await ApiClient.patch(
         Uri.parse('$_base/api/users/me/settings'),
-        body: jsonEncode(settings.toJson()),
+        body: jsonEncode(body),
+      );
+      if (!_ok(r.statusCode)) ok = false;
+    } catch (_) {
+      ok = false;
+    }
+
+    int cupSizeMl = settings.cupSizeMl;
+    int waterGoalMl = settings.waterGoalMl;
+    try {
+      final r = await ApiClient.put(
+        Uri.parse('$_base/api/users/me/water-settings'),
+        body: jsonEncode({
+          'goal_ml': settings.waterGoalMl,
+          'cup_size_ml': settings.cupSizeMl,
+        }),
       );
       if (_ok(r.statusCode)) {
         final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;
-        // PATCH response may nest the settings object under a 'settings' key
-        final inner = data['settings'] as Map<String, dynamic>? ?? data;
-        final updated = UserSettings.fromJson(inner);
-        _cached = updated;
-        // See SettingsService.updateSettings — same cross-module cache
-        // duplication of /me/settings, other direction.
-        SettingsService.clearCache();
-        return updated;
+        cupSizeMl = (data['cup_size_ml'] as num?)?.toInt() ?? settings.cupSizeMl;
+        waterGoalMl = (data['goal_ml'] as num?)?.toInt() ?? settings.waterGoalMl;
+      } else {
+        ok = false;
       }
-    } catch (_) {}
-    return null;
+    } catch (_) {
+      ok = false;
+    }
+
+    if (!ok) return null;
+    return UserSettings(
+      cupSizeMl: cupSizeMl,
+      waterGoalMl: waterGoalMl,
+      notifEnabled: settings.notifEnabled,
+      notifDays: settings.notifDays,
+      notifTime: settings.notifTime,
+    );
   }
 }

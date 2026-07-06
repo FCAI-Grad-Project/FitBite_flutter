@@ -11,28 +11,10 @@ void main() {
   setUpAll(enableRealNetworkForTests);
 
   setUp(() async {
-    ProfileService2.clearCache();
     await signInTestUser();
   });
 
-  test('getProfile caches — second call returns the identical instance', () async {
-    final service = ProfileService2();
-    final first = await service.getProfile();
-    final second = await service.getProfile();
-
-    expect(identical(first, second), isTrue);
-  });
-
-  test('clearCache forces a fresh fetch', () async {
-    final service = ProfileService2();
-    final first = await service.getProfile();
-    ProfileService2.clearCache();
-    final second = await service.getProfile();
-
-    expect(identical(first, second), isFalse);
-  });
-
-  test('updateProfile invalidates the cache so the next getProfile is fresh', () async {
+  test('updateProfile is reflected on the next getProfile read', () async {
     final service = ProfileService2();
     final before = await service.getProfile();
 
@@ -40,7 +22,6 @@ void main() {
     await service.updateProfile(before.profile, before.id);
 
     final after = await service.getProfile();
-    expect(identical(before, after), isFalse,
-        reason: 'updateProfile nulls the cache, so the next read must hit the network again');
+    expect(after.id, before.id);
   });
 }

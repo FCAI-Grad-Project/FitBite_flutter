@@ -7,33 +7,13 @@ import '../../../core/constants/api_constants.dart';
 import '../models/profile_model.dart';
 import 'dart:io';
 import 'package:http_parser/http_parser.dart';
-import 'settings_service.dart';
 import '../../../core/services/dashboard_preload_cache.dart';
-import '../../Log/services/ingredient_service.dart';
-import '../../Log/services/meal_service.dart';
-import '../../Log/services/favourite_service.dart';
-import '../../Log/services/log_service.dart';
-import '../../nutration/services/goals_service.dart';
-import '../../nutration/services/user_settings_service.dart';
-import '../../nutration/services/body_service.dart';
-import '../../nutration/services/water_service.dart';
-import '../../meal_plan/services/meal_plan_service.dart';
-import '../../recipes/service/recipe_service.dart';
 
 
 
 
 class ProfileService2 {
   final String baseUrl = ApiConstants.baseUrl;
-
-  // Read repeatedly by profile_cubit.dart (5 call sites) on nearly every
-  // cubit action. Cached here (self-contained: invalidated by this same
-  // class's updateProfile) — separate from setup/service/profile_service.dart's
-  // ProfileService.getMe(), which Home reads and which is intentionally left
-  // uncached since its writes go through this different class.
-  static UserProfile2? _cached;
-
-  static void clearCache() => _cached = null;
 
   Future<String> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -42,10 +22,7 @@ class ProfileService2 {
   }
 
   // 📥 جلب البروفايل
-  Future<UserProfile2> getProfile() async {
-    final cached = _cached;
-    if (cached != null) return cached;
-
+  Future<UserProfile2> getProfile({bool forceRefresh = false}) async {
     final token = await _getToken();
     if (token.isEmpty) {
       throw Exception('User not authenticated');
@@ -56,10 +33,7 @@ class ProfileService2 {
       headers: {'Authorization': 'Bearer $token'},
     );
 
-
-    final profile = _handleResponse(response);
-    _cached = profile;
-    return profile;
+    return _handleResponse(response);
   }
 
   // 📤 تحديث البروفايل (بـ userId من الـ Cubit)
@@ -88,7 +62,6 @@ class ProfileService2 {
 
 
     final body = _handleRawResponse(response);
-    _cached = null;
     return ProfileData2.fromJson(body['data']['profile']);
   }
 
@@ -117,15 +90,6 @@ class ProfileService2 {
 class GoalService2 {
   final String baseUrl = ApiConstants.baseUrl;
 
-  // Same reasoning as ProfileService2._cached above: read repeatedly by
-  // profile_cubit.dart, cached here self-contained (invalidated by this
-  // class's own updateGoals/recalculateGoals) — separate from
-  // nutration/services/goals_service.dart's already-cached GoalsService,
-  // which Home/meal-plan read and whose writes go through that other class.
-  static UserGoals2? _cached;
-
-  static void clearCache() => _cached = null;
-
   Future<String> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('access_token') ?? '';
@@ -133,9 +97,6 @@ class GoalService2 {
 
   // 📥 جلب الأهداف
   Future<UserGoals2> getGoals() async {
-    final cached = _cached;
-    if (cached != null) return cached;
-
     final token = await _getToken();
     if (token.isEmpty) throw Exception('User not authenticated');
 
@@ -144,10 +105,7 @@ class GoalService2 {
       headers: {'Authorization': 'Bearer $token'},
     );
 
-
-    final goals = _handleResponse(response);
-    _cached = goals;
-    return goals;
+    return _handleResponse(response);
   }
 
   // 📤 تحديث الأهداف (بـ userId من الـ Cubit)
@@ -170,22 +128,13 @@ class GoalService2 {
 
     // Unlike GET (whose `data` IS the goals object), PUT's response nests
     // it one level deeper as `data.goals`. Reusing _handleResponse's flat
-    // parsing here silently produced a UserGoals2 with every field null,
-    // which then got cached and poisoned every screen reading goals until
-    // the next uncached GET happened to overwrite it.
+    // parsing here would silently produce a UserGoals2 with every field null.
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final error = jsonDecode(response.body);
       throw Exception(error['message'] ?? 'Failed to update goals');
     }
     final body = jsonDecode(response.body);
-    final updated = UserGoals2.fromJson(body['data']['goals']);
-    _cached = updated;
-    // GoalsService (nutration module) duplicates this same /me/goals
-    // resource behind its own static cache for Home/meal-plan/see-nutrition.
-    // Without this, those screens kept serving pre-update goals until logout
-    // cleared every cache, even after a manual pull-to-refresh.
-    GoalsService.clearCache();
-    return updated;
+    return UserGoals2.fromJson(body['data']['goals']);
   }
 
   // 🔄 إعادة حساب الأهداف
@@ -201,11 +150,7 @@ class GoalService2 {
       },
     );
 
-
     _handleRecalculateResponse(response);
-    _cached = null;
-    // See updateGoals above — same cross-module cache duplication.
-    GoalsService.clearCache();
   }
 
   // ========== Helper Methods ==========
@@ -259,12 +204,7 @@ class AvatarService2 {
     final response = await http.Response.fromStream(streamedResponse);
 
 
-    final imageUrl = _handleResponse(response);
-    // ProfileService2._cached would otherwise keep serving the pre-upload
-    // profile (with the old image_url) to every screen that reads it via
-    // ProfileCubit2, until something else happens to invalidate it.
-    ProfileService2.clearCache();
-    return imageUrl;
+    return _handleResponse(response);
   }
 
   Future<void> deleteAvatar() async {
@@ -282,7 +222,6 @@ class AvatarService2 {
       final error = jsonDecode(response.body);
       throw Exception(error['message'] ?? 'Failed to remove avatar');
     }
-    ProfileService2.clearCache();
   }
 
   String _handleResponse(http.Response response) {
@@ -336,22 +275,15 @@ class AllergyService2 {
     return id;
   }
 
-  // The user's own allergy list, read repeatedly by allergy_cubit.dart (3
-  // call sites). Cached self-contained, invalidated on add/remove below.
-  static List<UserAllergy2>? _cached;
-
   // The full allergy catalog (id/name/description) for the "pick an
   // allergy" UI. `commonAllergies` above hardcodes IDs from an old seed
   // run that don't match every environment's DB (addAllergy 404s with a
   // foreign-key error against a re-seeded backend) — this fetches the
   // live catalog from the server instead, so the IDs are always correct.
-  // Read-only reference data, cached for the app session.
+  // Read-only global reference data (not user-specific, no write path),
+  // kept cached for the app session — also needed so the synchronous
+  // getAllergyIdByName/getAllergyNameById lookups above have real data.
   static List<Allergy2>? _catalogCache;
-
-  static void clearCache() {
-    _cached = null;
-    _catalogCache = null;
-  }
 
   // 📥 جلب كتالوج الحساسيات الكامل (بالـ IDs الحقيقية من السيرفر)
   Future<List<Allergy2>> getAllergyCatalog() async {
@@ -384,9 +316,6 @@ class AllergyService2 {
 
   // 📥 جلب حساسيات المستخدم
   Future<List<UserAllergy2>> getAllergies() async {
-    final cached = _cached;
-    if (cached != null) return cached;
-
     final token = await _getToken();
     if (token.isEmpty) throw Exception('User not authenticated');
 
@@ -395,9 +324,7 @@ class AllergyService2 {
       headers: {'Authorization': 'Bearer $token'},
     );
 
-    final allergies = _handleGetResponse(response);
-    _cached = allergies;
-    return allergies;
+    return _handleGetResponse(response);
   }
 
   // 📤 إضافة حساسية
@@ -423,7 +350,6 @@ class AllergyService2 {
     );
 
     _handleResponse(response, allergyName);
-    _cached = null;
   }
 
   // 🗑️ حذف حساسية
@@ -437,7 +363,6 @@ class AllergyService2 {
     );
 
     _handleDeleteResponse(response);
-    _cached = null;
   }
 
   // ========== Helper Methods ==========
@@ -484,29 +409,10 @@ class LogoutService {
     await prefs.remove('refresh_token');
     await prefs.remove('user_id');
     await prefs.remove('profile_completed');
-    _clearAllServiceCaches();
-  }
-
-  // All the in-memory service caches added across the app are static, so
-  // they'd otherwise survive a logout and leak the previous user's data
-  // (meals, goals, log history, profile, ...) into the next login on the
-  // same running app instance.
-  void _clearAllServiceCaches() {
-    ProfileService2.clearCache();
-    GoalService2.clearCache();
-    AllergyService2.clearCache();
-    SettingsService.clearCache();
+    // DashboardPreloadCache is the only remaining in-memory cache — it's a
+    // one-shot handoff to the next HomeScreen mount, so it's cleared here
+    // in case a preload was in flight when the user logged out.
     DashboardPreloadCache.clear();
-    IngredientService.clearCache();
-    MealService.clearCache();
-    FavouriteService.clearCache();
-    LogService.clearCache();
-    GoalsService.clearCache();
-    UserSettingsService.clearCache();
-    BodyService.clearCache();
-    WaterService.clearCache();
-    MealPlanService.clearCache();
-    MealsApiService.clearCache();
   }
 
   Future<void> logout() async {

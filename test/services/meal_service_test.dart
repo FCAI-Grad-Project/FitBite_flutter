@@ -7,27 +7,10 @@ void main() {
   setUpAll(enableRealNetworkForTests);
 
   setUp(() async {
-    MealService.clearCache();
     await signInTestUser();
   });
 
-  test('getMeals caches per query — same query returns the identical list instance', () async {
-    final service = MealService();
-    final first = await service.getMeals(page: 1, limit: 5);
-    final second = await service.getMeals(page: 1, limit: 5);
-
-    expect(identical(first, second), isTrue);
-  });
-
-  test('getMeals treats a different query as a cache miss', () async {
-    final service = MealService();
-    final page1 = await service.getMeals(page: 1, limit: 5);
-    final page2 = await service.getMeals(page: 2, limit: 5);
-
-    expect(identical(page1, page2), isFalse);
-  });
-
-  test('getMealById caches, and create/update/delete correctly invalidate it', () async {
+  test('createMeal/updateMeal/deleteMeal are reflected on the next getMealById read', () async {
     final service = MealService();
 
     // Create a throwaway meal owned by the test account so we're free to
@@ -49,25 +32,23 @@ void main() {
     });
 
     try {
-      // getMealById should return the exact instance createMeal already
-      // cached, with no extra network round-trip.
       final firstRead = await service.getMealById(created.id);
-      expect(identical(firstRead, created), isTrue);
+      expect(firstRead.id, created.id);
 
       final updated = await service.updateMeal(created.id, {'name': '${created.name} (edited)'});
       final afterUpdate = await service.getMealById(created.id);
-      expect(identical(afterUpdate, updated), isTrue);
+      expect(afterUpdate.name, updated.name);
       expect(afterUpdate.name, contains('(edited)'));
     } finally {
       await service.deleteMeal(created.id);
     }
 
-    // After delete, the by-id cache entry must be gone — a subsequent
-    // fetch has to go back to the network (and fail, since it's gone).
+    // After delete, a subsequent fetch has to go back to the network and
+    // fail, since the meal no longer exists.
     expect(
       () => service.getMealById(created.id),
       throwsA(anything),
-      reason: 'deleted meal should no longer resolve, proving the cache was not left stale',
+      reason: 'deleted meal should no longer resolve',
     );
   });
 }

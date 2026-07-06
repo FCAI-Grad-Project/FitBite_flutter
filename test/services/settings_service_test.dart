@@ -10,28 +10,10 @@ void main() {
   setUpAll(enableRealNetworkForTests);
 
   setUp(() async {
-    SettingsService.clearCache();
     await signInTestUser();
   });
 
-  test('getSettings caches — second call returns the identical instance', () async {
-    final service = SettingsService();
-    final first = await service.getSettings();
-    final second = await service.getSettings();
-
-    expect(identical(first, second), isTrue);
-  });
-
-  test('clearCache forces a fresh fetch', () async {
-    final service = SettingsService();
-    final first = await service.getSettings();
-    SettingsService.clearCache();
-    final second = await service.getSettings();
-
-    expect(identical(first, second), isFalse);
-  });
-
-  test('updateSettings repopulates the cache with the saved value', () async {
+  test('updateSettings is reflected on the next getSettings read', () async {
     final service = SettingsService();
     final before = await service.getSettings();
 
@@ -39,6 +21,6 @@ void main() {
     expect(saved, isNotNull);
 
     final after = await service.getSettings();
-    expect(identical(after, saved), isTrue);
+    expect(after.notificationsEnabled, saved!.notificationsEnabled);
   });
 }

@@ -708,6 +708,7 @@ class _ViewProgressPageState extends State<ViewProgressPage> {
                   painter: _WeightLinePainter(
                     points:        _stats!.weightDataPoints,
                     selectedIndex: _selectedChartIndex,
+                    startWeight:   widget.startWeight,
                   ),
                   child: const SizedBox.expand(),
                 ),
@@ -972,10 +973,12 @@ class _ProgressCurvePainter extends CustomPainter {
 class _WeightLinePainter extends CustomPainter {
   final List<WeightDataPoint> points;
   final int selectedIndex;
+  final double? startWeight;
 
   const _WeightLinePainter({
     required this.points,
     required this.selectedIndex,
+    this.startWeight,
   });
 
   static const lPad   = 38.0;
@@ -992,11 +995,13 @@ class _WeightLinePainter extends CustomPainter {
     final chartH  = size.height - _tPad - _bPad;
     final weights = points.map((p) => p.weightKg).toList();
 
-    final minW  = weights.reduce(math.min);
-    final maxW  = weights.reduce(math.max);
+    final hasStart = startWeight != null && startWeight! > 0;
+    final minW  = math.min(weights.reduce(math.min), hasStart ? startWeight! : double.infinity);
+    final maxW  = math.max(weights.reduce(math.max), hasStart ? startWeight! : double.negativeInfinity);
     final range = (maxW - minW).clamp(1.0, double.infinity);
     final minY  = minW - range * 0.20;
     final maxY  = maxW + range * 0.20;
+    double yFor(double weight) => _tPad + chartH - ((weight - minY) / (maxY - minY)) * chartH;
 
     Offset pt(int i) => Offset(
       lPad  + (i / (points.length - 1)) * chartW,
@@ -1050,6 +1055,32 @@ class _WeightLinePainter extends CustomPainter {
                ..style = PaintingStyle.stroke..strokeCap = StrokeCap.round
                ..strokeJoin = StrokeJoin.round);
 
+    // Goal-start reference line — the weight the current goal is measured
+    // from (goals.startWeight, reset server-side whenever the goal itself
+    // changes). There's no "date the goal started" on the backend, so this
+    // can only be drawn as a value line + a marker at the chart's first
+    // point, not placed at its true historical date.
+    if (hasStart) {
+      final startY = yFor(startWeight!);
+      final dashPaint = Paint()
+        ..color = const Color(0xFF9C27B0)
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke;
+      const dashW = 5.0, gapW = 4.0;
+      double dashX = lPad;
+      while (dashX < lPad + chartW) {
+        canvas.drawLine(Offset(dashX, startY), Offset(math.min(dashX + dashW, lPad + chartW), startY), dashPaint);
+        dashX += dashW + gapW;
+      }
+      _drawText(canvas, 'Goal start ${startWeight!.toStringAsFixed(1)} kg',
+          Offset(lPad + 4, startY - 14),
+          const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFF9C27B0)),
+          maxW: chartW - 8);
+      canvas.drawCircle(Offset(lPad, startY), 5, Paint()..color = const Color(0xFF9C27B0));
+      canvas.drawCircle(Offset(lPad, startY), 5,
+          Paint()..style = PaintingStyle.stroke..color = Colors.white..strokeWidth = 1.5);
+    }
+
     // Dots
     for (int i = 0; i < points.length; i++) {
       if (i == selectedIndex) continue;
@@ -1094,5 +1125,5 @@ class _WeightLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WeightLinePainter old) =>
-      old.points != points || old.selectedIndex != selectedIndex;
+      old.points != points || old.selectedIndex != selectedIndex || old.startWeight != startWeight;
 }

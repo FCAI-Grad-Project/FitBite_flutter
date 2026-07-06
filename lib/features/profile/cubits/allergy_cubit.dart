@@ -14,21 +14,13 @@ class AllergyCubit extends Cubit<AllergyState> {
       : _allergyService = allergyService,
         super(AllergyInitial());
 
-  // The allergy picker (profile/screens/allergy.dart) fires one
-  // addAllergy/removeAllergy call per tap, and users naturally tap several
-  // chips in quick succession. addAllergy/removeAllergy used to bail out
-  // immediately with `if (state is! AllergyLoaded) return;` — but the very
-  // first call's own `emit(AllergyLoading())` flips the state away from
-  // AllergyLoaded, so every tap that landed while an earlier one was still
-  // in flight got silently dropped (e.g. selecting 6 items could leave
-  // only 2-3 actually saved, with no error shown, since the UI's local
-  // checkbox state was set optimistically regardless).
-  //
-  // Fix: chain every add/remove onto a single queue so they always run
-  // one at a time, in order, and none are ever skipped. _lastLoaded (not
-  // the possibly-transient `state`) is what each queued op reads for
-  // context, so a later op still has the right data even while an earlier
-  // one's Loading/Updated emissions are in flight.
+  // The allergy picker (profile/screens/allergy.dart) and the main edit
+  // page only edit a local, in-memory selection now — nothing hits the
+  // network until the user taps "Save Changes", which calls
+  // saveAllergyChanges below with the final desired set. That diffs
+  // against the server's last-known list and fires exactly the add/remove
+  // calls needed, once, instead of one network call (and one toast) per
+  // tap.
   AllergyLoaded? _lastLoaded;
   Future<void> _opQueue = Future.value();
 
@@ -57,40 +49,34 @@ class AllergyCubit extends Cubit<AllergyState> {
     }
   }
 
-  // ========== 📤 إضافة حساسية ==========
-  Future<void> addAllergy(String allergyId, String severity) {
+  // ========== 💾 حفظ كل التغييرات دفعة واحدة ==========
+  // [finalIds] is the complete desired set of allergy IDs after all local
+  // edits. Existing allergies keep their current severity; anything new
+  // is added at 'LOW' (this UI has no severity picker).
+  Future<void> saveAllergyChanges(List<String> finalIds) {
     return _enqueue(() async {
       final base = _lastLoaded;
       if (base == null) return;
 
-      emit(AllergyLoading());
-      try {
-        await _allergyService.addAllergy(allergyId, severity);
+      final currentIds = base.allergies.map((a) => a.allergy.id).toSet();
+      final targetIds = finalIds.toSet();
+      final toAdd = targetIds.difference(currentIds);
+      final toRemove = currentIds.difference(targetIds);
 
-        final updatedAllergies = await _allergyService.getAllergies();
-
-        _lastLoaded = AllergyLoaded(
-          allergies: updatedAllergies,
-          allAvailableAllergies: base.allAvailableAllergies,
-        );
-        emit(_lastLoaded!);
-        emit(AllergyUpdated(message: 'Allergy added successfully!'));
-        emit(_lastLoaded!);
-      } catch (e) {
-        emit(AllergyError(message: e.toString()));
+      if (toAdd.isEmpty && toRemove.isEmpty) {
+        emit(AllergyUpdated(message: 'No changes to save.'));
+        emit(base);
+        return;
       }
-    });
-  }
-
-  // ========== 🗑️ حذف حساسية ==========
-  Future<void> removeAllergy(String allergyId) {
-    return _enqueue(() async {
-      final base = _lastLoaded;
-      if (base == null) return;
 
       emit(AllergyLoading());
       try {
-        await _allergyService.removeAllergy(allergyId);
+        for (final id in toRemove) {
+          await _allergyService.removeAllergy(id);
+        }
+        for (final id in toAdd) {
+          await _allergyService.addAllergy(id, 'LOW');
+        }
 
         final updatedAllergies = await _allergyService.getAllergies();
 
@@ -99,10 +85,11 @@ class AllergyCubit extends Cubit<AllergyState> {
           allAvailableAllergies: base.allAvailableAllergies,
         );
         emit(_lastLoaded!);
-        emit(AllergyUpdated(message: 'Allergy removed successfully!'));
+        emit(AllergyUpdated(message: 'Allergies updated successfully!'));
         emit(_lastLoaded!);
       } catch (e) {
         emit(AllergyError(message: e.toString()));
+        if (_lastLoaded != null) emit(_lastLoaded!);
       }
     });
   }

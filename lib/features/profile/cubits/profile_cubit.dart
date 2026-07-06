@@ -29,10 +29,10 @@ class ProfileCubit2 extends Cubit<ProfileState> {
         super(ProfileInitial());
 
   // ========== 📥 جلب البروفايل ==========
-  Future<void> loadProfile() async {
+  Future<void> loadProfile({bool forceRefresh = false}) async {
     emit(ProfileLoading());
     try {
-      final profile = await _profileService.getProfile();
+      final profile = await _profileService.getProfile(forceRefresh: forceRefresh);
       final goals = await _goalService.getGoals();
 
 

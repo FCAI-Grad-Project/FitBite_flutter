@@ -16,6 +16,8 @@ class IngredientService {
   // Cache per query key; safe forever for the same reason as _byIdCache.
   static final Map<String, List<FoodItem>> _listCache = {};
 
+  // Not called by app code (nothing ever needs to invalidate read-only
+  // reference data) — exists only so tests can reset state between runs.
   static void clearCache() {
     _byIdCache.clear();
     _listCache.clear();

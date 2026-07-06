@@ -15,19 +15,10 @@ void main() {
   setUpAll(enableRealNetworkForTests);
 
   setUp(() async {
-    FavouriteService.clearCache();
     await signInTestUser();
   });
 
-  test('getFavourites caches — second call returns the identical list instance', () async {
-    final service = FavouriteService();
-    final first = await service.getFavourites();
-    final second = await service.getFavourites();
-
-    expect(identical(first, second), isTrue);
-  });
-
-  test('addFavourite/removeFavourite invalidate the meal favourites cache', () async {
+  test('addFavourite/removeFavourite are reflected on the next getFavourites read', () async {
     final favService = FavouriteService();
     final mealService = MealService();
 
@@ -48,32 +39,19 @@ void main() {
     });
 
     try {
-      final before = await favService.getFavourites();
+      expect((await favService.getFavouriteMealIds()).contains(created.id), isFalse);
 
       await favService.addFavourite(created.id);
-      final afterAdd = await favService.getFavourites();
-      expect(identical(before, afterAdd), isFalse,
-          reason: 'adding a favourite must invalidate the cached list');
       expect((await favService.getFavouriteMealIds()).contains(created.id), isTrue);
 
       await favService.removeFavourite(created.id);
-      final afterRemove = await favService.getFavourites();
-      expect(identical(afterAdd, afterRemove), isFalse,
-          reason: 'removing a favourite must invalidate the cached list too');
       expect((await favService.getFavouriteMealIds()).contains(created.id), isFalse);
     } finally {
       await mealService.deleteMeal(created.id);
     }
   });
 
-  // Note: unlike getFavourites() (meal favourites), getIngredientFavourites()
-  // and getIngredientFavouriteIds() are derived views — they call the
-  // privately-cached raw fetch but always .map()/.toSet() a fresh
-  // collection, so they never return the literal cached instance. Caching
-  // is exercised here through correctness of the underlying data (the raw
-  // cache invalidates correctly) rather than identical(), which would be
-  // vacuously false/true regardless of whether the cache actually cleared.
-  test('addIngredientFavourite/removeIngredientFavourite are reflected immediately (raw cache invalidates)', () async {
+  test('addIngredientFavourite/removeIngredientFavourite are reflected immediately', () async {
     final favService = FavouriteService();
     final ingredients = await IngredientService().getIngredients(page: 1, limit: 1);
     final ingredientId = ingredients.first.id;
@@ -86,11 +64,9 @@ void main() {
     expect((await favService.getIngredientFavouriteIds()).contains(ingredientId), isFalse);
 
     await favService.addIngredientFavourite(ingredientId);
-    expect((await favService.getIngredientFavouriteIds()).contains(ingredientId), isTrue,
-        reason: 'adding must invalidate the raw cache so the next read sees it');
+    expect((await favService.getIngredientFavouriteIds()).contains(ingredientId), isTrue);
 
     await favService.removeIngredientFavourite(ingredientId);
-    expect((await favService.getIngredientFavouriteIds()).contains(ingredientId), isFalse,
-        reason: 'removing must invalidate the raw cache too, not leave the stale favourited state cached');
+    expect((await favService.getIngredientFavouriteIds()).contains(ingredientId), isFalse);
   });
 }

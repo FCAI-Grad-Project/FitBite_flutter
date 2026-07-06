@@ -6,16 +6,16 @@ import '../widgets/shared.dart';
 
 class AllergiesSheet extends StatefulWidget {
   final List<Allergy2> allAllergies;
-  final List<UserAllergy2> selectedAllergies;
-  final Function(String, String) onAddAllergy;
-  final Function(String) onRemoveAllergy;
+  final List<String> selectedIds;
+  final void Function(String allergyId) onAdd;
+  final void Function(String allergyId) onRemove;
 
   const AllergiesSheet({
     super.key,
     required this.allAllergies,
-    required this.selectedAllergies,
-    required this.onAddAllergy,
-    required this.onRemoveAllergy,
+    required this.selectedIds,
+    required this.onAdd,
+    required this.onRemove,
   });
 
   @override
@@ -33,7 +33,7 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
   @override
   void initState() {
     super.initState();
-    _selectedIds = widget.selectedAllergies.map((a) => a.allergy.id).toList();
+    _selectedIds = List.from(widget.selectedIds);
   }
 
   List<Allergy2> _getFilteredAllergies() {
@@ -153,10 +153,10 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
                     setState(() {
                       if (isSelected) {
                         _selectedIds.remove(allergy.id);
-                        widget.onRemoveAllergy(allergy.id);
+                        widget.onRemove(allergy.id);
                       } else {
                         _selectedIds.add(allergy.id);
-                        widget.onAddAllergy(allergy.id, 'LOW');
+                        widget.onAdd(allergy.id);
                       }
                     });
                   },

@@ -28,7 +28,11 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    context.read<ProfileCubit2>().loadProfile();
+    // Force a refetch on every visit rather than trusting the cubit's
+    // in-session cache — the server-side profile (avatar, weight, etc.)
+    // can change outside the app (another device, an admin/API call), and
+    // Home already always shows current data via its own uncached read.
+    context.read<ProfileCubit2>().loadProfile(forceRefresh: true);
   }
 
   @override
