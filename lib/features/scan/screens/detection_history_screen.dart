@@ -307,7 +307,10 @@ class _DetectionHistoryScreenState extends State<DetectionHistoryScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          Text('${item.grams.toInt()} g  ·  ${item.calories.toInt()} kcal',
+          Text(
+              item.isCountBased
+                  ? '${item.count.toInt()} pcs  ·  ${item.calories.toInt()} kcal'
+                  : '${item.grams.toInt()} g  ·  ${item.calories.toInt()} kcal',
               style: const TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 8),
           Row(

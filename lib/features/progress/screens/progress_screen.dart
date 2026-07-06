@@ -1017,7 +1017,11 @@ class _WeightLinePainter extends CustomPainter {
       final w = maxY - (maxY - minY) * (i / gridCount);
       canvas.drawLine(Offset(lPad, y), Offset(lPad + chartW, y),
           Paint()..color = const Color(0xFFF0F0F0)..strokeWidth = 1);
-      _drawText(canvas, w.toStringAsFixed(0), Offset(0, y - 5), labelStyle, maxW: lPad - 4);
+      // 1 decimal place, not 0 — with a tight range (e.g. stretched to fit
+      // the goal-start line below) adjacent gridlines can be under 1kg
+      // apart, and rounding to a whole number made two of them display the
+      // identical label.
+      _drawText(canvas, w.toStringAsFixed(1), Offset(0, y - 5), labelStyle, maxW: lPad - 4);
     }
 
     // X-axis labels
@@ -1057,9 +1061,10 @@ class _WeightLinePainter extends CustomPainter {
 
     // Goal-start reference line — the weight the current goal is measured
     // from (goals.startWeight, reset server-side whenever the goal itself
-    // changes). There's no "date the goal started" on the backend, so this
-    // can only be drawn as a value line + a marker at the chart's first
-    // point, not placed at its true historical date.
+    // changes). Deliberately NOT drawn as a dot/point: there's no "date the
+    // goal started" on the backend, so a marker on the timeline would claim
+    // a specific date that isn't real. A plain threshold line makes no such
+    // claim — it just says "this is the value," not "this happened here."
     if (hasStart) {
       final startY = yFor(startWeight!);
       final dashPaint = Paint()
@@ -1076,9 +1081,6 @@ class _WeightLinePainter extends CustomPainter {
           Offset(lPad + 4, startY - 14),
           const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFF9C27B0)),
           maxW: chartW - 8);
-      canvas.drawCircle(Offset(lPad, startY), 5, Paint()..color = const Color(0xFF9C27B0));
-      canvas.drawCircle(Offset(lPad, startY), 5,
-          Paint()..style = PaintingStyle.stroke..color = Colors.white..strokeWidth = 1.5);
     }
 
     // Dots

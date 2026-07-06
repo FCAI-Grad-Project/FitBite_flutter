@@ -11,14 +11,18 @@ const _kBg = Color(0xFFF3FFE4);
 
 enum _DetectionState { submitting, analyzing, completed, failed, timedOut }
 
-// Mutable wrapper for a detected item so the user can edit grams.
+// Mutable wrapper for a detected item so the user can edit its serving.
+// For weight-based items [quantity] is grams; for count-based items
+// (estimation_method == "count") it's the piece count, shown/logged as pcs.
 class _EditableItem {
   static int _counter = 0;
   final int uid;
   final String name;
-  double grams;
+  final bool isCountBased;
+  double quantity;
   final double confidence;
-  final double originalGrams;
+  final double originalQuantity;
+  final double originalGramsEstimate;
   final double originalCalories;
   final double originalProteinG;
   final double originalCarbsG;
@@ -31,9 +35,15 @@ class _EditableItem {
   _EditableItem.fromDetection(DetectionItem d)
       : uid = _counter++,
         name = d.name,
-        grams = d.grams > 0 ? d.grams : 100,
+        isCountBased = d.isCountBased,
+        quantity = d.isCountBased
+            ? (d.count > 0 ? d.count : 1)
+            : (d.grams > 0 ? d.grams : 100),
         confidence = d.confidence,
-        originalGrams = d.grams > 0 ? d.grams : 100,
+        originalQuantity = d.isCountBased
+            ? (d.count > 0 ? d.count : 1)
+            : (d.grams > 0 ? d.grams : 100),
+        originalGramsEstimate = d.grams > 0 ? d.grams : 100,
         originalCalories = d.calories,
         originalProteinG = d.proteinG,
         originalCarbsG = d.carbsG,
@@ -43,11 +53,14 @@ class _EditableItem {
         mealServingSize = d.mealServingSize,
         mealServingUnit = d.mealServingUnit;
 
-  double get _ratio => grams / originalGrams;
+  double get _ratio => quantity / originalQuantity;
   double get calories => originalCalories * _ratio;
   double get proteinG => originalProteinG * _ratio;
   double get carbsG => originalCarbsG * _ratio;
   double get fatG => originalFatG * _ratio;
+  // Weight estimate scaled with edits, used for aggregate "total weight"
+  // display even when the item itself is logged/edited by piece count.
+  double get effectiveGrams => originalGramsEstimate * _ratio;
 }
 
 class FoodScanResultScreen extends StatefulWidget {
@@ -311,18 +324,24 @@ class _FoodScanResultScreenState extends State<FoodScanResultScreen> {
           await _logService.logIngredient(
             date: DateTime.now(),
             ingredientId: item.ingredientId!,
-            quantity: item.grams,
-            unit: 'g',
+            quantity: item.quantity,
+            unit: item.isCountBased ? 'pcs' : 'g',
             mealType: mealType,
           );
           logged++;
         } else if (item.mealId != null) {
           final servingSize = item.mealServingSize;
           final unit = (item.mealServingUnit ?? '').toLowerCase();
-          final isWeightBased = unit.contains('g') && !unit.contains('mg');
-          final multiplier = (servingSize != null && servingSize > 0 && isWeightBased)
-              ? item.grams / servingSize
-              : 1.0;
+          final isCountUnit = unit.contains('pcs') || unit.contains('piece') || unit.contains('serving');
+          final isWeightUnit = unit.contains('g') && !unit.contains('mg');
+          double multiplier = 1.0;
+          if (servingSize != null && servingSize > 0) {
+            if (item.isCountBased && isCountUnit) {
+              multiplier = item.quantity / servingSize;
+            } else if (isWeightUnit) {
+              multiplier = item.effectiveGrams / servingSize;
+            }
+          }
           await _logService.logMeal(
             date: DateTime.now(),
             mealId: item.mealId!,
@@ -339,8 +358,8 @@ class _FoodScanResultScreenState extends State<FoodScanResultScreen> {
             await _logService.logIngredient(
               date: DateTime.now(),
               ingredientId: matches.first.id,
-              quantity: item.grams,
-              unit: 'g',
+              quantity: item.quantity,
+              unit: item.isCountBased ? 'pcs' : 'g',
               mealType: mealType,
             );
             logged++;
@@ -721,7 +740,7 @@ class _FoodScanResultScreenState extends State<FoodScanResultScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _ItemEditSheet(
         item: item,
-        onSave: (newGrams) => setState(() => item.grams = newGrams),
+        onSave: (newQuantity) => setState(() => item.quantity = newQuantity),
       ),
     );
   }
@@ -780,9 +799,13 @@ class _FoodScanResultScreenState extends State<FoodScanResultScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.scale_outlined, size: 15, color: Color(0xFF6B6B6B)),
+                  Icon(item.isCountBased ? Icons.numbers_rounded : Icons.scale_outlined,
+                      size: 15, color: const Color(0xFF6B6B6B)),
                   const SizedBox(width: 6),
-                  Text('${item.grams.toInt()} g',
+                  Text(
+                      item.isCountBased
+                          ? '${item.quantity.toInt()} pcs'
+                          : '${item.quantity.toInt()} g',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1B1B1B))),
                   const SizedBox(width: 14),
                   Container(width: 1, height: 14, color: const Color(0xFFDDDDDD)),
@@ -837,7 +860,7 @@ class _FoodScanResultScreenState extends State<FoodScanResultScreen> {
     final totalProtein = _items.fold(0.0, (s, i) => s + i.proteinG);
     final totalCarbs = _items.fold(0.0, (s, i) => s + i.carbsG);
     final totalFat = _items.fold(0.0, (s, i) => s + i.fatG);
-    final totalGrams = _items.fold(0.0, (s, i) => s + i.grams);
+    final totalGrams = _items.fold(0.0, (s, i) => s + i.effectiveGrams);
 
     return Container(
       width: double.infinity,
@@ -1077,7 +1100,7 @@ class _FadingTipRowState extends State<_FadingTipRow>
 
 class _ItemEditSheet extends StatefulWidget {
   final _EditableItem item;
-  final void Function(double grams) onSave;
+  final void Function(double quantity) onSave;
   const _ItemEditSheet({required this.item, required this.onSave});
 
   @override
@@ -1085,14 +1108,17 @@ class _ItemEditSheet extends StatefulWidget {
 }
 
 class _ItemEditSheetState extends State<_ItemEditSheet> {
-  late double _grams;
+  late double _quantity;
   late final TextEditingController _ctrl;
+
+  bool get _isCount => widget.item.isCountBased;
+  double get _maxQuantity => _isCount ? 99.0 : 9999.0;
 
   @override
   void initState() {
     super.initState();
-    _grams = widget.item.grams;
-    _ctrl = TextEditingController(text: _grams.toInt().toString());
+    _quantity = widget.item.quantity;
+    _ctrl = TextEditingController(text: _quantity.toInt().toString());
   }
 
   @override
@@ -1102,19 +1128,19 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
   }
 
   void _adjust(double delta) {
-    final next = (_grams + delta).clamp(1.0, 9999.0);
+    final next = (_quantity + delta).clamp(1.0, _maxQuantity);
     setState(() {
-      _grams = next;
+      _quantity = next;
       _ctrl.text = next.toInt().toString();
     });
   }
 
   void _onText(String v) {
     final parsed = double.tryParse(v);
-    if (parsed != null && parsed > 0) setState(() => _grams = parsed);
+    if (parsed != null && parsed > 0) setState(() => _quantity = parsed);
   }
 
-  double get _ratio    => _grams / widget.item.originalGrams;
+  double get _ratio    => _quantity / widget.item.originalQuantity;
   double get _calories => widget.item.originalCalories * _ratio;
   double get _protein  => widget.item.originalProteinG * _ratio;
   double get _carbs    => widget.item.originalCarbsG * _ratio;
@@ -1210,7 +1236,7 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
                               color: Color(0xFF1A1A1A)),
                         ),
                         Text(
-                          '${_grams.toInt()} g',
+                          _isCount ? '${_quantity.toInt()} pcs' : '${_quantity.toInt()} g',
                           style: const TextStyle(
                               fontSize: 13, color: Color(0xFF888888)),
                         ),
@@ -1259,45 +1285,36 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Serving size',
-                      style: TextStyle(
+                  Text(_isCount ? 'Piece count' : 'Serving size',
+                      style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: Color(0xFF888888))),
                   const SizedBox(height: 12),
                   Row(
-                    children: [
-                      _stepBtn('-10', () => _adjust(-10)),
-                      const SizedBox(width: 8),
-                      _stepBtn('-5', () => _adjust(-5)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _ctrl,
-                          keyboardType: TextInputType.number,
-                          textAlign: TextAlign.center,
-                          onChanged: _onText,
-                          decoration: InputDecoration(
-                            suffixText: 'g',
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: _kGreen, width: 2),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                                vertical: 12, horizontal: 8),
-                          ),
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      _stepBtn('+5', () => _adjust(5)),
-                      const SizedBox(width: 8),
-                      _stepBtn('+10', () => _adjust(10)),
-                    ],
+                    children: _isCount
+                        ? [
+                            _stepBtn('-5', () => _adjust(-5)),
+                            const SizedBox(width: 8),
+                            _stepBtn('-1', () => _adjust(-1)),
+                            const SizedBox(width: 10),
+                            Expanded(child: _quantityField()),
+                            const SizedBox(width: 10),
+                            _stepBtn('+1', () => _adjust(1)),
+                            const SizedBox(width: 8),
+                            _stepBtn('+5', () => _adjust(5)),
+                          ]
+                        : [
+                            _stepBtn('-10', () => _adjust(-10)),
+                            const SizedBox(width: 8),
+                            _stepBtn('-5', () => _adjust(-5)),
+                            const SizedBox(width: 10),
+                            Expanded(child: _quantityField()),
+                            const SizedBox(width: 10),
+                            _stepBtn('+5', () => _adjust(5)),
+                            const SizedBox(width: 8),
+                            _stepBtn('+10', () => _adjust(10)),
+                          ],
                   ),
                 ],
               ),
@@ -1309,7 +1326,7 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  widget.onSave(_grams);
+                  widget.onSave(_quantity);
                   Navigator.pop(context);
                 },
                 style: ElevatedButton.styleFrom(
@@ -1354,6 +1371,26 @@ class _ItemEditSheetState extends State<_ItemEditSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _quantityField() {
+    return TextField(
+      controller: _ctrl,
+      keyboardType: TextInputType.number,
+      textAlign: TextAlign.center,
+      onChanged: _onText,
+      decoration: InputDecoration(
+        suffixText: _isCount ? 'pcs' : 'g',
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: _kGreen, width: 2),
+        ),
+        contentPadding:
+            const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      ),
+      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
     );
   }
 

@@ -124,7 +124,12 @@ class DashboardCubit extends Cubit<DashboardState> {
       if (carbGoal == 0) carbGoal = calGoal * 0.45 / 4;
 
       emit(state.copyWith(
+        // copyWith's `field ?? this.field` pattern can't represent "clear
+        // this field" — passing null here would silently keep the old
+        // avatar URL after the user removes their photo. clearProfileImage
+        // is the explicit escape hatch (same pattern as clearSyncError).
         profileImageUrl: profile.imageUrl as String?,
+        clearProfileImage: profile.imageUrl == null,
         userName: profile.name as String,
         weightKg: state.weightKg == 0 ? profile.weight as double : null,
         // Unlike weightKg/heightCm/waistCm (only ever seeded once, then

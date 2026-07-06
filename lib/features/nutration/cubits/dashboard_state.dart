@@ -160,6 +160,7 @@ class DashboardState {
     Map<MealType, List<LoggedMeal>>? mealLogs,
     String? syncErrorMessage,
     bool clearSyncError = false,
+    bool clearProfileImage = false,
   }) {
     return DashboardState(
       date: date ?? this.date,
@@ -179,7 +180,7 @@ class DashboardState {
       totalLoggedDays: totalLoggedDays ?? this.totalLoggedDays,
       consistencyRate: consistencyRate ?? this.consistencyRate,
       allLoggedDates: allLoggedDates ?? this.allLoggedDates,
-      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      profileImageUrl: clearProfileImage ? null : (profileImageUrl ?? this.profileImageUrl),
       userName: userName ?? this.userName,
       calGoal: calGoal ?? this.calGoal,
       proteinGoal: proteinGoal ?? this.proteinGoal,

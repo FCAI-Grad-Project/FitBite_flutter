@@ -8,6 +8,12 @@ class DetectionItem {
   final double grams;
   final double confidence;
   final double calPer100g;
+  // "weight" (estimated via area/container/reference) or "count" (discrete
+  // items like eggs) — mirrors the ML worker's MlDetectionItemSchema.mode.
+  // Drives whether the result/edit UI works in grams or in piece counts.
+  final String mode;
+  final double count;
+  final String? estimationMethod;
   // Catalog match resolved server-side (FoodDetectionKeyMapping), not a
   // client-side text search — logging must use these ids so what gets
   // logged is the same food/nutrition data shown in the detection result.
@@ -25,11 +31,16 @@ class DetectionItem {
     required this.grams,
     required this.confidence,
     required this.calPer100g,
+    required this.mode,
+    required this.count,
+    this.estimationMethod,
     this.ingredientId,
     this.mealId,
     this.mealServingSize,
     this.mealServingUnit,
   });
+
+  bool get isCountBased => mode == 'count';
 
   factory DetectionItem.fromJson(
     Map<String, dynamic> json, {
@@ -45,6 +56,9 @@ class DetectionItem {
       grams: (json['grams'] as num?)?.toDouble() ?? 0,
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0,
       calPer100g: (json['cal_per_100g'] as num?)?.toDouble() ?? 0,
+      mode: json['mode'] as String? ?? 'weight',
+      count: (json['count'] as num?)?.toDouble() ?? 0,
+      estimationMethod: json['estimation_method'] as String?,
       ingredientId: resolved?['ingredient_id'] as String?,
       mealId: resolved?['meal_id'] as String?,
       mealServingSize: (meal?['serving_size'] as num?)?.toDouble(),
