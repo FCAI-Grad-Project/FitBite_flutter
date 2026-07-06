@@ -71,6 +71,11 @@ class _FoodLogScreenState extends State<FoodLogScreen>
     _tabController = TabController(length: widget.tabs.length, vsync: this);
     _tabController.addListener(_onTabChanged);
     _displayedItems = List.from(widget.items);
+    // Seed with items already logged before this screen opened, so Done
+    // returns the full set (old + new) instead of just this session's
+    // additions — otherwise the caller's sync logic treats every
+    // pre-existing item as removed and deletes it from the backend.
+    _loggedEntries.addAll(widget.items);
     if (widget.initialSearch != null && widget.initialSearch!.isNotEmpty) {
       _query = widget.initialSearch!;
       _searchController.text = widget.initialSearch!;
@@ -100,7 +105,6 @@ class _FoodLogScreenState extends State<FoodLogScreen>
       final seenIds = <String>{};
       setState(() => _meals = meals.where((m) => seenIds.add(m.id)).toList());
     } catch (e) {
-      debugPrint("Error loading meals: $e");
       setState(() => _mealsError = e.toString().replaceAll('Exception: ', ''));
     } finally {
       setState(() => _mealsLoading = false);
@@ -120,7 +124,6 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         _hasMore = ingredients.length == 12;
       });
     } catch (e) {
-      debugPrint("Error loading ingredients: $e");
       setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
     } finally {
       setState(() => _isLoading = false);
@@ -141,8 +144,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         _apiItems.addAll(ingredients);
         _hasMore = ingredients.length == 12;
       });
-    } catch (e) {
-      debugPrint("Error loading more ingredients: $e");
+    } catch (_) {
     } finally {
       setState(() => _isLoadingMore = false);
     }

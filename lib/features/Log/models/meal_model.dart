@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 class MealTag {
   final String id;
   final String name;
@@ -93,9 +91,6 @@ class Meal {
   double get totalCalories => (proteinGrams * 4) + (carbGrams * 4) + (fatGrams * 9);
 
   factory Meal.fromJson(Map<String, dynamic> json) {
-    // Temporary: log all keys to identify the photo URL field name
-    debugPrint('[Meal.fromJson] keys: ${json.keys.toList()} | photo_url=${json['photo_url']} | image_url=${json['image_url']}');
-
     final tagsList = (json['tags'] as List<dynamic>? ?? [])
         .map((t) => MealTag.fromJson(t as Map<String, dynamic>))
         .toList();

@@ -122,92 +122,98 @@ class _SetupTargetsScreenState extends State<SetupTargetsScreen> {
       backgroundColor: Colors.white,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Icon(
-                      Icons.arrow_back,
-                      color: Colors.black87,
-                      size: 24,
-                    ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: const Icon(
+                    Icons.arrow_back,
+                    color: Colors.black87,
+                    size: 24,
                   ),
                 ),
               ),
-              const StepIndicator(currentStep: 4, totalSteps: 5),
-              const SizedBox(height: 24),
-              const Text(
-                'Your Preferences',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Help us personalize your experience',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+            const StepIndicator(currentStep: 4, totalSteps: 5),
+            const SizedBox(height: 24),
+            Expanded(
+              child: SingleChildScrollView(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RulerMeasurement(
-                      icon: Icons.straighten,
-                      label: 'Waistline',
-                      initialValue: waistline,
-                      min: 30,
-                      max: 200,
-                      units: const ['cm', 'ft'],
-                      selectedUnit: waistUnit,
-                      onValueChanged: (v) => setState(() => waistline = v),
-                      onUnitChanged: (u) => setState(() => waistUnit = u),
-                    ),
-                    const SizedBox(height: 40),
-                    RulerMeasurement(
-                      icon: Icons.track_changes,
-                      label: 'Target Weight',
-                      initialValue: targetWeight,
-                      min: 30,
-                      max: 300,
-                      units: const ['kg', 'lb'],
-                      selectedUnit: weightUnit,
-                      onValueChanged: (v) => setState(() => targetWeight = v),
-                      onUnitChanged: (u) => setState(() => weightUnit = u),
-                    ),
-                    const SizedBox(height: 50),
-                    AllergiesSection(
-                      selectedAllergyNames: selectedAllergyNames,
-                      onAddAllergy: _openAllergiesSheet,
-                      onRemoveAllergy: _removeAllergy,
-                      primaryGreen: primaryGreen,
-                    ),
-                    const SizedBox(height: 40),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: CustomGradientButton(
-                        text: 'Next',
-                        onTap: _goToNextStep,
+                    const Text(
+                      'Your Preferences',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Help us personalize your experience',
+                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                    ),
                     const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          RulerMeasurement(
+                            icon: Icons.straighten,
+                            label: 'Waistline',
+                            initialValue: waistline,
+                            min: 30,
+                            max: 200,
+                            units: const ['cm', 'ft'],
+                            selectedUnit: waistUnit,
+                            onValueChanged: (v) =>
+                                setState(() => waistline = v),
+                            onUnitChanged: (u) => setState(() => waistUnit = u),
+                          ),
+                          const SizedBox(height: 40),
+                          RulerMeasurement(
+                            icon: Icons.track_changes,
+                            label: 'Target Weight',
+                            initialValue: targetWeight,
+                            min: 30,
+                            max: 300,
+                            units: const ['kg', 'lb'],
+                            selectedUnit: weightUnit,
+                            onValueChanged: (v) =>
+                                setState(() => targetWeight = v),
+                            onUnitChanged: (u) =>
+                                setState(() => weightUnit = u),
+                          ),
+                          const SizedBox(height: 50),
+                          AllergiesSection(
+                            selectedAllergyNames: selectedAllergyNames,
+                            onAddAllergy: _openAllergiesSheet,
+                            onRemoveAllergy: _removeAllergy,
+                            primaryGreen: primaryGreen,
+                          ),
+                          const SizedBox(height: 40),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: CustomGradientButton(
+                              text: 'Next',
+                              onTap: _goToNextStep,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

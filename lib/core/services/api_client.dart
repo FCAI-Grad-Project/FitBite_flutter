@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/api_constants.dart';
@@ -59,7 +58,6 @@ class ApiClient {
 
     if (r.statusCode == 429) {
       final wait = _retryAfter(r);
-      debugPrint('ApiClient: 429 — waiting ${wait.inSeconds}s then retrying');
       await Future.delayed(wait);
       r = await fn(await _headers());
     }
@@ -97,21 +95,18 @@ class ApiClient {
         final data = jsonDecode(response.body)['data'];
         await prefs.setString('access_token', data['access_token'] as String);
         await prefs.setString('refresh_token', data['refresh_token'] as String);
-        debugPrint('ApiClient: token refreshed');
         return true;
       }
       // The server explicitly rejected the refresh token — it really is
       // invalid, so clear it.
-      debugPrint('ApiClient: refresh rejected by server (${response.statusCode})');
       await prefs.remove('access_token');
       await prefs.remove('refresh_token');
       return false;
-    } catch (e) {
+    } catch (_) {
       // A network blip/timeout/DNS hiccup during the refresh call itself
       // is not the same as the server rejecting the token — leave the
       // still-potentially-valid tokens in place so a later request can
       // retry, instead of silently logging the user out.
-      debugPrint('ApiClient: refresh call failed (not a rejection) — $e');
       return false;
     }
   }

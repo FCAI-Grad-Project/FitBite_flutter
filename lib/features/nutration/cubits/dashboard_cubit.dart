@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/services/dashboard_preload_cache.dart';
 import '../../Log/models/food_item.dart';
@@ -467,8 +466,7 @@ class DashboardCubit extends Cubit<DashboardState> {
 
       if (isClosed) return;
       emit(state.copyWith(mealItems: newMealItems, mealLogs: newMealLogs));
-    } catch (e) {
-      debugPrint('Error loading log: $e');
+    } catch (_) {
     } finally {
       if (!isClosed) emit(state.copyWith(logLoading: false));
     }
@@ -491,11 +489,9 @@ class DashboardCubit extends Cubit<DashboardState> {
     final toLog = newItems
         .where((i) => i.logId == null && !oldIngredientIds.contains(i.id) && !pending.contains(i.id))
         .toList();
-    debugPrint('_syncLog: ${toLog.length} new items to log for $type');
 
     for (final item in toLog) {
       pending.add(item.id);
-      debugPrint('Logging: ${item.name} | id=${item.id} | qty=${item.quantity} | unit=${item.unit}');
       try {
         final result = await _logService.logIngredient(
           date: state.date,
@@ -505,9 +501,7 @@ class DashboardCubit extends Cubit<DashboardState> {
           mealType: mealTypeStr(type),
         );
         item.logId = result['id']?.toString();
-        debugPrint('Logged OK → logId=${item.logId}');
       } catch (e) {
-        debugPrint('FAILED to log ${item.name}: $e');
         if (!isClosed) {
           emit(state.copyWith(
             syncErrorMessage: 'Failed to save ${item.name}: ${e.toString().replaceAll('Exception: ', '')}',
@@ -521,16 +515,12 @@ class DashboardCubit extends Cubit<DashboardState> {
     final newIds = newItems.map((i) => i.id).toSet();
     for (final old in oldItems) {
       if (!newIds.contains(old.id) && old.logId != null) {
-        debugPrint('Deleting: ${old.name} | logId=${old.logId}');
         try {
           await _logService.deleteLoggedIngredient(
             date: state.date,
             logIngredientId: old.logId!,
           );
-          debugPrint('Deleted OK');
-        } catch (e) {
-          debugPrint('FAILED to delete ${old.name}: $e');
-        }
+        } catch (_) {}
       }
     }
 

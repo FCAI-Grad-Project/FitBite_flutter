@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 import '../models/food_item.dart';
@@ -41,7 +40,6 @@ class FavouriteService {
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
-      debugPrint("Error fetching meal favourites: $e");
       throw Exception(e.toString());
     }
   }
@@ -61,7 +59,6 @@ class FavouriteService {
       }
       _mealFavCache = null;
     } catch (e) {
-      debugPrint("Error adding meal favourite $mealId: $e");
       throw Exception(e.toString());
     }
   }
@@ -76,7 +73,6 @@ class FavouriteService {
       }
       _mealFavCache = null;
     } catch (e) {
-      debugPrint("Error removing meal favourite $mealId: $e");
       throw Exception(e.toString());
     }
   }
@@ -105,8 +101,7 @@ class FavouriteService {
         }
         return Meal.fromJson(e);
       }).where((m) => m.id.isNotEmpty && m.name.isNotEmpty).toList();
-    } catch (e) {
-      debugPrint("Error fetching favourite meals: $e");
+    } catch (_) {
       return [];
     }
   }
@@ -157,8 +152,7 @@ class FavouriteService {
         }
         return FoodItem.fromJson(e);
       }).where((f) => f.id.isNotEmpty && f.name.isNotEmpty).toList();
-    } catch (e) {
-      debugPrint("Error fetching ingredient favourites: $e");
+    } catch (_) {
       return [];
     }
   }
@@ -173,7 +167,6 @@ class FavouriteService {
       }
       _ingredientFavCache = null;
     } catch (e) {
-      debugPrint("Error adding ingredient favourite $ingredientId: $e");
       throw Exception(e.toString());
     }
   }
@@ -188,7 +181,6 @@ class FavouriteService {
       }
       _ingredientFavCache = null;
     } catch (e) {
-      debugPrint("Error removing ingredient favourite $ingredientId: $e");
       throw Exception(e.toString());
     }
   }

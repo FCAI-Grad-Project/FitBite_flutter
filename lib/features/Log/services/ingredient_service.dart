@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
@@ -61,7 +60,6 @@ class IngredientService {
           items = parse(decoded);
         } else {
           final Map<String, dynamic> responseData = decoded as Map<String, dynamic>;
-          debugPrint("API response keys: ${responseData.keys}");
 
           final dynamic raw = responseData['data'] ?? responseData['ingredients'] ?? responseData['items'];
 
@@ -95,7 +93,6 @@ class IngredientService {
         throw Exception("HTTP ${response.statusCode}: ${response.body}");
       }
     } catch (e) {
-      debugPrint("Error fetching ingredients: $e");
       throw Exception(e.toString());
     }
   }
@@ -139,7 +136,6 @@ class IngredientService {
         throw Exception("HTTP ${response.statusCode}: ${response.body}");
       }
     } catch (e) {
-      debugPrint("Error fetching recent ingredients: $e");
       throw Exception(e.toString());
     }
   }
@@ -166,7 +162,6 @@ class IngredientService {
         throw Exception("HTTP ${response.statusCode}: ${response.body}");
       }
     } catch (e) {
-      debugPrint("Error fetching ingredient $id: $e");
       throw Exception(e.toString());
     }
   }

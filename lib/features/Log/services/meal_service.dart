@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../../../core/constants/api_constants.dart';
@@ -58,7 +57,6 @@ class MealService {
     });
     try {
       final response = await ApiClient.get(uri);
-      debugPrint("getMeals status: ${response.statusCode}");
       if (_isSuccess(response.statusCode)) {
         final Map<String, dynamic> responseData = jsonDecode(response.body);
         final data = responseData['data'];
@@ -78,7 +76,6 @@ class MealService {
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
-      debugPrint("Error fetching meals: $e");
       throw Exception(e.toString());
     }
   }
@@ -98,7 +95,6 @@ class MealService {
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
-      debugPrint("Error fetching meal $id: $e");
       throw Exception(e.toString());
     }
   }
@@ -117,7 +113,6 @@ class MealService {
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
-      debugPrint("Error creating meal: $e");
       throw Exception(e.toString());
     }
   }
@@ -130,8 +125,6 @@ class MealService {
       if (response.statusCode == 405) {
         response = await ApiClient.patch(uri, body: jsonEncode(data));
       }
-      debugPrint("updateMeal status: ${response.statusCode}");
-      debugPrint("updateMeal body: ${response.body}");
       final res = jsonDecode(response.body);
       if (_isSuccess(response.statusCode)) {
         _byIdCache.remove(id);
@@ -148,7 +141,6 @@ class MealService {
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
-      debugPrint("Error updating meal $id: $e");
       throw Exception(e.toString());
     }
   }
@@ -169,7 +161,6 @@ class MealService {
     });
     try {
       final response = await ApiClient.get(uri);
-      debugPrint("getMyMeals status: ${response.statusCode}");
       if (_isSuccess(response.statusCode)) {
         final Map<String, dynamic> responseData = jsonDecode(response.body);
         final data = responseData['data'];
@@ -189,7 +180,6 @@ class MealService {
       }
       throw Exception("HTTP ${response.statusCode}: ${response.body}");
     } catch (e) {
-      debugPrint("Error fetching my meals: $e");
       throw Exception(e.toString());
     }
   }
@@ -206,7 +196,6 @@ class MealService {
       _listCache.clear();
       _clearRecipesBrowseCache();
     } catch (e) {
-      debugPrint("Error deleting meal $id: $e");
       throw Exception(e.toString());
     }
   }
@@ -227,8 +216,6 @@ class MealService {
         ));
       final streamed = await request.send();
       final body = await streamed.stream.bytesToString();
-      debugPrint("Photo upload status: ${streamed.statusCode}");
-      debugPrint("Photo upload body: $body");
       if (!_isSuccess(streamed.statusCode)) {
         String msg = "Photo upload failed: HTTP ${streamed.statusCode}";
         try {
@@ -250,7 +237,6 @@ class MealService {
         return null;
       }
     } catch (e) {
-      debugPrint("Error uploading photo for meal $mealId: $e");
       throw Exception(e.toString());
     }
   }
@@ -267,7 +253,6 @@ class MealService {
       _listCache.clear();
       _clearRecipesBrowseCache();
     } catch (e) {
-      debugPrint("Error deleting photo for meal $mealId: $e");
       throw Exception(e.toString());
     }
   }

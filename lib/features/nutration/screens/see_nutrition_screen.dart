@@ -192,8 +192,7 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
           _mealLogs[t] = newLogs[t]!;
         }
       });
-    } catch (e) {
-      debugPrint('SeeNutritionScreen._loadData: $e');
+    } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
     }

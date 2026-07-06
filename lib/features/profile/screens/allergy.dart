@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../models/profile_model.dart';
+import '../widgets/shared.dart';
 
 class AllergiesSheet extends StatefulWidget {
   final List<Allergy2> allAllergies;
@@ -197,23 +198,9 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
             child: SizedBox(
               width: double.infinity,
               height: 52,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryGreen,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  elevation: 0,
-                ),
-                child: Text(
-                  'Save Selection (${_selectedIds.length})',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
+              child: CustomGradientButton(
+                text: 'Save',
+                onTap: () => Navigator.pop(context),
               ),
             ),
           ),

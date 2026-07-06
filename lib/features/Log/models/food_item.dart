@@ -69,6 +69,12 @@ class FoodItem {
     final strippedUnit = rawUnit.replaceAll(RegExp(r'^\d+'), '');
     final unit = strippedUnit.isNotEmpty ? strippedUnit : 'g';
     final rawPortions = json['portions'] as List<dynamic>?;
+    // The backend sometimes reuses the "image_url" field to carry an emoji
+    // character instead of a real link, so only treat it as a network image
+    // when it actually looks like one; otherwise fall back to it as emoji.
+    final rawImg = json['image_url'] as String?;
+    final isNetworkUrl =
+        rawImg != null && (rawImg.startsWith('http://') || rawImg.startsWith('https://'));
     return FoodItem(
       id: (json['id'] ?? '').toString(),
       name: json['name'] ?? '',
@@ -82,8 +88,8 @@ class FoodItem {
           : rawPortions
               .map((p) => Portion.fromJson(p as Map<String, dynamic>))
               .toList(),
-      emoji: json['emoji'] as String?,
-      imageUrl: json['image_url'] as String?,
+      emoji: (json['emoji'] as String?) ?? (!isNetworkUrl ? rawImg : null),
+      imageUrl: isNetworkUrl ? rawImg : null,
       typeName: type?['name'] as String?,
       brand: json['brand'] as String?,
       isAdded: json['is_added'] ?? false,

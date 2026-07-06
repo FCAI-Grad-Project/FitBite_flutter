@@ -6,6 +6,7 @@ import 'profile_state.dart';
 import '../service/profile_service.dart';
 import '../models/profile_models.dart';
 import '../../nutration/services/body_service.dart';
+import '../../../core/utils/app_logger.dart';
 
 class ProfileCubit extends Cubit<ProfileState> {
   final AllergyService _allergyService;
@@ -93,7 +94,7 @@ class ProfileCubit extends Cubit<ProfileState> {
     _avatarFile = avatarFile;
     _timeZone = timeZone;
     _country = country;
-    print('💾 Step 1 saved - Username: $username, Avatar: ${avatarFile?.path ?? 'No image selected'}');
+    AppLogger.d('💾 Step 1 saved - Username: $username, Avatar: ${avatarFile?.path ?? 'No image selected'}');
     emit(Step1DataSaved(
       username: username,
       dob: dob,
@@ -218,7 +219,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         }
         rethrow;
       }
-      print('✅ Profile setup complete!');
+      AppLogger.d('✅ Profile setup complete!');
 
       // Save initial body log so the start weight appears as the first chart point
       try {
@@ -230,20 +231,20 @@ class ProfileCubit extends Cubit<ProfileState> {
           _waistline!,
         );
       } catch (e) {
-        print('⚠️ Could not save initial body log: $e');
+        AppLogger.d('⚠️ Could not save initial body log: $e');
       }
 
       // 3. رفع الصورة بعد الـ profile
       if (_avatarFile != null) {
-        print('📤 Starting avatar upload...');
+        AppLogger.d('📤 Starting avatar upload...');
         try {
           final url = await _avatarService.uploadAvatar(_avatarFile!);
-          print('✅ Avatar uploaded successfully! URL: $url');
+          AppLogger.d('✅ Avatar uploaded successfully! URL: $url');
         } catch (e) {
-          print('❌ Avatar upload failed: $e');
+          AppLogger.d('❌ Avatar upload failed: $e');
         }
       } else {
-        print('⚠️ No avatar selected, skipping upload');
+        AppLogger.d('⚠️ No avatar selected, skipping upload');
       }
 
       final prefs = await SharedPreferences.getInstance();

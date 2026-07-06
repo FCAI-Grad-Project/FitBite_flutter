@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/setup_common_widgets.dart';
+
 class AllergiesSheet extends StatefulWidget {
   final List<String> selectedAllergies;
 
@@ -24,7 +26,14 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
 
   // Only used if availableAllergyNames couldn't be fetched.
   static const _fallbackCommon = [
-    'Gluten', 'Dairy', 'Eggs', 'Soy', 'Peanuts', 'Fish', 'Shellfish', 'Nuts',
+    'Gluten',
+    'Dairy',
+    'Eggs',
+    'Soy',
+    'Peanuts',
+    'Fish',
+    'Shellfish',
+    'Nuts',
   ];
 
   late List<String> _selected;
@@ -38,7 +47,16 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
     // (e.g. "Almond"/"Lactose" aren't real Allergy rows — picking them
     // used to silently fail to save with no error at all).
     final candidates = switch (_activeCategory) {
-      'Common' => const ['Gluten', 'Dairy', 'Eggs', 'Soy', 'Peanuts', 'Fish', 'Shellfish', 'Nuts'],
+      'Common' => const [
+        'Gluten',
+        'Dairy',
+        'Eggs',
+        'Soy',
+        'Peanuts',
+        'Fish',
+        'Shellfish',
+        'Nuts',
+      ],
       'Nuts' => const ['Nuts', 'Peanuts', 'Almond', 'Cashew', 'Walnut'],
       'Dairy' => const ['Dairy', 'Lactose'],
       'Seafood' => const ['Fish', 'Shellfish', 'Seafood'],
@@ -92,7 +110,11 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               'Add Allergies',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black87),
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -101,30 +123,6 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
             child: Text(
               'Select ingredients you want FitBite to avoid.',
               style: TextStyle(fontSize: 13, color: Colors.grey),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search ingredients or intolerance...',
-                hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
-                prefixIcon: const Icon(Icons.search, color: Colors.grey, size: 20),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: primaryGreen),
-                ),
-              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -138,10 +136,17 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
                   onTap: () => setState(() => _activeCategory = cat),
                   child: Container(
                     margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: isActive ? primaryGreen : Colors.white,
-                      border: Border.all(color: isActive ? primaryGreen : const Color(0xFFE0E0E0)),
+                      border: Border.all(
+                        color: isActive
+                            ? primaryGreen
+                            : const Color(0xFFE0E0E0),
+                      ),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -183,15 +188,25 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
                   },
                   child: Container(
                     decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFFE8F5E9) : Colors.white,
-                      border: Border.all(color: isSelected ? primaryGreen : const Color(0xFFE0E0E0)),
+                      color: isSelected
+                          ? const Color(0xFFE8F5E9)
+                          : Colors.white,
+                      border: Border.all(
+                        color: isSelected
+                            ? primaryGreen
+                            : const Color(0xFFE0E0E0),
+                      ),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (isSelected) ...[
-                          const Icon(Icons.check_circle, color: primaryGreen, size: 14),
+                          const Icon(
+                            Icons.check_circle,
+                            color: primaryGreen,
+                            size: 14,
+                          ),
                           const SizedBox(width: 4),
                         ],
                         Flexible(
@@ -200,7 +215,9 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
                             style: TextStyle(
                               fontSize: 12,
                               color: isSelected ? primaryGreen : Colors.black87,
-                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -217,17 +234,9 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
             child: SizedBox(
               width: double.infinity,
               height: 52,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context, _selected),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryGreen,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                  elevation: 0,
-                ),
-                child: Text(
-                  'Save Selection (${_selected.length})',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
-                ),
+              child: CustomGradientButton(
+                text: 'Save',
+                onTap: () => Navigator.pop(context, _selected),
               ),
             ),
           ),

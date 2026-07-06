@@ -305,11 +305,11 @@ class _RecipesBodyState extends State<_RecipesBody> with ScanMenuMixin {
       ),
       SliverToBoxAdapter(
         child: loaded.isRecommendedLoading
-            ? const _SectionPlaceholder(height: 210)
+            ? const _SectionPlaceholder(height: 220)
             : loaded.recommendedMeals.isEmpty
                 ? const _EmptySection(message: 'No recommendations yet')
                 : SizedBox(
-                    height: 210,
+                    height: 220,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       padding:
@@ -329,12 +329,12 @@ class _RecipesBodyState extends State<_RecipesBody> with ScanMenuMixin {
       ),
       SliverToBoxAdapter(
         child: loaded.isTypeLoading && loaded.typeMeals.isEmpty
-            ? const _SectionPlaceholder(height: 210)
+            ? const _SectionPlaceholder(height: 220)
             : loaded.typeMeals.isEmpty
                 ? _EmptySection(
                     message: 'No ${typeTitle.toLowerCase()} found')
                 : SizedBox(
-                    height: 210,
+                    height: 220,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       padding:

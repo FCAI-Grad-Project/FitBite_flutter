@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../models/meal_plan_model.dart';
 import '../services/meal_plan_service.dart';
 import '../../nutration/services/goals_service.dart';
@@ -100,7 +102,7 @@ class _MealPlanDayScreenState extends State<MealPlanDayScreen> {
         mealType: mealType,
       );
       // Log meal from the plan entry
-      await _logService.logMealFromPlan(entry.id);
+      await _logService.logMealFromPlan(entry.id, date);
       if (!mounted) return;
       setState(() {
         _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;
@@ -533,15 +535,31 @@ class _MealPlanDayScreenState extends State<MealPlanDayScreen> {
       ),
       child: Row(
         children: [
-          // Meal image placeholder
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
+          // Meal image / emoji / icon
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 52,
+              height: 52,
               color: const Color(0xFFF3FFE4),
-              borderRadius: BorderRadius.circular(12),
+              child: meal.imageUrl != null && meal.imageUrl!.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: meal.imageUrl!,
+                      cacheKey: ApiConstants.imageCacheKey(meal.imageUrl!),
+                      fit: BoxFit.cover,
+                      placeholder: (ctx, url) => Center(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: _green),
+                        ),
+                      ),
+                      errorWidget: (ctx, url, e) => Icon(_mealIcons[type], color: _green, size: 26),
+                    )
+                  : meal.emoji != null && meal.emoji!.isNotEmpty
+                      ? Center(child: Text(meal.emoji!, style: const TextStyle(fontSize: 26)))
+                      : Icon(_mealIcons[type], color: _green, size: 26),
             ),
-            child: Icon(_mealIcons[type], color: _green, size: 26),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -666,6 +684,33 @@ class _SuggestionsSheet extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            color: const Color(0xFFF3FFE4),
+                            child: m.imageUrl != null && m.imageUrl!.isNotEmpty
+                                ? CachedNetworkImage(
+                                    imageUrl: m.imageUrl!,
+                                    cacheKey: ApiConstants.imageCacheKey(m.imageUrl!),
+                                    fit: BoxFit.cover,
+                                    placeholder: (ctx, url) => const Center(
+                                      child: SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: _green),
+                                      ),
+                                    ),
+                                    errorWidget: (ctx, url, e) =>
+                                        const Icon(Icons.restaurant, color: _green, size: 22),
+                                  )
+                                : m.emoji != null && m.emoji!.isNotEmpty
+                                    ? Center(child: Text(m.emoji!, style: const TextStyle(fontSize: 22)))
+                                    : const Icon(Icons.restaurant, color: _green, size: 22),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/api_constants.dart';
+import '../../../core/utils/app_logger.dart';
 import '../models/profile_models.dart';
 import 'package:http_parser/http_parser.dart';
 
@@ -27,10 +28,10 @@ class ProfileService {
 
     final requestBody = jsonEncode(dto.toJson());
 
-    print('========== 📤 PROFILE SETUP REQUEST ==========');
-    print('URL: $baseUrl/api/users/user/profile/setup');
-    print('Request Body: $requestBody');
-    print('==============================================');
+    AppLogger.d('========== 📤 PROFILE SETUP REQUEST ==========');
+    AppLogger.d('URL: $baseUrl/api/users/user/profile/setup');
+    AppLogger.d('Request Body: $requestBody');
+    AppLogger.d('==============================================');
 
     final response = await http.post(
       Uri.parse('$baseUrl/api/users/user/profile/setup'),
@@ -41,10 +42,10 @@ class ProfileService {
       body: requestBody,
     );
 
-    print('========== 📥 PROFILE SETUP RESPONSE ==========');
-    print('Status Code: ${response.statusCode}');
-    print('Response Body: ${response.body}');
-    print('===============================================');
+    AppLogger.d('========== 📥 PROFILE SETUP RESPONSE ==========');
+    AppLogger.d('Status Code: ${response.statusCode}');
+    AppLogger.d('Response Body: ${response.body}');
+    AppLogger.d('===============================================');
 
     final body = _handleResponse(response);
     return ProfileSetupResult.fromJson(body);
@@ -119,10 +120,10 @@ class AvatarService {
       throw Exception('User not authenticated');
     }
 
-    print('========== 📤 AVATAR UPLOAD REQUEST ==========');
-    print('URL: $baseUrl/api/users/me/avatar');
-    print('File: ${imageFile.path}');
-    print('==============================================');
+    AppLogger.d('========== 📤 AVATAR UPLOAD REQUEST ==========');
+    AppLogger.d('URL: $baseUrl/api/users/me/avatar');
+    AppLogger.d('File: ${imageFile.path}');
+    AppLogger.d('==============================================');
 
     final request = http.MultipartRequest(
       'PUT',
@@ -138,15 +139,15 @@ class AvatarService {
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
 
-    print('========== 📥 AVATAR UPLOAD RESPONSE ==========');
-    print('Status Code: ${response.statusCode}');
-    print('Response Body: ${response.body}');
-    print('===============================================');
+    AppLogger.d('========== 📥 AVATAR UPLOAD RESPONSE ==========');
+    AppLogger.d('Status Code: ${response.statusCode}');
+    AppLogger.d('Response Body: ${response.body}');
+    AppLogger.d('===============================================');
 
     final body = _handleResponse(response);
     final data = body['data'] as Map<String, dynamic>;
 
-    print('✅ Avatar uploaded successfully! URL: ${data['image_url']}');
+    AppLogger.d('✅ Avatar uploaded successfully! URL: ${data['image_url']}');
 
     return data['image_url'] as String;
   }
@@ -251,10 +252,10 @@ class AllergyService {
       'severity': severityUpper,
     });
 
-    print('========== 📤 ALLERGY ADD REQUEST ==========');
-    print('Allergy: $allergyName (ID: $allergyId)');
-    print('Severity: $severityUpper');
-    print('=============================================');
+    AppLogger.d('========== 📤 ALLERGY ADD REQUEST ==========');
+    AppLogger.d('Allergy: $allergyName (ID: $allergyId)');
+    AppLogger.d('Severity: $severityUpper');
+    AppLogger.d('=============================================');
 
     final response = await http.post(
       Uri.parse('$baseUrl/api/users/me/allergies'),
@@ -265,20 +266,20 @@ class AllergyService {
       body: requestBody,
     );
 
-    print('========== 📥 ALLERGY ADD RESPONSE ==========');
-    print('Status Code: ${response.statusCode}');
-    print('Response Body: ${response.body}');
-    print('=============================================');
+    AppLogger.d('========== 📥 ALLERGY ADD RESPONSE ==========');
+    AppLogger.d('Status Code: ${response.statusCode}');
+    AppLogger.d('Response Body: ${response.body}');
+    AppLogger.d('=============================================');
 
     _handleResponse(response, allergyName);
   }
 
   void _handleResponse(http.Response response, [String allergyName = '']) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      print('✅ Allergy added successfully: $allergyName');
+      AppLogger.d('✅ Allergy added successfully: $allergyName');
     } else {
       final error = jsonDecode(response.body);
-      print('❌ Failed to add allergy: $allergyName');
+      AppLogger.d('❌ Failed to add allergy: $allergyName');
       throw Exception(error['message'] ?? 'Failed to add allergy');
     }
   }

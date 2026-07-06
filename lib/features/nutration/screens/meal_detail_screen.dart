@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/constants/api_constants.dart';
 import '../../Log/models/food_item.dart';
 import '../../Log/services/log_service.dart';
 import '../../Log/services/ingredient_service.dart';
@@ -12,7 +14,6 @@ import '../../Log/screens/logFood.dart' as log_screen;
 import '../../scan/screens/scan_food_screen.dart';
 import '../models/nutrition_model.dart';
 import 'date_picker_modal.dart';
-import '../../recipes/screens/recipes_screen.dart' deferred as recipes_lib;
 
 class MealLogEntry {
   final String logId;
@@ -24,6 +25,7 @@ class MealLogEntry {
   final double baseCarbs;
   final double baseFat;
   double portionMultiplier;
+  String? imageUrl;
 
   MealLogEntry({
     required this.logId,
@@ -35,6 +37,7 @@ class MealLogEntry {
     required this.baseCarbs,
     required this.baseFat,
     required this.portionMultiplier,
+    this.imageUrl,
   });
 
   double get kcal {
@@ -989,16 +992,25 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         final unit   = (e['unit'] ?? 'g') as String;
         final qty    = (e['quantity'] ?? 100).toDouble();
         final mt     = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        // The backend sometimes puts an emoji character (e.g. "🧀") in
+        // image_url instead of a real link — only treat it as a network
+        // image when it actually looks like one, else fall back to emoji.
+        var rawImg   = (ing['image_url'] ?? ing['photo_url'] ?? e['image_url'] ?? e['photo_url'])?.toString();
+        var emoji    = ing['emoji']?.toString();
         if (name.isEmpty && ingredientId.isNotEmpty) {
           try {
             final f = await IngredientService().getIngredientById(ingredientId);
             name = f.name; kcal100 = f.kcalPer100; carb100 = f.carbsPer100;
             prot100 = f.proteinPer100; fat100 = f.fatPer100;
+            rawImg ??= f.imageUrl; emoji ??= f.emoji;
           } catch (_) {}
         }
+        final isNetworkUrl = rawImg != null && (rawImg.startsWith('http://') || rawImg.startsWith('https://'));
         newIng[mt]!.add(FoodItem(
           id: ingredientId, name: name, kcalPer100: kcal100, carbsPer100: carb100,
           proteinPer100: prot100, fatPer100: fat100, unit: unit, quantity: qty,
+          imageUrl: isNetworkUrl ? rawImg : null,
+          emoji: emoji ?? (!isNetworkUrl ? rawImg : null),
           isAdded: true, logId: logId,
         ));
       }
@@ -1017,6 +1029,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         double baseProtein  = (meal['protein_grams']  ?? meal['proteinGrams']  ?? e['protein_grams']  ?? 0).toDouble();
         double baseCarbs    = (meal['carb_grams']     ?? meal['carbGrams']     ?? e['carb_grams']     ?? 0).toDouble();
         double baseFat      = (meal['fat_grams']      ?? meal['fatGrams']      ?? e['fat_grams']      ?? 0).toDouble();
+        String? imageUrl    = (meal['image_url'] ?? meal['photo_url'] ?? e['image_url'] ?? e['photo_url']) as String?;
 
         // API log response often omits meal macros — fetch full meal details if needed
         final computedKcal = baseProtein * 4 + baseCarbs * 4 + baseFat * 9;
@@ -1028,6 +1041,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
             baseCarbs    = fullMeal.carbGrams;
             baseFat      = fullMeal.fatGrams;
             baseCalories = fullMeal.totalCalories;
+            imageUrl   ??= fullMeal.photoUrl;
           } catch (_) {}
         }
 
@@ -1039,6 +1053,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
           baseProtein:       baseProtein,
           baseCarbs:         baseCarbs,
           baseFat:           baseFat,
+          imageUrl:          imageUrl,
           mealType:          (e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String,
           portionMultiplier: (e['portion_multiplier'] ?? e['portionMultiplier'] ?? 1.0).toDouble(),
         ));
@@ -1051,8 +1066,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
           _mealEntries[t] = newEntries[t]!;
         }
       });
-    } catch (e) {
-      debugPrint('TodaysMealsScreen._loadData: $e');
+    } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1130,29 +1144,6 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
     );
   }
 
-  void _offerBrowseRecipes() {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Meal removed'),
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: 'Browse Recipes',
-          textColor: const Color(0xFF8BC53F),
-          onPressed: () async {
-            await recipes_lib.loadLibrary();
-            if (mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => recipes_lib.RecipesScreen()),
-              );
-            }
-          },
-        ),
-      ),
-    );
-  }
-
   Future<void> _deleteIngredient(MealType type, FoodItem item) async {
     if (item.logId == null) { setState(() => _ingredients[type]!.remove(item)); return; }
     setState(() => _busy = true);
@@ -1169,7 +1160,6 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
     try {
       await _logService.deleteLoggedMeal(date: _date, logMealId: entry.logId);
       setState(() => _mealEntries[type]!.remove(entry));
-      _offerBrowseRecipes();
     } catch (_) { _showError('Failed to remove item'); }
     finally { if (mounted) setState(() => _busy = false); }
   }
@@ -1679,7 +1669,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(children: [
-            _thumbnail(Icons.restaurant),
+            _thumbnail(Icons.restaurant, imageUrl: item.imageUrl, emoji: item.emoji),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(item.name,
@@ -1714,7 +1704,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(children: [
-            _thumbnail(Icons.set_meal),
+            _thumbnail(Icons.set_meal, imageUrl: entry.imageUrl),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(entry.name,
@@ -1745,10 +1735,23 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         ),
       );
 
-  Widget _thumbnail(IconData icon) => Container(
+  Widget _thumbnail(IconData icon, {String? imageUrl, String? emoji}) => Container(
         width: 52, height: 52,
         decoration: BoxDecoration(color: const Color(0xFFF3FFE4), borderRadius: BorderRadius.circular(10)),
-        child: Icon(icon, color: _green, size: 26),
+        clipBehavior: Clip.antiAlias,
+        child: imageUrl != null && imageUrl.isNotEmpty
+            ? CachedNetworkImage(
+                imageUrl: imageUrl,
+                cacheKey: ApiConstants.imageCacheKey(imageUrl),
+                fit: BoxFit.cover,
+                placeholder: (ctx, url) => Center(
+                    child: SizedBox(width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: _green))),
+                errorWidget: (ctx, url, e) => Icon(icon, color: _green, size: 26),
+              )
+            : emoji != null && emoji.isNotEmpty
+                ? Center(child: Text(emoji, style: const TextStyle(fontSize: 24)))
+                : Icon(icon, color: _green, size: 26),
       );
 
   Widget _macroTagRow(double protein, double carbs, double fat) => Row(children: [
