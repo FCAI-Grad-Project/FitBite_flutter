@@ -105,7 +105,6 @@ class _FoodLogScreenState extends State<FoodLogScreen>
       final seenIds = <String>{};
       setState(() => _meals = meals.where((m) => seenIds.add(m.id)).toList());
     } catch (e) {
-      debugPrint("Error loading meals: $e");
       setState(() => _mealsError = e.toString().replaceAll('Exception: ', ''));
     } finally {
       setState(() => _mealsLoading = false);
@@ -125,7 +124,6 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         _hasMore = ingredients.length == 12;
       });
     } catch (e) {
-      debugPrint("Error loading ingredients: $e");
       setState(() => _errorMessage = e.toString().replaceAll('Exception: ', ''));
     } finally {
       setState(() => _isLoading = false);
@@ -146,8 +144,7 @@ class _FoodLogScreenState extends State<FoodLogScreen>
         _apiItems.addAll(ingredients);
         _hasMore = ingredients.length == 12;
       });
-    } catch (e) {
-      debugPrint("Error loading more ingredients: $e");
+    } catch (_) {
     } finally {
       setState(() => _isLoadingMore = false);
     }

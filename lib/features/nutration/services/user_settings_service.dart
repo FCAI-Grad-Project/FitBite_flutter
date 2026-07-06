@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 
@@ -78,16 +77,13 @@ class UserSettingsService {
 
     try {
       final r = await ApiClient.get(Uri.parse('$_base/api/users/me/settings'));
-      debugPrint('getSettings ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;
         final settings = UserSettings.fromJson(data);
         _cached = settings;
         return settings;
       }
-    } catch (e) {
-      debugPrint('UserSettingsService.getSettings: $e');
-    }
+    } catch (_) {}
     return UserSettings.defaults;
   }
 
@@ -98,7 +94,6 @@ class UserSettingsService {
         Uri.parse('$_base/api/users/me/settings'),
         body: jsonEncode(settings.toJson()),
       );
-      debugPrint('saveSettings ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final data = jsonDecode(r.body)['data'] as Map<String, dynamic>;
         // PATCH response may nest the settings object under a 'settings' key
@@ -107,9 +102,7 @@ class UserSettingsService {
         _cached = updated;
         return updated;
       }
-    } catch (e) {
-      debugPrint('UserSettingsService.saveSettings: $e');
-    }
+    } catch (_) {}
     return null;
   }
 }

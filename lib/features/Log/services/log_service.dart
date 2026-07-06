@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 
@@ -40,15 +39,17 @@ class LogService {
 
   // ── Meal Logging ──────────────────────────────────────────────
 
-  Future<Map<String, dynamic>> logMealFromPlan(String planEntryId) async {
+  Future<Map<String, dynamic>> logMealFromPlan(String planEntryId, DateTime date) async {
     final uri = Uri.parse("$baseUrl/api/logs/from-plan/$planEntryId");
     try {
       final response = await ApiClient.post(uri, body: '{}');
       final res = jsonDecode(response.body) as Map<String, dynamic>;
-      if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
+      if (_isSuccess(response.statusCode)) {
+        _logByDateCache.remove(_fmt(date));
+        return res['data'] as Map<String, dynamic>? ?? {};
+      }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
-      debugPrint("Error logging meal from plan: $e");
       throw Exception(e.toString());
     }
   }
@@ -79,7 +80,6 @@ class LogService {
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       return res['data'] as Map<String, dynamic>? ?? {};
     } catch (e) {
-      debugPrint("Error logging meal: $e");
       throw Exception(e.toString());
     }
   }
@@ -103,7 +103,6 @@ class LogService {
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
-      debugPrint("Error updating logged meal: $e");
       throw Exception(e.toString());
     }
   }
@@ -121,7 +120,6 @@ class LogService {
       }
       _logByDateCache.remove(_fmt(date));
     } catch (e) {
-      debugPrint("Error deleting logged meal: $e");
       throw Exception(e.toString());
     }
   }
@@ -142,10 +140,8 @@ class LogService {
       'unit':          _normalizeUnit(unit),
       'type':          mealType,
     });
-    debugPrint("logIngredient body: $body");
     try {
       final response = await ApiClient.post(uri, body: body);
-      debugPrint("logIngredient ${response.statusCode}: ${response.body}");
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       if (_isSuccess(response.statusCode)) {
         _logByDateCache.remove(_fmt(date));
@@ -159,7 +155,6 @@ class LogService {
       final detail = errors != null ? errors.toString() : response.body;
       throw Exception("${msg.isNotEmpty ? msg : 'HTTP ${response.statusCode}'} | $detail");
     } catch (e) {
-      debugPrint("Error logging ingredient: $e");
       throw Exception(e.toString());
     }
   }
@@ -183,7 +178,6 @@ class LogService {
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
-      debugPrint("Error updating logged ingredient: $e");
       throw Exception(e.toString());
     }
   }
@@ -201,7 +195,6 @@ class LogService {
       }
       _logByDateCache.remove(_fmt(date));
     } catch (e) {
-      debugPrint("Error deleting logged ingredient: $e");
       throw Exception(e.toString());
     }
   }
@@ -221,8 +214,7 @@ class LogService {
         if (list is List) return list.cast<Map<String, dynamic>>();
       }
       return [];
-    } catch (e) {
-      debugPrint("getMealLogs error: $e");
+    } catch (_) {
       return [];
     }
   }
@@ -235,14 +227,12 @@ class LogService {
     final uri = Uri.parse("$baseUrl/api/logs/$key");
     try {
       final response = await ApiClient.get(uri);
-      debugPrint('getLogByDate $key → ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 400))}');
       if (!_isSuccess(response.statusCode)) return {};
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       final data = res['data'] as Map<String, dynamic>? ?? {};
       _logByDateCache[key] = data;
       return data;
-    } catch (e) {
-      debugPrint("Error fetching log for $key: $e");
+    } catch (_) {
       return {};
     }
   }
@@ -261,7 +251,6 @@ class LogService {
     });
     try {
       final response = await ApiClient.get(uri);
-      debugPrint('getLogs ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 300))}');
       if (!_isSuccess(response.statusCode)) return [];
       final res = jsonDecode(response.body) as Map<String, dynamic>;
       final data = res['data'];
@@ -273,8 +262,7 @@ class LogService {
         }
       }
       return [];
-    } catch (e) {
-      debugPrint("Error fetching logs: $e");
+    } catch (_) {
       return [];
     }
   }
@@ -290,7 +278,6 @@ class LogService {
       if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
-      debugPrint("getMealHistory error: $e");
       throw Exception(e.toString());
     }
   }
@@ -304,7 +291,6 @@ class LogService {
       if (_isSuccess(response.statusCode)) return res['data'] as Map<String, dynamic>? ?? {};
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
     } catch (e) {
-      debugPrint("getIngredientHistory error: $e");
       throw Exception(e.toString());
     }
   }

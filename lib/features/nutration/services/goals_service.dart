@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 
@@ -76,7 +75,6 @@ class GoalsService {
     if (_cached != null) return _cached;
     try {
       final r = await ApiClient.get(Uri.parse('$_base/api/users/me/goals'));
-      debugPrint('getGoals ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final data = jsonDecode(r.body)['data'];
         if (data == null) return null;
@@ -84,16 +82,13 @@ class GoalsService {
         _cached = goals;
         return goals;
       }
-    } catch (e) {
-      debugPrint('GoalsService.getGoals: $e');
-    }
+    } catch (_) {}
     return null;
   }
 
   Future<UserGoals?> recalculateGoals() async {
     try {
       final r = await ApiClient.post(Uri.parse('$_base/api/users/me/goals/recalculate'));
-      debugPrint('recalculateGoals ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final goalsData = jsonDecode(r.body)['data']?['goals'];
         if (goalsData == null) return null;
@@ -101,9 +96,7 @@ class GoalsService {
         _cached = goals;
         return goals;
       }
-    } catch (e) {
-      debugPrint('GoalsService.recalculateGoals: $e');
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -113,7 +106,6 @@ class GoalsService {
         Uri.parse('$_base/api/users/me/goals'),
         body: jsonEncode(goals.toJson()),
       );
-      debugPrint('updateGoals ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final body = jsonDecode(r.body);
         final data = body['data'];
@@ -121,9 +113,7 @@ class GoalsService {
         _cached = updated;
         return updated;
       }
-    } catch (e) {
-      debugPrint('GoalsService.updateGoals: $e');
-    }
+    } catch (_) {}
     return null;
   }
 }

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
@@ -20,10 +19,8 @@ class PhotoLogService {
         ..headers['Authorization'] = 'Bearer $token'
         ..files.add(await http.MultipartFile.fromPath('image', photo.path));
       final streamed = await req.send();
-      debugPrint('uploadPhoto ${streamed.statusCode}');
       return _ok(streamed.statusCode);
-    } catch (e) {
-      debugPrint('PhotoLogService.uploadPhoto: $e');
+    } catch (_) {
       return false;
     }
   }
@@ -34,8 +31,7 @@ class PhotoLogService {
         Uri.parse('$_base/api/logs/${_fmt(date)}/photo/$entryId'),
       );
       return _ok(r.statusCode);
-    } catch (e) {
-      debugPrint('PhotoLogService.deletePhoto: $e');
+    } catch (_) {
       return false;
     }
   }

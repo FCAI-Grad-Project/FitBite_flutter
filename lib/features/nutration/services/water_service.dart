@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 
@@ -37,15 +36,12 @@ class WaterService {
 
     try {
       final r = await ApiClient.get(Uri.parse('$_base/api/logs/$key/water'));
-      debugPrint('getWater ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final total = _parse(r.body) ?? 0;
         _byDateCache[key] = total;
         return total;
       }
-    } catch (e) {
-      debugPrint('WaterService.getWater: $e');
-    }
+    } catch (_) {}
     return 0;
   }
 
@@ -57,15 +53,12 @@ class WaterService {
         Uri.parse('$_base/api/logs/${_fmt(date)}/water'),
         body: jsonEncode({'water_ml': amount}),
       );
-      debugPrint('addWater ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final total = _parse(r.body);
         if (total != null) _byDateCache[_fmt(date)] = total;
         return total;
       }
-    } catch (e) {
-      debugPrint('WaterService.addWater: $e');
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -77,15 +70,12 @@ class WaterService {
         Uri.parse('$_base/api/logs/${_fmt(date)}/water'),
         body: jsonEncode({'water_ml': amount}),
       );
-      debugPrint('removeWater ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final total = _parse(r.body);
         if (total != null) _byDateCache[_fmt(date)] = total;
         return total;
       }
-    } catch (e) {
-      debugPrint('WaterService.removeWater: $e');
-    }
+    } catch (_) {}
     return null;
   }
 }

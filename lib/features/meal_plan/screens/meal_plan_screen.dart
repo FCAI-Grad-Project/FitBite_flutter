@@ -96,7 +96,6 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
   Future<void> _checkAndLoadPlan() async {
     try {
       final result = await _service.getMealPlans(page: 1, limit: 50);
-      debugPrint('[MealPlan] plans found: ${result.plans.length}');
       if (result.plans.isNotEmpty) {
         _hasPreviousPlans = true;
         final sorted = List<MealPlan>.from(result.plans)
@@ -109,18 +108,11 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
               )
             : sorted.first;
         _lastSelectedPlanId = _plan!.id;
-        debugPrint('[MealPlan] active plan: ${_plan!.id} | ${_plan!.startDate} → ${_plan!.endDate}');
         _suggestions = await _service.getSuggestions(_plan!.id);
-        debugPrint('[MealPlan] suggestion date keys: ${_suggestions.keys.toList()}');
         await _loadEntriesFor(_plan!.id);
-        debugPrint('[MealPlan] entry date keys: ${_entries.keys.toList()}');
-        debugPrint('[MealPlan] selected date key: ${_dateKey(_selectedDate)}');
         _adjustSelectedDateForPlan(_plan!);
-        debugPrint('[MealPlan] adjusted selected date: ${_dateKey(_selectedDate)}');
       }
-    } catch (e) {
-      debugPrint('[MealPlan] _checkAndLoadPlan error: $e');
-    }
+    } catch (_) {}
   }
 
   // If today is outside the plan's date range, snap the selected date to the
@@ -141,7 +133,6 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
   Future<void> _loadEntriesFor(String planId) async {
     try {
       final list = await _service.getMealEntries(planId);
-      debugPrint('[MealPlan] entries loaded: ${list.length}');
       for (final e in list) {
         final dateKey = e.plannedDate.length > 10
             ? e.plannedDate.substring(0, 10)
@@ -153,9 +144,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
               _MealDisplay(e.mealName!, e.mealCalories!, imageUrl: e.imageUrl, emoji: e.emoji);
         }
       }
-    } catch (e) {
-      debugPrint('[MealPlan] _loadEntriesFor error: $e');
-    }
+    } catch (_) {}
   }
 
   DateTime _mondayOf(DateTime d) => d.subtract(Duration(days: d.weekday - 1));
@@ -340,7 +329,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
               _MealDisplay(meal.name, meal.calories, imageUrl: meal.imageUrl, emoji: meal.emoji);
         });
       }
-      await _logService.logMealFromPlan(entry.id);
+      await _logService.logMealFromPlan(entry.id, date);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -422,7 +411,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
     final key = _slotKey(date, mealType);
     setState(() => _addingSlots.add(key));
     try {
-      await _logService.logMealFromPlan(entry.id);
+      await _logService.logMealFromPlan(entry.id, date);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -453,7 +442,6 @@ class _MealPlanScreenState extends State<MealPlanScreen> with ScanMenuMixin {
           setState(() => _loading = true);
           try {
             final suggestions = await _service.getSuggestions(plan.id);
-            debugPrint('[MealPlan] loaded previous plan ${plan.id}, suggestion keys: ${suggestions.keys.toList()}');
             _entries.clear();
             _plannedDisplay.clear();
             await _loadEntriesFor(plan.id);

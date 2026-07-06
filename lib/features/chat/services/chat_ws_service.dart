@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
@@ -77,12 +76,10 @@ class ChatWsService {
         _setStatus(WsStatus.connected);
         return true;
       } else {
-        debugPrint('ChatWs: auth failed — type=${confirmed.type} msg=${confirmed.message}');
         _setStatus(WsStatus.error);
         return false;
       }
-    } catch (e) {
-      debugPrint('ChatWs: connect error — $e');
+    } catch (_) {
       _setStatus(WsStatus.error);
       return false;
     }
@@ -100,9 +97,7 @@ class ChatWsService {
   void _send(Map<String, dynamic> msg) {
     try {
       _channel?.sink.add(jsonEncode(msg));
-    } catch (e) {
-      debugPrint('ChatWs: send error — $e');
-    }
+    } catch (_) {}
   }
 
   void _onData(dynamic data) {
@@ -111,18 +106,14 @@ class ChatWsService {
       final raw = jsonDecode(data as String) as Map<String, dynamic>;
       final type = raw['type'] as String? ?? 'unknown';
       _messageCtrl.add(WsMessage(type: type, raw: raw));
-    } catch (e) {
-      debugPrint('ChatWs: parse error — $e');
-    }
+    } catch (_) {}
   }
 
   void _onError(Object error) {
-    debugPrint('ChatWs: stream error — $error');
     _setStatus(WsStatus.error);
   }
 
   void _onDone() {
-    debugPrint('ChatWs: connection closed');
     _setStatus(WsStatus.disconnected);
   }
 

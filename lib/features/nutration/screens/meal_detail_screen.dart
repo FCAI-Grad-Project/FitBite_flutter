@@ -14,7 +14,6 @@ import '../../Log/screens/logFood.dart' as log_screen;
 import '../../scan/screens/scan_food_screen.dart';
 import '../models/nutrition_model.dart';
 import 'date_picker_modal.dart';
-import '../../recipes/screens/recipes_screen.dart' deferred as recipes_lib;
 
 class MealLogEntry {
   final String logId;
@@ -1067,8 +1066,7 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
           _mealEntries[t] = newEntries[t]!;
         }
       });
-    } catch (e) {
-      debugPrint('TodaysMealsScreen._loadData: $e');
+    } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1146,29 +1144,6 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
     );
   }
 
-  void _offerBrowseRecipes() {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Meal removed'),
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: 'Browse Recipes',
-          textColor: const Color(0xFF8BC53F),
-          onPressed: () async {
-            await recipes_lib.loadLibrary();
-            if (mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => recipes_lib.RecipesScreen()),
-              );
-            }
-          },
-        ),
-      ),
-    );
-  }
-
   Future<void> _deleteIngredient(MealType type, FoodItem item) async {
     if (item.logId == null) { setState(() => _ingredients[type]!.remove(item)); return; }
     setState(() => _busy = true);
@@ -1185,7 +1160,6 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
     try {
       await _logService.deleteLoggedMeal(date: _date, logMealId: entry.logId);
       setState(() => _mealEntries[type]!.remove(entry));
-      _offerBrowseRecipes();
     } catch (_) { _showError('Failed to remove item'); }
     finally { if (mounted) setState(() => _busy = false); }
   }

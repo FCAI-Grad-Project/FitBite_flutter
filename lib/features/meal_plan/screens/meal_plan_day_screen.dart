@@ -102,7 +102,7 @@ class _MealPlanDayScreenState extends State<MealPlanDayScreen> {
         mealType: mealType,
       );
       // Log meal from the plan entry
-      await _logService.logMealFromPlan(entry.id);
+      await _logService.logMealFromPlan(entry.id, date);
       if (!mounted) return;
       setState(() {
         _entries.putIfAbsent(_dateKey(date), () => {})[mealType] = entry;

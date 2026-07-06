@@ -12,7 +12,6 @@ import '../../features/profile/services/profile_service.dart' show ProfileServic
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
-  debugPrint('FCM background: ${message.notification?.title}');
 }
 
 class NotificationService {
@@ -100,9 +99,7 @@ class NotificationService {
     try {
       final settings = await SettingsService().getSettings();
       await applySettings(settings);
-    } catch (e) {
-      debugPrint('NotificationService.applyFromServer error: $e');
-    }
+    } catch (_) {}
   }
 
   /// Resolves tz.local to the user's actual IANA zone (stored from setup's
@@ -119,9 +116,7 @@ class NotificationService {
       if (tzName != null && tzName.isNotEmpty) {
         tz.setLocalLocation(tz.getLocation(tzName));
       }
-    } catch (e) {
-      debugPrint('NotificationService: could not resolve user timezone — $e');
-    }
+    } catch (_) {}
   }
 
   /// Cancels all reminders then re-schedules based on [s].
@@ -215,7 +210,6 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-      debugPrint('NotificationService: "$title" scheduled daily at $time');
     } catch (_) {
       // Exact alarms not permitted (Android 12+ permission not granted);
       // fall back to inexact so the reminder still fires approximately on time.
@@ -230,7 +224,6 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-      debugPrint('NotificationService: "$title" scheduled (inexact) at $time');
     }
   }
 }

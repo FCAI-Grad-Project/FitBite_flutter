@@ -1,7 +1,6 @@
 // goal_status_service.dart
 
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 
@@ -53,15 +52,12 @@ class GoalStatusService {
   Future<GoalStatus?> getGoalStatus() async {
     try {
       final r = await ApiClient.get(Uri.parse('$_base/api/users/me/goals/status'));
-      debugPrint('getGoalStatus ${r.statusCode}: ${r.body}');
       if (r.statusCode >= 200 && r.statusCode < 300) {
         final data = jsonDecode(r.body)['data'];
         if (data == null) return null;
         return GoalStatus.fromJson(data as Map<String, dynamic>);
       }
-    } catch (e) {
-      debugPrint('GoalStatusService: $e');
-    }
+    } catch (_) {}
     return null;
   }
 }
@@ -238,15 +234,12 @@ class AnalyticsService {
         queryParameters: {'from': _fmt(from), 'to': _fmt(to)},
       );
       final r = await ApiClient.get(uri);
-      debugPrint('getAnalyticsStats ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final data = jsonDecode(r.body)['data'];
         if (data == null) return null;
         return AnalyticsStats.fromJson(data as Map<String, dynamic>);
       }
-    } catch (e) {
-      debugPrint('AnalyticsService.getStats: $e');
-    }
+    } catch (_) {}
     return null;
   }
 

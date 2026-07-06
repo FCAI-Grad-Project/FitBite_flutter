@@ -172,8 +172,6 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final data = await _logService.getLogByDate(_date);
-      debugPrint('DailyLog raw keys: ${data.keys.toList()}');
-      debugPrint('DailyLog sample: ${data.toString().substring(0, data.toString().length.clamp(0, 300))}');
       final rawMeals = _extractList(data, ['meal_logs', 'mealLogs', 'meals']);
       final rawIngs  = _extractList(data, ['ingredient_logs', 'ingredientLogs', 'ingredients', 'history']);
 

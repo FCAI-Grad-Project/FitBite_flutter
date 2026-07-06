@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 
@@ -70,7 +69,6 @@ class BodyService {
         'limit': '1',
       });
       final r = await ApiClient.get(uri);
-      debugPrint('getBody ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         final list = jsonDecode(r.body)['data']['data'] as List;
         final entry = list.isNotEmpty
@@ -79,9 +77,7 @@ class BodyService {
         _byDateCache[key] = entry;
         return entry;
       }
-    } catch (e) {
-      debugPrint('BodyService.getBody: $e');
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -101,15 +97,12 @@ class BodyService {
           'waist_cm': waistCm,
         }),
       );
-      debugPrint('createBody ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         _byDateCache.remove(_fmt(date));
         return BodyLogEntry.fromJson(
             jsonDecode(r.body)['data'] as Map<String, dynamic>);
       }
-    } catch (e) {
-      debugPrint('BodyService.createBody: $e');
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -130,15 +123,12 @@ class BodyService {
           'waist_cm': waistCm,
         }),
       );
-      debugPrint('updateBody ${r.statusCode}: ${r.body}');
       if (_ok(r.statusCode)) {
         _byDateCache.remove(_fmt(date));
         return BodyLogEntry.fromJson(
             jsonDecode(r.body)['data'] as Map<String, dynamic>);
       }
-    } catch (e) {
-      debugPrint('BodyService.updateBody: $e');
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -148,13 +138,10 @@ class BodyService {
       final r = await ApiClient.delete(
         Uri.parse('$_base/api/logs/${_fmt(date)}/body/$id'),
       );
-      debugPrint('deleteBody ${r.statusCode}: ${r.body}');
       final ok = _ok(r.statusCode);
       if (ok) _byDateCache.remove(_fmt(date));
       return ok;
-    } catch (e) {
-      debugPrint('BodyService.deleteBody: $e');
-    }
+    } catch (_) {}
     return false;
   }
 

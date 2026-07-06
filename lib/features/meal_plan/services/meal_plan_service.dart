@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
 import '../models/meal_plan_model.dart';
@@ -181,13 +180,11 @@ class MealPlanService {
     required String mealType,
   }) async {
     final uri = Uri.parse('$_base/api/meal-plan/$planId/meals');
-    debugPrint('[addMealEntry] POST $uri | planId=$planId mealId=$mealId');
     final response = await ApiClient.post(uri, body: jsonEncode({
       'meal_id': mealId,
       'planned_date': _fmt(plannedDate),
       'meal_type': mealType,
     }));
-    debugPrint('[addMealEntry] ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 300))}');
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (_ok(response.statusCode)) {
       _suggestionsCache.remove(planId);

@@ -29,21 +29,20 @@ import 'features/setup/models/profile_models.dart' show UserProfileData;
 import 'features/onboarding/screens/intro_screens.dart' deferred as intro;
 import 'features/setup/screens/setup_personal_screen.dart' deferred as setup;
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService.initialize();
+void main() {
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    await NotificationService.initialize();
 
-  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
-  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-  PlatformDispatcher.instance.onError = (error, stack) {
-    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    return true;
-  };
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
 
-  runZonedGuarded(
-    () => runApp(const FitBiteApp()),
-    (error, stack) => FirebaseCrashlytics.instance.recordError(error, stack, fatal: true),
-  );
+    runApp(const FitBiteApp());
+  }, (error, stack) => FirebaseCrashlytics.instance.recordError(error, stack, fatal: true));
 }
 
 class FitBiteApp extends StatelessWidget {
