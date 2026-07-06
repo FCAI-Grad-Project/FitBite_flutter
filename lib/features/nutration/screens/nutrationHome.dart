@@ -7,7 +7,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/widgets/custom_bottom_nav.dart';
 import '../../Log/screens/logFood.dart' as log_screen;
-import '../../Log/screens/daily_log_screen.dart';
 import '../../Log/models/food_item.dart';
 import '../models/nutrition_model.dart';
 import 'water_screen.dart';
@@ -1025,25 +1024,10 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text("Today's Meals",
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-                GestureDetector(
-                  onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => DailyLogScreen(initialDate: state.date)),
-                  ).then((_) => context.read<DashboardCubit>().loadLog()),
-                  child: const Row(children: [
-                    Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8BC53F))),
-                    SizedBox(width: 3),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF8BC53F)),
-                  ]),
-                ),
-              ],
-            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text("Today's Meals",
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
           ),
           const SizedBox(height: 16),
           SingleChildScrollView(

@@ -192,6 +192,9 @@ class Meal {
 
   String get imageUrlSafe => imageUrl ?? '';
 
+  String get servingLabel =>
+      servingSize > 0 ? '$servingSize$servingUnit' : '';
+
   String get difficulty => 'N/A';
 
   NutritionInfo get nutrition => NutritionInfo(

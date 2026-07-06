@@ -106,7 +106,11 @@ class NotificationService {
 
   // ── Reminder scheduling ───────────────────────────────────────────────────
 
-  /// Fetches the user's settings from the server and applies them.
+  /// Fetches the user's settings from the server and applies them. If the
+  /// fetch fails, leaves whatever reminders are already scheduled alone —
+  /// `getSettings()` throwing must never be treated as "user disabled
+  /// notifications," which would otherwise wipe real reminders on a
+  /// transient network/auth hiccup at every app open.
   static Future<void> applyFromServer() async {
     try {
       final settings = await SettingsService().getSettings();

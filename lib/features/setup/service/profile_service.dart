@@ -94,7 +94,10 @@ class ProfileService {
       } else if (response.statusCode == 401 || response.statusCode == 404) {
         return null; // token invalid, expired, or user no longer exists in DB
       }
-      return false;
+      // Any other status (500/502/503/403/etc.) is a server-side/transient
+      // problem, not proof the profile doesn't exist — throw so the caller
+      // retries/falls back instead of wrongly routing a real user into setup.
+      throw Exception('Unexpected status ${response.statusCode} from /api/users/me');
     } catch (_) {
       rethrow;
     }

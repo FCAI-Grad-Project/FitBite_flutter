@@ -94,6 +94,7 @@ class _LoggedIngredient {
   double protPer100;
   double carbPer100;
   double fatPer100;
+  List<Portion> portions = const [];
   final String mealType;
   final String? imageUrl;
   final String? emoji;
@@ -113,10 +114,22 @@ class _LoggedIngredient {
     this.emoji,
   });
 
-  double get calories => calPer100  * quantity / 100;
-  double get protein  => protPer100 * quantity / 100;
-  double get carbs    => carbPer100 * quantity / 100;
-  double get fat      => fatPer100  * quantity / 100;
+  // quantity is logged in whatever unit the user picked (e.g. "pcs"), so it
+  // must be converted to grams before scaling per-100g values — a raw
+  // quantity/100 undercounts anything that isn't already in grams.
+  double get grams {
+    final massFactor = massUnitToGrams[unit];
+    if (massFactor != null) return quantity * massFactor;
+    for (final portion in portions) {
+      if (portion.unit == unit) return quantity * portion.gramWeight;
+    }
+    return quantity;
+  }
+
+  double get calories => calPer100  * grams / 100;
+  double get protein  => protPer100 * grams / 100;
+  double get carbs    => carbPer100 * grams / 100;
+  double get fat      => fatPer100  * grams / 100;
 
   factory _LoggedIngredient.fromJson(Map<String, dynamic> j) {
     final raw = j['ingredient'];
@@ -180,9 +193,14 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
 
       final ingredients = rawIngs.map(_LoggedIngredient.fromJson).toList();
 
-      // Fetch missing ingredient details in parallel
+      // Fetch missing ingredient details in parallel. Also re-fetch whenever the
+      // logged unit isn't a plain mass unit, since the list endpoint doesn't
+      // include the per-ingredient portions (e.g. "pcs" -> grams) needed to
+      // scale calories correctly.
       final ingredientService = IngredientService();
-      final needsFetch = ingredients.where((ing) => (ing.name.isEmpty || ing.calPer100 == 0) && ing.ingredientId.isNotEmpty).toList();
+      final needsFetch = ingredients.where((ing) =>
+          ((ing.name.isEmpty || ing.calPer100 == 0) || !massUnitToGrams.containsKey(ing.unit)) &&
+          ing.ingredientId.isNotEmpty).toList();
       await Future.wait(needsFetch.map((ing) async {
         try {
           final fetched = await ingredientService.getIngredientById(ing.ingredientId);
@@ -191,6 +209,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
           ing.protPer100 = fetched.proteinPer100;
           ing.carbPer100 = fetched.carbsPer100;
           ing.fatPer100  = fetched.fatPer100;
+          ing.portions   = fetched.portions;
         } catch (_) {}
       }));
 

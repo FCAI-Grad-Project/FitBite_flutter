@@ -68,7 +68,12 @@ class FoodItem {
     // Strip numeric prefixes like "100g" → "g", "100ml" → "ml"
     final strippedUnit = rawUnit.replaceAll(RegExp(r'^\d+'), '');
     final unit = strippedUnit.isNotEmpty ? strippedUnit : 'g';
-    final rawPortions = json['portions'] as List<dynamic>?;
+    // GET /api/ingredients (list) returns raw "portions"; GET
+    // /api/ingredients/:id (single) strips that and returns "serving_options"
+    // instead (mass units + portions merged, same {id, unit, gram_weight}
+    // shape) — without this fallback, single-item fetches silently lose the
+    // per-ingredient portions needed to convert units like "pcs" to grams.
+    final rawPortions = (json['portions'] ?? json['serving_options']) as List<dynamic>?;
     // The backend sometimes reuses the "image_url" field to carry an emoji
     // character instead of a real link, so only treat it as a network image
     // when it actually looks like one; otherwise fall back to it as emoji.

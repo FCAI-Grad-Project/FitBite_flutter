@@ -64,44 +64,62 @@ class CustomBottomNav extends StatelessWidget {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _navItem(
-                        iconBuilder: (color) =>
-                            Icon(Icons.home_rounded, color: color, size: 24),
-                        label: 'Dashboard',
-                        index: 0,
-                      ),
-                      _navItem(
-                        iconBuilder: (color) => SvgPicture.asset(
-                          'assets/images/chef-hat-broken.svg',
-                          width: 24,
-                          height: 24,
-                          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                      Expanded(
+                        child: Center(
+                          child: _navItem(
+                            iconBuilder: (color) => Icon(Icons.home_rounded,
+                                color: color, size: 24),
+                            label: 'Dashboard',
+                            index: 0,
+                          ),
                         ),
-                        label: 'Recipes',
-                        index: 1,
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: _navItem(
+                            iconBuilder: (color) => SvgPicture.asset(
+                              'assets/images/chef-hat-broken.svg',
+                              width: 24,
+                              height: 24,
+                              colorFilter:
+                                  ColorFilter.mode(color, BlendMode.srcIn),
+                            ),
+                            label: 'Recipes',
+                            index: 1,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: _btnSize),
-                      _navItem(
-                        iconBuilder: (color) => SvgPicture.asset(
-                          'assets/images/calendar-meal-outline.svg',
-                          width: 24,
-                          height: 24,
-                          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                      Expanded(
+                        child: Center(
+                          child: _navItem(
+                            iconBuilder: (color) => SvgPicture.asset(
+                              'assets/images/calendar-meal-outline.svg',
+                              width: 24,
+                              height: 24,
+                              colorFilter:
+                                  ColorFilter.mode(color, BlendMode.srcIn),
+                            ),
+                            label: 'Meal Plan',
+                            index: 2,
+                          ),
                         ),
-                        label: 'Meal Plan',
-                        index: 2,
                       ),
-                      _navItem(
-                        iconBuilder: (color) => SvgPicture.asset(
-                          'assets/images/chat_2_ai_line.svg',
-                          width: 24,
-                          height: 24,
-                          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                      Expanded(
+                        child: Center(
+                          child: _navItem(
+                            iconBuilder: (color) => SvgPicture.asset(
+                              'assets/images/chat_2_ai_line.svg',
+                              width: 24,
+                              height: 24,
+                              colorFilter:
+                                  ColorFilter.mode(color, BlendMode.srcIn),
+                            ),
+                            label: 'Chat',
+                            index: 3,
+                          ),
                         ),
-                        label: 'Chat',
-                        index: 3,
                       ),
                     ],
                   ),

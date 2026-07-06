@@ -735,7 +735,9 @@ class FeaturedBigCard extends StatelessWidget {
                             color: Colors.white70, size: 13),
                         const SizedBox(width: 4),
                         Text(
-                          '${meal.prepTime} min',
+                          meal.servingLabel.isNotEmpty
+                              ? '${meal.prepTime} min • ${meal.servingLabel}'
+                              : '${meal.prepTime} min',
                           style: const TextStyle(
                               color: Colors.white70, fontSize: 12),
                         ),
@@ -835,8 +837,15 @@ class MealHorizontalCard extends StatelessWidget {
                       const Icon(Icons.access_time,
                           size: 11, color: AppColors.textSecondary),
                       const SizedBox(width: 3),
-                      Text('${meal.prepTime} mins',
-                          style: AppTextStyles.caption),
+                      Expanded(
+                        child: Text(
+                          meal.servingLabel.isNotEmpty
+                              ? '${meal.prepTime} mins • ${meal.servingLabel}'
+                              : '${meal.prepTime} mins',
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 5),

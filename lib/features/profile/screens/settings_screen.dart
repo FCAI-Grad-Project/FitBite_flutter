@@ -24,21 +24,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _load() async {
-    final s = await _service.getSettings();
-    if (mounted)
-      setState(() {
-        _settings = s;
-        _loading = false;
-      });
+    try {
+      final s = await _service.getSettings();
+      if (mounted) {
+        setState(() {
+          _settings = s;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      // Keep showing AppSettings.defaults rather than an infinite spinner;
+      // the user's real settings (and any already-scheduled reminders) are
+      // untouched — this only affects what this screen displays.
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _update(AppSettings updated) async {
+    final previous = _settings;
     setState(() {
       _saving = true;
       _settings = updated;
     });
-    await _service.updateSettings(updated);
-    await NotificationService.applySettings(updated);
+    final saved = await _service.updateSettings(updated);
+    if (saved != null) {
+      await NotificationService.applySettings(saved);
+    } else if (mounted) {
+      // Backend PATCH failed — revert the optimistic toggle instead of
+      // leaving the UI showing a state that was never actually persisted
+      // (it would otherwise get silently reverted on the next app open).
+      setState(() => _settings = previous);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Failed to save settings. Please try again.'),
+        backgroundColor: Colors.red,
+      ));
+    }
     if (mounted) setState(() => _saving = false);
   }
 

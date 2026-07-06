@@ -22,6 +22,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
   // pressed Save.
   List<UserAllergy2>? _pending;
   List<UserAllergy2>? _lastLoadedAllergies;
+  List<Allergy2>? _lastAllAvailableAllergies;
 
   @override
   void initState() {
@@ -55,6 +56,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
         }
         if (state is AllergyLoaded) {
           _lastLoadedAllergies = state.allergies;
+          _lastAllAvailableAllergies = state.allAvailableAllergies;
           // Only seed the local staging list on first load — later
           // AllergyLoaded emissions (e.g. mid-save) shouldn't clobber
           // in-progress local edits.
@@ -71,7 +73,7 @@ class _EditAllergiesPageState extends State<EditAllergiesPage> {
         if (state is AllergyLoaded || _pending != null) {
           final allAvailable = state is AllergyLoaded
               ? state.allAvailableAllergies
-              : (context.read<AllergyCubit>().state as AllergyLoaded?)?.allAvailableAllergies ?? [];
+              : (_lastAllAvailableAllergies ?? const <Allergy2>[]);
           return _buildContent(context, allAvailable);
         }
 

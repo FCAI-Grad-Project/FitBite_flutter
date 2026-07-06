@@ -398,8 +398,13 @@ class DashboardCubit extends Cubit<DashboardState> {
         final unit = (e['unit'] ?? 'g') as String;
         final quantity = (e['quantity'] ?? 100).toDouble();
         final mealType = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        var portions = <Portion>[];
 
-        if (name.isEmpty && ingredientId.isNotEmpty) {
+        // A unit like "pcs" can't be converted to grams without the
+        // ingredient's portions, same as TodaysMealsScreen._loadData —
+        // otherwise gramsFor() falls back to treating quantity as grams,
+        // wildly undercounting anything not already in mass units.
+        if ((name.isEmpty || !massUnitToGrams.containsKey(unit)) && ingredientId.isNotEmpty) {
           try {
             final fetched = await IngredientService().getIngredientById(ingredientId);
             name = fetched.name;
@@ -407,6 +412,7 @@ class DashboardCubit extends Cubit<DashboardState> {
             carb100 = fetched.carbsPer100;
             protein100 = fetched.proteinPer100;
             fat100 = fetched.fatPer100;
+            portions = fetched.portions;
           } catch (_) {}
         }
 
@@ -419,6 +425,7 @@ class DashboardCubit extends Cubit<DashboardState> {
           fatPer100: fat100,
           unit: unit,
           quantity: quantity,
+          portions: portions,
           isAdded: true,
           logId: logId,
         ));

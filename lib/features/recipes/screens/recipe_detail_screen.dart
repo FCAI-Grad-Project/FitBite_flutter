@@ -259,6 +259,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                       _MetaChip(
                           icon: Icons.restaurant_menu,
                           label: _capitalize(meal.type)),
+                      if (meal.servingLabel.isNotEmpty)
+                        _MetaChip(
+                            icon: Icons.scale_outlined,
+                            label: meal.servingLabel),
                       if (meal.tags.isNotEmpty)
                         _MetaChip(
                             icon: Icons.local_offer_outlined,

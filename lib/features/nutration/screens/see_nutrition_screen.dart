@@ -133,8 +133,12 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
         final unit = (e['unit'] ?? 'g') as String;
         final qty = (e['quantity'] ?? 100).toDouble();
         final mealType = _parseMealType((e['type'] ?? e['meal_type'] ?? e['mealType'] ?? 'BREAKFAST') as String);
+        var portions = <Portion>[];
 
-        if (name.isEmpty && ingredientId.isNotEmpty) {
+        // A unit like "pcs" can't be converted to grams without the
+        // ingredient's portions — otherwise gramsFor() falls back to
+        // treating quantity as grams, wildly undercounting the total.
+        if ((name.isEmpty || !massUnitToGrams.containsKey(unit)) && ingredientId.isNotEmpty) {
           try {
             final f = await IngredientService().getIngredientById(ingredientId);
             name = f.name;
@@ -142,6 +146,7 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
             carb100 = f.carbsPer100;
             prot100 = f.proteinPer100;
             fat100 = f.fatPer100;
+            portions = f.portions;
           } catch (_) {}
         }
 
@@ -154,6 +159,7 @@ class _SeeNutritionScreenState extends State<SeeNutritionScreen> {
           fatPer100: fat100,
           unit: unit,
           quantity: qty,
+          portions: portions,
           isAdded: true,
         ));
       }

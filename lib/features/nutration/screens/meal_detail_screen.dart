@@ -997,18 +997,25 @@ class _TodaysMealsScreenState extends State<TodaysMealsScreen>
         // image when it actually looks like one, else fall back to emoji.
         var rawImg   = (ing['image_url'] ?? ing['photo_url'] ?? e['image_url'] ?? e['photo_url'])?.toString();
         var emoji    = ing['emoji']?.toString();
-        if (name.isEmpty && ingredientId.isNotEmpty) {
+        var portions = <Portion>[];
+        // The log listing never includes per-ingredient portions, so a unit
+        // like "pcs" can't be converted to grams without fetching the full
+        // ingredient — without it gramsFor() falls back to treating the raw
+        // quantity as grams, undercounting anything not already in grams.
+        if ((name.isEmpty || !massUnitToGrams.containsKey(unit)) && ingredientId.isNotEmpty) {
           try {
             final f = await IngredientService().getIngredientById(ingredientId);
             name = f.name; kcal100 = f.kcalPer100; carb100 = f.carbsPer100;
             prot100 = f.proteinPer100; fat100 = f.fatPer100;
             rawImg ??= f.imageUrl; emoji ??= f.emoji;
+            portions = f.portions;
           } catch (_) {}
         }
         final isNetworkUrl = rawImg != null && (rawImg.startsWith('http://') || rawImg.startsWith('https://'));
         newIng[mt]!.add(FoodItem(
           id: ingredientId, name: name, kcalPer100: kcal100, carbsPer100: carb100,
           proteinPer100: prot100, fatPer100: fat100, unit: unit, quantity: qty,
+          portions: portions,
           imageUrl: isNetworkUrl ? rawImg : null,
           emoji: emoji ?? (!isNetworkUrl ? rawImg : null),
           isAdded: true, logId: logId,

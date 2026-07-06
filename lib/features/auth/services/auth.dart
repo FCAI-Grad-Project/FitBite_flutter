@@ -165,8 +165,16 @@ class AuthService {
       await prefs.setString('refresh_token', data['refresh_token']);
       return true;
     }
-    
-    await logout();
+
+    if (response.statusCode == 401) {
+      // Server explicitly rejected the refresh token — it really is invalid.
+      await logout();
+      return false;
+    }
+
+    // Any other status (500/502/503/etc.) is a transient server problem, not
+    // proof the refresh token is invalid — leave the tokens in place so a
+    // later attempt can succeed instead of forcing the user to log in again.
     return false;
   }
 
