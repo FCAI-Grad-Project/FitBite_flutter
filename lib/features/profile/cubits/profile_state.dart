@@ -24,6 +24,14 @@ class ProfileLoaded extends ProfileState {
     this.avatarUrl,
   });
 
+  ProfileLoaded copyWith({UserProfile2? userProfile, UserGoals2? goals, String? avatarUrl}) {
+    return ProfileLoaded(
+      userProfile: userProfile ?? this.userProfile,
+      goals: goals ?? this.goals,
+      avatarUrl: avatarUrl,
+    );
+  }
+
   @override
   List<Object?> get props => [userProfile, goals, avatarUrl];
 }
@@ -45,6 +53,8 @@ class AvatarUploadSuccess extends ProfileState {
   @override
   List<Object> get props => [imageUrl];
 }
+
+class AvatarRemoveSuccess extends ProfileState {}
 
 class ProfileError extends ProfileState {
   final String message;

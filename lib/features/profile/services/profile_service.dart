@@ -38,7 +38,6 @@ class ProfileService2 {
   Future<String> _getToken() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('access_token') ?? '';
-    print('🔑 [DEBUG] Token: ${token.isNotEmpty ? token.substring(0, token.length > 20 ? 20 : token.length) : 'EMPTY'}...');
     return token;
   }
 
@@ -47,10 +46,8 @@ class ProfileService2 {
     final cached = _cached;
     if (cached != null) return cached;
 
-    print('📥 [DEBUG] Getting profile...');
     final token = await _getToken();
     if (token.isEmpty) {
-      print('❌ [DEBUG] Token is empty!');
       throw Exception('User not authenticated');
     }
 
@@ -59,8 +56,6 @@ class ProfileService2 {
       headers: {'Authorization': 'Bearer $token'},
     );
 
-    print('📥 [DEBUG] GET Profile Response Status: ${response.statusCode}');
-    print('📥 [DEBUG] GET Profile Response Body: ${response.body}');
 
     final profile = _handleResponse(response);
     _cached = profile;
@@ -69,10 +64,8 @@ class ProfileService2 {
 
   // 📤 تحديث البروفايل (بـ userId من الـ Cubit)
   Future<ProfileData2> updateProfile(ProfileData2 profileData, String userId) async {
-    print('📤 [DEBUG] Updating profile with userId: $userId');
     final token = await _getToken();
     if (token.isEmpty) {
-      print('❌ [DEBUG] Token is empty!');
       throw Exception('User not authenticated');
     }
 
@@ -82,21 +75,7 @@ class ProfileService2 {
     };
 
     // ✅ التحقق التفصيلي من كل حقل
-    print('========== 🔍 DETAILED REQUEST CHECK ==========');
-    print('name: ${requestBody['name']} (${requestBody['name'] is String ? 'String ✅' : 'NOT String ❌'})');
-    print('gender: ${requestBody['gender']} (${requestBody['gender'] is String ? 'String ✅' : 'NOT String ❌'})');
-    print('date_of_birth: ${requestBody['date_of_birth']} (${requestBody['date_of_birth'] is String ? 'String ✅' : 'NOT String ❌'})');
-    print('height: ${requestBody['height']} (${requestBody['height'] is int ? 'int ✅' : requestBody['height'] is double ? 'double ⚠️' : 'OTHER ❌'})');
-    print('weight: ${requestBody['weight']} (${requestBody['weight'] is int ? 'int ✅' : requestBody['weight'] is double ? 'double ⚠️' : 'OTHER ❌'})');
-    print('waist_cm: ${requestBody['waist_cm']} (${requestBody['waist_cm'] is int ? 'int ✅' : requestBody['waist_cm'] is double ? 'double ⚠️' : 'OTHER ❌'})');
-    print('activity_level: ${requestBody['activity_level']} (${requestBody['activity_level'] is String ? 'String ✅' : 'NOT String ❌'})');
-    print('progress_pace: ${requestBody['progress_pace']} (${requestBody['progress_pace'] is String ? 'String ✅' : 'NOT String ❌'})');
-    print('cooking_skill: ${requestBody['cooking_skill']} (${requestBody['cooking_skill'] is String ? 'String ✅' : 'NOT String ❌'})');
-    print('time_zone: ${requestBody['time_zone']} (${requestBody['time_zone'] is String ? 'String ✅' : 'NOT String ❌'})');
-    print('user_id: ${requestBody['user_id']} (${requestBody['user_id'] is String ? 'String ✅' : 'NOT String ❌'})');
-    print('================================================');
 
-    print('📤 [DEBUG] Request Body: ${jsonEncode(requestBody)}');
 
     final response = await http.put(
       Uri.parse('$baseUrl/api/users/me/profile'),
@@ -107,8 +86,6 @@ class ProfileService2 {
       body: jsonEncode(requestBody),
     );
 
-    print('📤 [DEBUG] PUT Profile Response Status: ${response.statusCode}');
-    print('📤 [DEBUG] PUT Profile Response Body: ${response.body}');
 
     final body = _handleRawResponse(response);
     _cached = null;
@@ -120,11 +97,9 @@ class ProfileService2 {
   UserProfile2 _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final body = jsonDecode(response.body);
-      print('✅ [DEBUG] Profile fetched successfully');
       return UserProfile2.fromJson(body['data']);
     } else {
       final error = jsonDecode(response.body);
-      print('❌ [DEBUG] Error: ${error['message']}');
       throw Exception(error['message'] ?? 'Failed to fetch profile');
     }
   }
@@ -134,7 +109,6 @@ class ProfileService2 {
       return jsonDecode(response.body);
     } else {
       final error = jsonDecode(response.body);
-      print('❌ [DEBUG] Error: ${error['message']}');
       throw Exception(error['message'] ?? 'Request failed');
     }
   }
@@ -162,7 +136,6 @@ class GoalService2 {
     final cached = _cached;
     if (cached != null) return cached;
 
-    print('📥 [DEBUG] Getting goals...');
     final token = await _getToken();
     if (token.isEmpty) throw Exception('User not authenticated');
 
@@ -171,8 +144,6 @@ class GoalService2 {
       headers: {'Authorization': 'Bearer $token'},
     );
 
-    print('📥 [DEBUG] GET Goals Response Status: ${response.statusCode}');
-    print('📥 [DEBUG] GET Goals Response Body: ${response.body}');
 
     final goals = _handleResponse(response);
     _cached = goals;
@@ -186,7 +157,6 @@ class GoalService2 {
 
     final requestBody = goals.toJson();
 
-    print('📤 [DEBUG] Goals Request Body: ${jsonEncode(requestBody)}');
 
     final response = await http.put(
       Uri.parse('$baseUrl/api/users/me/goals'),
@@ -197,17 +167,29 @@ class GoalService2 {
       body: jsonEncode(requestBody),
     );
 
-    print('📤 [DEBUG] PUT Goals Response Status: ${response.statusCode}');
-    print('📤 [DEBUG] PUT Goals Response Body: ${response.body}');
 
-    final updated = _handleResponse(response);
+    // Unlike GET (whose `data` IS the goals object), PUT's response nests
+    // it one level deeper as `data.goals`. Reusing _handleResponse's flat
+    // parsing here silently produced a UserGoals2 with every field null,
+    // which then got cached and poisoned every screen reading goals until
+    // the next uncached GET happened to overwrite it.
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final error = jsonDecode(response.body);
+      throw Exception(error['message'] ?? 'Failed to update goals');
+    }
+    final body = jsonDecode(response.body);
+    final updated = UserGoals2.fromJson(body['data']['goals']);
     _cached = updated;
+    // GoalsService (nutration module) duplicates this same /me/goals
+    // resource behind its own static cache for Home/meal-plan/see-nutrition.
+    // Without this, those screens kept serving pre-update goals until logout
+    // cleared every cache, even after a manual pull-to-refresh.
+    GoalsService.clearCache();
     return updated;
   }
 
   // 🔄 إعادة حساب الأهداف
   Future<void> recalculateGoals() async {
-    print('🔄 [DEBUG] Recalculating goals...');
     final token = await _getToken();
     if (token.isEmpty) throw Exception('User not authenticated');
 
@@ -219,11 +201,11 @@ class GoalService2 {
       },
     );
 
-    print('🔄 [DEBUG] POST Recalculate Response Status: ${response.statusCode}');
-    print('🔄 [DEBUG] POST Recalculate Response Body: ${response.body}');
 
     _handleRecalculateResponse(response);
     _cached = null;
+    // See updateGoals above — same cross-module cache duplication.
+    GoalsService.clearCache();
   }
 
   // ========== Helper Methods ==========
@@ -231,21 +213,17 @@ class GoalService2 {
   UserGoals2 _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final body = jsonDecode(response.body);
-      print('✅ [DEBUG] Goals fetched successfully');
       return UserGoals2.fromJson(body['data']);
     } else {
       final error = jsonDecode(response.body);
-      print('❌ [DEBUG] Error: ${error['message']}');
       throw Exception(error['message'] ?? 'Failed to fetch goals');
     }
   }
 
   void _handleRecalculateResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      print('✅ [DEBUG] Goals recalculated successfully!');
     } else {
       final error = jsonDecode(response.body);
-      print('❌ [DEBUG] Error: ${error['message']}');
       throw Exception(error['message'] ?? 'Failed to recalculate goals');
     }
   }
@@ -260,15 +238,11 @@ class AvatarService2 {
   }
 
   Future<String> uploadAvatar(File imageFile) async {
-    print('📸 [DEBUG] Uploading avatar...');
     final token = await _getToken();
     if (token.isEmpty) {
-      print('❌ [DEBUG] Token is empty!');
       throw Exception('User not authenticated');
     }
 
-    print('📸 [DEBUG] File: ${imageFile.path}');
-    print('📸 [DEBUG] File size: ${await imageFile.length()} bytes');
 
     final request = http.MultipartRequest(
       'PUT',
@@ -284,21 +258,40 @@ class AvatarService2 {
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
 
-    print('📸 [DEBUG] Upload Response Status: ${response.statusCode}');
-    print('📸 [DEBUG] Upload Response Body: ${response.body}');
 
-    return _handleResponse(response);
+    final imageUrl = _handleResponse(response);
+    // ProfileService2._cached would otherwise keep serving the pre-upload
+    // profile (with the old image_url) to every screen that reads it via
+    // ProfileCubit2, until something else happens to invalidate it.
+    ProfileService2.clearCache();
+    return imageUrl;
+  }
+
+  Future<void> deleteAvatar() async {
+    final token = await _getToken();
+    if (token.isEmpty) {
+      throw Exception('User not authenticated');
+    }
+
+    final response = await http.delete(
+      Uri.parse('$baseUrl/api/users/me/avatar'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final error = jsonDecode(response.body);
+      throw Exception(error['message'] ?? 'Failed to remove avatar');
+    }
+    ProfileService2.clearCache();
   }
 
   String _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final body = jsonDecode(response.body);
       final imageUrl = body['data']['image_url'] as String;
-      print('✅ [DEBUG] Avatar uploaded successfully! URL: $imageUrl');
       return imageUrl;
     } else {
       final error = jsonDecode(response.body);
-      print('❌ [DEBUG] Error: ${error['message']}');
       throw Exception(error['message'] ?? 'Failed to upload avatar');
     }
   }
@@ -462,7 +455,6 @@ class AllergyService2 {
 
   void _handleResponse(http.Response response, [String allergyName = '']) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      print('✅ Allergy added successfully: $allergyName');
     } else {
       final error = jsonDecode(response.body);
       throw Exception(error['message'] ?? 'Failed to add allergy');
@@ -471,7 +463,6 @@ class AllergyService2 {
 
   void _handleDeleteResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      print('✅ Allergy removed successfully');
     } else {
       final error = jsonDecode(response.body);
       throw Exception(error['message'] ?? 'Failed to remove allergy');
@@ -519,12 +510,10 @@ class LogoutService {
   }
 
   Future<void> logout() async {
-    print('🔓 [DEBUG] Logging out...');
 
     final refreshToken = await _getRefreshToken();
 
     if (refreshToken.isEmpty) {
-      print('❌ [DEBUG] No refresh token found');
       await _clearLocalData();
       return;
     }
@@ -540,20 +529,14 @@ class LogoutService {
         }),
       );
 
-      print('🔓 [DEBUG] Logout Response Status: ${response.statusCode}');
-      print('🔓 [DEBUG] Logout Response Body: ${response.body}');
 
       if (response.statusCode == 200) {
-        print('✅ [DEBUG] Logged out successfully from server');
       } else {
-        print('⚠️ [DEBUG] Server logout failed: ${response.body}');
       }
     } catch (e) {
-      print('⚠️ [DEBUG] Logout API error: $e');
     }
 
     // ✅ في كل الأحوال امسحي محلياً
     await _clearLocalData();
-    print('✅ [DEBUG] Tokens cleared from local storage');
   }
 }

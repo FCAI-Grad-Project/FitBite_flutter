@@ -77,20 +77,25 @@ class ProfileData2 {
     );
   }
 
+  // Omits null fields entirely (rather than sending them as explicit JSON
+  // `null`) so editing e.g. just the username doesn't wipe out body_type/
+  // waist_cm/cooking_skill server-side — the backend treats a present-but-
+  // null value as "clear this field" for several of these columns, but an
+  // absent key as "leave it untouched". body_type in particular has no
+  // edit UI at all, so without this it would be nulled out on every save.
   Map<String, dynamic> toJson() {
     return {
-      'name': name,
-      'image_key': null,
-      'gender': gender,
-      'date_of_birth': dateOfBirth,
-      'height': height,
-      'weight': weight,
-      'waist_cm': waistCm,
-      'activity_level': activityLevel,
-      'progress_pace': progressPace,
-      'cooking_skill': cookingSkill,
-      'body_type': bodyType,
-      'time_zone': timeZone,
+      if (name != null) 'name': name,
+      if (gender != null) 'gender': gender,
+      if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
+      if (height != null) 'height': height,
+      if (weight != null) 'weight': weight,
+      if (waistCm != null) 'waist_cm': waistCm,
+      if (activityLevel != null) 'activity_level': activityLevel,
+      if (progressPace != null) 'progress_pace': progressPace,
+      if (cookingSkill != null) 'cooking_skill': cookingSkill,
+      if (bodyType != null) 'body_type': bodyType,
+      if (timeZone != null) 'time_zone': timeZone,
     };
   }
 

@@ -34,17 +34,16 @@ class NotificationService {
 
   // ── Initialisation ────────────────────────────────────────────────────────
 
+  /// Fast, non-interactive setup that must complete before `runApp()` so the
+  /// background message handler and notification channel are registered in
+  /// time. Deliberately excludes anything that can block on user
+  /// interaction (see [requestPermissionAndRegister]) so app startup never
+  /// waits on a system dialog behind the splash screen.
   static Future<void> initialize() async {
     if (kIsWeb) return;
 
     await Firebase.initializeApp();
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
 
     await _local
         .resolvePlatformSpecificImplementation<
@@ -77,8 +76,21 @@ class NotificationService {
         ),
       );
     });
+  }
 
-    // Register FCM token with backend
+  /// Requests the notification permission (shows a system dialog on
+  /// Android 13+/iOS) and registers the FCM token. Called once the app's
+  /// own UI is already on screen, so the permission prompt never blocks
+  /// startup behind the splash screen.
+  static Future<void> requestPermissionAndRegister() async {
+    if (kIsWeb) return;
+
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
     FirebaseMessaging.instance.getToken().then((token) {
       if (token != null) DeviceService.registerToken(token);
     });

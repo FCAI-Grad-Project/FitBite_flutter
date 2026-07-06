@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
+import '../../nutration/services/user_settings_service.dart' show UserSettingsService;
 import '../models/app_settings.dart';
 
 class SettingsService {
@@ -46,6 +47,11 @@ class SettingsService {
         final inner = json['settings'] as Map<String, dynamic>? ?? json;
         final updated = AppSettings.fromJson(inner);
         _cached = updated;
+        // UserSettingsService (nutration module) duplicates this same
+        // /me/settings resource behind its own static cache for Home's
+        // dashboard. Without this, Home kept showing pre-update water/
+        // notification settings until logout cleared every cache.
+        UserSettingsService.clearCache();
         return updated;
       }
     } catch (e) {

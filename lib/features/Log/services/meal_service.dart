@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
+import '../../recipes/service/recipe_service.dart' show MealsApiService;
 import '../models/meal_model.dart';
 
 class MealService {
@@ -26,6 +27,14 @@ class MealService {
     _byIdCache.clear();
     _listCache.clear();
   }
+
+  // MealsApiService (recipes module) reads this exact same /api/meals
+  // resource for the Recipes browsing screens under its own static cache,
+  // assumed there to be "curated/global content" that never changes. It
+  // does change — through the writes below — so every write here has to
+  // drop that cache too, or a created/edited/deleted meal (or its photo)
+  // stays invisible/stale on the Recipes screens until logout.
+  static void _clearRecipesBrowseCache() => MealsApiService.clearCache();
 
   bool _isSuccess(int code) => code >= 200 && code < 300;
 
@@ -103,6 +112,7 @@ class MealService {
         final meal = Meal.fromJson(res['data'] as Map<String, dynamic>);
         _byIdCache[meal.id] = meal;
         _listCache.clear();
+        _clearRecipesBrowseCache();
         return meal;
       }
       throw Exception(res['message'] ?? "HTTP ${response.statusCode}");
@@ -126,6 +136,7 @@ class MealService {
       if (_isSuccess(response.statusCode)) {
         _byIdCache.remove(id);
         _listCache.clear();
+        _clearRecipesBrowseCache();
         final raw = res['data'];
         if (raw is Map<String, dynamic>) {
           final meal = Meal.fromJson(raw);
@@ -193,6 +204,7 @@ class MealService {
       }
       _byIdCache.remove(id);
       _listCache.clear();
+      _clearRecipesBrowseCache();
     } catch (e) {
       debugPrint("Error deleting meal $id: $e");
       throw Exception(e.toString());
@@ -229,6 +241,7 @@ class MealService {
       }
       _byIdCache.remove(mealId);
       _listCache.clear();
+      _clearRecipesBrowseCache();
       try {
         final decoded = jsonDecode(body) as Map<String, dynamic>;
         final data = decoded['data'] as Map<String, dynamic>?;
@@ -252,6 +265,7 @@ class MealService {
       }
       _byIdCache.remove(mealId);
       _listCache.clear();
+      _clearRecipesBrowseCache();
     } catch (e) {
       debugPrint("Error deleting photo for meal $mealId: $e");
       throw Exception(e.toString());

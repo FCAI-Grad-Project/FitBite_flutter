@@ -700,7 +700,12 @@ class _HomeScreenBodyState extends State<_HomeScreenBody> {
           onTap: () async {
             await profile_screen.loadLibrary();
             if (!mounted) return;
-            Navigator.push(context, MaterialPageRoute(builder: (_) => profile_screen.ProfilePage()));
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => profile_screen.ProfilePage()));
+            // Profile/Edit Profile can change the avatar, weight, or goals —
+            // DashboardCubit lives above this route and isn't recreated on
+            // return, so without this Home keeps showing pre-edit data until
+            // a manual pull-to-refresh.
+            if (mounted) context.read<DashboardCubit>().refreshAll();
           },
           child: Container(
             width: 40, height: 40,

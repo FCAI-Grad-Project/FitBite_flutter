@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
+import '../../profile/services/profile_service.dart' show GoalService2;
 
 class UserGoals {
   final String goalType;
@@ -99,6 +100,11 @@ class GoalsService {
         if (goalsData == null) return null;
         final goals = UserGoals.fromJson(goalsData as Map<String, dynamic>);
         _cached = goals;
+        // GoalService2 (profile module) duplicates this same /me/goals
+        // resource behind its own static cache for the Profile screens.
+        // Without this, Profile kept showing pre-recalculate goals until
+        // logout cleared every cache.
+        GoalService2.clearCache();
         return goals;
       }
     } catch (e) {
@@ -119,6 +125,8 @@ class GoalsService {
         final data = body['data'];
         final updated = data == null ? goals : UserGoals.fromJson(data as Map<String, dynamic>);
         _cached = updated;
+        // See recalculateGoals above — same cross-module cache duplication.
+        GoalService2.clearCache();
         return updated;
       }
     } catch (e) {

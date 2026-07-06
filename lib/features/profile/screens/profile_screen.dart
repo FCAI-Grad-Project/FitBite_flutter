@@ -51,6 +51,14 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           );
         }
+        if (state is AvatarRemoveSuccess) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Photo removed successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
       },
       builder: (context, state) {
         if (_lastLoaded != null) {
@@ -408,7 +416,12 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     if (result == 'remove') {
-      // TODO: Implement remove avatar
+      setState(() => _localAvatarPath = null);
+      try {
+        await cubit.removeAvatar();
+      } catch (_) {
+        // error shown via ProfileError listener
+      }
     } else if (result != null && result.startsWith('/')) {
       setState(() => _localAvatarPath = result);
       try {

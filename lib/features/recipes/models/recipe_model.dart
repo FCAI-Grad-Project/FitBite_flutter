@@ -22,7 +22,10 @@ class MealsResponse {
   factory MealsResponse.fromJson(Map<String, dynamic> json) => MealsResponse(
         success: json['success'] as bool? ?? false,
         statusCode: json['statusCode'] as int? ?? 0,
-        data: MealsData.fromJson(json['data'] as Map<String, dynamic>),
+        // Same defensive fallback as SimpleRecipesResponse.fromJson below —
+        // the backend can return "data": null (e.g. no meals match the
+        // current filters), which previously crashed this non-nullable cast.
+        data: MealsData.fromJson(json['data'] as Map<String, dynamic>? ?? {}),
         timestamp: json['timestamp'] as String? ?? '',
       );
 }

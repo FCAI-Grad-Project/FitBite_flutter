@@ -22,7 +22,7 @@ class AllergiesSheet extends StatefulWidget {
 }
 
 class _AllergiesSheetState extends State<AllergiesSheet> {
-  static const Color primaryGreen = Color(0xFF5CB85C);
+  static const Color primaryGreen = Color(0xFF7CB342);
 
   List<String> _selectedIds = [];
   String _activeCategory = 'Common';
@@ -99,30 +99,6 @@ class _AllergiesSheetState extends State<AllergiesSheet> {
             child: Text(
               'Select ingredients you want FitBite to avoid.',
               style: TextStyle(fontSize: 13, color: Colors.grey),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search ingredients or intolerance...',
-                hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
-                prefixIcon: const Icon(Icons.search, color: Colors.grey, size: 20),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: primaryGreen),
-                ),
-              ),
             ),
           ),
           const SizedBox(height: 16),

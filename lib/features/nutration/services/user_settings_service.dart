@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_client.dart';
+import '../../profile/services/settings_service.dart' show SettingsService;
 
 class UserSettings {
   final int cupSizeMl;
@@ -105,6 +106,9 @@ class UserSettingsService {
         final inner = data['settings'] as Map<String, dynamic>? ?? data;
         final updated = UserSettings.fromJson(inner);
         _cached = updated;
+        // See SettingsService.updateSettings — same cross-module cache
+        // duplication of /me/settings, other direction.
+        SettingsService.clearCache();
         return updated;
       }
     } catch (e) {

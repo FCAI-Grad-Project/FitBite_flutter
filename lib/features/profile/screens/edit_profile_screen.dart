@@ -141,6 +141,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
             const SnackBar(content: Text('Photo updated!'), backgroundColor: Colors.green),
           );
         }
+        if (state is AvatarRemoveSuccess) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Photo removed!'), backgroundColor: Colors.green),
+          );
+        }
         if (state is ProfileLoaded) {
           _lastLoaded = state;
           _fillControllers(state);
@@ -369,6 +374,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
       await cubit.updateProfile(profileData);
 
+      String? goalsError;
       if (snapshotGoalType != null || snapshotDiet != null || snapshotTargetWeight != null) {
         try {
           final goals = UserGoals2(
@@ -377,7 +383,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
             dietaryType: snapshotDiet,
           );
           await cubit.updateGoals(goals);
-        } catch (_) {}
+        } catch (e) {
+          goalsError = e.toString();
+        }
       }
 
       setState(() => _isEditing = false);
@@ -385,10 +393,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
       if (!mounted) return;
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile saved successfully!'),
-          backgroundColor: Colors.green,
-        ),
+        goalsError != null
+            ? SnackBar(
+                content: Text('Profile saved, but goal update failed: $goalsError'),
+                backgroundColor: Colors.orange,
+              )
+            : const SnackBar(
+                content: Text('Profile saved successfully!'),
+                backgroundColor: Colors.green,
+              ),
       );
     } catch (e) {
       if (_lastLoaded != null) _fillControllers(_lastLoaded!);
@@ -425,12 +438,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
 
     if (result == 'remove') {
-      // remove avatar not yet implemented
+      setState(() => _tempAvatarPath = null);
+      try {
+        await cubit.removeAvatar();
+      } catch (_) {
+        // error shown via ProfileError listener
+      }
     } else if (result != null && result.startsWith('/')) {
       setState(() => _tempAvatarPath = result);
       try {
+        // uploadAvatar() already re-fetches profile+goals and emits the
+        // refreshed ProfileLoaded state itself — a follow-up loadProfile()
+        // call here was redundant and (before ProfileService2._cached was
+        // invalidated on upload) would clobber the fresh avatar URL with
+        // the stale cached one.
         await cubit.uploadAvatar(File(result));
-        await cubit.loadProfile();
         if (mounted) setState(() => _tempAvatarPath = null);
       } catch (_) {
         if (mounted) setState(() => _tempAvatarPath = null);

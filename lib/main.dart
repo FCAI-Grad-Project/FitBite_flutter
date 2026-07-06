@@ -89,6 +89,7 @@ class _StartupScreenState extends State<_StartupScreen> {
   @override
   void initState() {
     super.initState();
+    NotificationService.requestPermissionAndRegister(); // fire-and-forget: never block startup on the system permission dialog
     _checkSession();
   }
 
