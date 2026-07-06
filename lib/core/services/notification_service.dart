@@ -175,11 +175,20 @@ class NotificationService {
   }
 
   /// Cancels all four reminder slots.
+  ///
+  /// Each cancellation is attempted independently and failures are ignored:
+  /// on Android, `cancel()` reads a JSON cache of scheduled notifications
+  /// from SharedPreferences, and stale/incompatible cache data (e.g. left
+  /// over from before a flutter_local_notifications version bump) makes the
+  /// plugin throw "Missing type parameter" instead of cancelling. That's a
+  /// native plugin/cache problem, not something the caller (e.g. logout)
+  /// should fail over.
   static Future<void> cancelAllReminders() async {
-    await _local.cancel(_breakfastId);
-    await _local.cancel(_lunchId);
-    await _local.cancel(_dinnerId);
-    await _local.cancel(_waterId);
+    for (final id in [_breakfastId, _lunchId, _dinnerId, _waterId]) {
+      try {
+        await _local.cancel(id);
+      } catch (_) {}
+    }
   }
 
   /// Schedules [id] to fire daily at [time] (format "HH:mm").

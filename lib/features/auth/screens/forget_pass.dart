@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../validator/auth.dart';
 import '../services/auth.dart';
+import 'reset_password.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -12,14 +14,21 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  final _codeController = TextEditingController();
   bool _isLoading = false;
   bool _emailSent = false;
+
+  bool _canResend = false;
+  int _secondsRemaining = 45;
+  Timer? _timer;
 
   final AuthService _authService = AuthService();
 
   @override
   void dispose() {
+    _timer?.cancel();
     _emailController.dispose();
+    _codeController.dispose();
     super.dispose();
   }
 
@@ -39,7 +48,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (!mounted) return;
 
       setState(() => _emailSent = true);
-
+      _startTimer();
     } catch (e) {
       if (!mounted) return;
 
@@ -55,6 +64,68 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    setState(() {
+      _secondsRemaining = 45;
+      _canResend = false;
+    });
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_secondsRemaining == 0) {
+        timer.cancel();
+        setState(() => _canResend = true);
+      } else {
+        setState(() => _secondsRemaining--);
+      }
+    });
+  }
+
+  String get _timerLabel {
+    final mins = (_secondsRemaining ~/ 60).toString().padLeft(2, '0');
+    final secs = (_secondsRemaining % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  void _onResend() async {
+    if (!_canResend) return;
+    _startTimer();
+    try {
+      await _authService.forgotPassword(_emailController.text.trim().toLowerCase());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Reset code resent!'),
+          backgroundColor: Color(0xFF72AA12),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  // ── Continue to "set new password" with the entered code ───────
+  void _onContinue() {
+    final code = _codeController.text.trim();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter the reset code.')),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ResetPasswordScreen(
+          email: _emailController.text.trim().toLowerCase(),
+          token: code,
+        ),
+      ),
+    );
   }
 
   // ── Back to Login ─────────────────────────────────────────────
@@ -135,8 +206,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               Center(
                 child: Text(
                   _emailSent
-                      ? 'Check your inbox for the reset link.'
-                      : 'Enter your email and we\'ll send you a reset link.',
+                      ? 'Enter the reset code we sent to your email.'
+                      : 'Enter your email and we\'ll send you a reset code.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 13,
@@ -147,10 +218,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
               const SizedBox(height: 36),
 
-              // ── Success State ────────────────────────────────────
+              // ── Code Entry State ─────────────────────────────────
               if (_emailSent) ...[
-                _SuccessBanner(email: _emailController.text.trim()),
-                const SizedBox(height: 28),
+                _ResetCodeSection(
+                  email: _emailController.text.trim(),
+                  codeController: _codeController,
+                  canResend: _canResend,
+                  timerLabel: _timerLabel,
+                  onContinue: _onContinue,
+                  onResend: _onResend,
+                ),
+                const SizedBox(height: 24),
               ],
 
               // ── Form State ───────────────────────────────────────
@@ -215,7 +293,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                       ),
                                     )
                                   : const Text(
-                                      'Send Reset Link',
+                                      'Send Reset Code',
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
@@ -300,53 +378,178 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 }
 
-// ── Success Banner Widget ──────────────────────────────────────────
-class _SuccessBanner extends StatelessWidget {
+// ── Reset Code Section — same envelope/checkmark + code-field layout
+// as the email-verification screen, so the two flows feel like one system.
+class _ResetCodeSection extends StatelessWidget {
   final String email;
+  final TextEditingController codeController;
+  final bool canResend;
+  final String timerLabel;
+  final VoidCallback onContinue;
+  final VoidCallback onResend;
 
-  const _SuccessBanner({required this.email});
+  const _ResetCodeSection({
+    required this.email,
+    required this.codeController,
+    required this.canResend,
+    required this.timerLabel,
+    required this.onContinue,
+    required this.onResend,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF72AA12).withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFF72AA12).withOpacity(0.3),
-          width: 1,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Envelope + checkmark icon
+        Center(
+          child: SizedBox(
+            width: 120,
+            height: 120,
+            child: Stack(
+              children: [
+                Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF72AA12).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: const Icon(
+                    Icons.mail_outline_rounded,
+                    size: 68,
+                    color: Color(0xFF72AA12),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF426900),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
-      child: Column(
-        children: [
-          const Icon(
-            Icons.mark_email_read_outlined,
-            color: Color(0xFF72AA12),
-            size: 40,
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Email Sent!',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'We sent a password reset link to\n$email',
+        const SizedBox(height: 24),
+
+        Center(
+          child: RichText(
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Colors.black54,
-              height: 1.5,
+            text: TextSpan(
+              style: const TextStyle(
+                  fontSize: 14, color: Colors.black54, height: 1.5),
+              children: [
+                const TextSpan(text: "We've sent a reset code to\n"),
+                TextSpan(
+                  text: email,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF426900),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 28),
+
+        // Code input
+        TextField(
+          controller: codeController,
+          keyboardType: TextInputType.text,
+          textAlign: TextAlign.center,
+          decoration: InputDecoration(
+            hintText: 'Enter Reset Code',
+            hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Colors.grey[300]!),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Colors.grey[300]!),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFF72AA12)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // Continue button
+        Container(
+          height: 54,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFB8F568), Color(0xFF72AA12)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF72AA12).withValues(alpha: 0.4),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(30),
+              onTap: onContinue,
+              child: const Center(
+                child: Text(
+                  'Continue',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // Resend countdown
+        Center(
+          child: GestureDetector(
+            onTap: canResend ? onResend : null,
+            child: Text(
+              canResend ? 'Resend Code' : 'Resend Code ($timerLabel)',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: canResend
+                    ? const Color(0xFF426900)
+                    : const Color(0xFF426900).withValues(alpha: 0.45),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
