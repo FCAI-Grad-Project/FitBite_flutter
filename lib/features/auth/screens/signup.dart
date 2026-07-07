@@ -105,7 +105,13 @@ class _SignupScreenState extends State<SignupScreen> {
           await prefs.setString('access_token', response.accessToken!);
         }
         await prefs.setBool('onboarding_seen', true);
+
+        // The app-startup registration attempt in main.dart runs before the
+        // user is logged in, so it has no access_token to authenticate with
+        // and silently fails — this is the only place a freshly-authenticated
+        // session gets a chance to actually register the device for push.
         NotificationService.requestPermissionAndRegister();
+
         final profileExists =
             await ProfileService().checkProfileExists(response.accessToken ?? '');
         if (!mounted) return;

@@ -394,10 +394,10 @@ class _LoginScreenState extends State<LoginScreen> {
         }
         await prefs.setBool('onboarding_seen', true);
 
-        // The startup-time registration in main.dart fires before login (when
-        // there's no access_token yet) and is never retried, so without this
-        // the backend never learns this device's FCM token for the now-signed-in
-        // user and push notifications silently never arrive.
+        // The app-startup registration attempt in main.dart runs before the
+        // user is logged in, so it has no access_token to authenticate with
+        // and silently fails — this is the only place a freshly-authenticated
+        // session gets a chance to actually register the device for push.
         NotificationService.requestPermissionAndRegister();
 
         final token = response.accessToken ?? '';
